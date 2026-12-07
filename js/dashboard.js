@@ -5346,10 +5346,10 @@ async function printCellGroupComparisonReport(report) {
       ];
       const headers = isAttendance
         ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "ATT", "FT", "NC", "RS"] : ["CELL", "DATE", "SERVICE", "ATT", "FT", "NC", "RS"])
-        : (report.isPt ? ["CÉLULA", "DATA", "ATT", "FT", "NC", "RS", "OFERTA"] : ["CELL", "DATE", "ATT", "FT", "NC", "RS", "OFFERING"]);
+        : (report.isPt ? ["CÉLULA", "DATA", "ATT", "FT", "NC", "RS", "ONLINE"] : ["CELL", "DATE", "ATT", "FT", "NC", "RS", "ONLINE"]);
       const colWidths = isAttendance
         ? [columnWidth * .38, columnWidth * .17, columnWidth * .19, columnWidth * .065, columnWidth * .065, columnWidth * .065, columnWidth * .065]
-        : [columnWidth * .42, columnWidth * .19, columnWidth * .065, columnWidth * .065, columnWidth * .065, columnWidth * .065, columnWidth * .13];
+        : [columnWidth * .39, columnWidth * .18, columnWidth * .086, columnWidth * .086, columnWidth * .086, columnWidth * .086, columnWidth * .086];
       panels.forEach((panel) => {
         context.fillStyle = "#ffffff"; context.fillRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
         context.strokeStyle = "#d7e0e9"; context.lineWidth = 2; context.strokeRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
@@ -5367,7 +5367,7 @@ async function printCellGroupComparisonReport(report) {
           context.strokeStyle = "#e5ebf0"; context.lineWidth = 1; context.beginPath(); context.moveTo(panel.x + 1, y + rowHeight); context.lineTo(panel.x + columnWidth - 1, y + rowHeight); context.stroke();
           const values = isAttendance
             ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-            : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, Number(row.offering || 0).toLocaleString()];
+            : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
           x = panel.x + 10; context.font = "17px Arial"; context.fillStyle = "#183b56"; context.textAlign = "left";
           const centerStart = isAttendance ? 2 : 1;
           values.forEach((value, i) => {

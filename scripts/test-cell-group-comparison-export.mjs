@@ -18,7 +18,7 @@ const cells = [
 ];
 const reports = [
   { id: "r-old", cell_group_id: "g1", cell_id: "c1", meeting_date: "2026-11-22", att: 7, ft: 1, nc: 0 },
-  { id: "r-new", cell_group_id: "g1", cell_id: "c1", meeting_date: "2026-11-29", att: 9, ft: 2, nc: 1, estado: "Submetido" },
+  { id: "r-new", cell_group_id: "g1", cell_id: "c1", meeting_date: "2026-11-29", att: 9, ft: 2, nc: 1, metadata: JSON.stringify({ online_count: 3 }), estado: "Submetido" },
   { id: "r-other", cell_group_id: "g2", cell_id: "c3", meeting_date: "2026-11-29", att: 5, estado: "Submetido" },
   { id: "draft", cell_group_id: "g1", cell_id: "c2", meeting_date: "2026-11-29", att: 99, estado: "Rascunho" },
 ];
@@ -26,6 +26,7 @@ const comparisons = report.buildComparisons({ groups, cells, reports });
 assert.equal(comparisons.length, 2, "all selected church groups produce comparison sections");
 assert.equal(comparisons[0].submitted.length, 1, "latest submitted report is selected once per cell");
 assert.equal(comparisons[0].submitted[0].attendance, 9, "latest report metrics are exported");
+assert.equal(comparisons[0].submitted[0].onlineAttendance, 3, "online participation is read from report metadata");
 assert.equal(comparisons[0].missing.length, 1, "cells without an accepted report appear as did not submit");
 assert.equal(comparisons[1].submitted[0].cellName, "Hope Cell", "reports stay with their own group");
 assert.equal(report.sortComparisons(comparisons, "consistency")[0].name, "Hope Group", "consistency ranking puts the highest submission rate first");
@@ -38,13 +39,17 @@ assert.match(printHtml, /Did not submit/);
 assert.match(printHtml, /Central Church/);
 assert.match(printHtml, /Grace Group/);
 assert.match(printHtml, /Hope Group/);
+assert.match(printHtml, /Online/);
+assert.doesNotMatch(printHtml, /Offering|Oferta/);
 const rows = report.sheetRows("Central Church", comparisons[0], false);
 assert.equal(rows[0][1], "Central Church");
 assert.equal(rows[2][0], "Grace Group");
 assert.equal(rows[5][0], "✓ SUBMITTED (1)");
 assert.equal(rows[5][8], "○ DID NOT SUBMIT (1)");
 assert.equal(rows[7][0], "Light Cell");
+assert.equal(rows[7][6], 3, "Excel row contains online participants in the final column");
 assert.equal(rows[7][8], "Faith Cell");
+assert.equal(rows[7][14], 0, "missing cell keeps online participation at zero");
 
 let legacyPrinterCalled = false;
 let writtenPrintHtml = "";

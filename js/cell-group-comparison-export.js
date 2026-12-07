@@ -5,6 +5,13 @@
   const clean = (value) => String(value ?? "").trim();
   const normalize = (value) => clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const escapeHtml = (value) => clean(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const metadataOf = (report) => {
+    if (report?.metadata && typeof report.metadata === "object") return report.metadata;
+    if (typeof report?.metadata === "string") {
+      try { return JSON.parse(report.metadata); } catch (_) {}
+    }
+    return {};
+  };
   const dateOf = (report) => clean(report?.meeting_date || report?.data_reuniao || report?.data_do_culto || report?.metadata?.meeting_date || report?.data_inicio || report?.data_fim || report?.data || report?.created_at).slice(0, 10);
   const groupIdOfCell = (cell) => clean(cell?.cell_group_id || cell?.group_id || cell?.group_cell_id);
   const groupIdOfReport = (report) => clean(report?.cell_group_id || report?.group_id || report?.group_cell_id);
@@ -100,6 +107,15 @@
   }
 
   function toRow(report) {
+    const meta = metadataOf(report);
+    const explicitOnlineCount = report.online_attendees_count ?? meta.online_count;
+    const onlineAttendees = report.online_attendees ?? meta.online_attendees;
+    const additionalAttendees = report.additional_attendees ?? meta.additional_attendees;
+    const onlineAttendance = explicitOnlineCount != null
+      ? Number(explicitOnlineCount)
+      : (Array.isArray(onlineAttendees)
+          ? onlineAttendees.length
+          : (Array.isArray(additionalAttendees) ? additionalAttendees.filter((attendee) => attendee?.isOnline).length : 0));
     return {
       cellName: cellNameOf(report),
       date: dateOf(report) || "—",
@@ -108,7 +124,8 @@
       firstTimers: Number(report.ft ?? report.first_timers_count ?? 0),
       newConverts: Number(report.nc ?? report.new_converts ?? report.new_converts_count ?? 0),
       soulsWon: Number(report.rs ?? report.souls_won_count ?? 0),
-      offering: Number(report.oferta ?? report.offering_amount ?? 0)
+      offering: Number(report.oferta ?? report.offering_amount ?? 0),
+      onlineAttendance
     };
   }
 
@@ -145,11 +162,11 @@
       };
     }
     return {
-      headers: isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Oferta"] : ["Cell", "Meeting date", "ATT", "FT", "NC", "RS", "Offering"],
+      headers: isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Online"] : ["Cell", "Meeting date", "ATT", "FT", "NC", "RS", "Online"],
       title: isPt ? "Relatórios Semanais de Células" : "Weekly Cell Reports",
       sheetTitle: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
-      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering] : ["", "", "", "", "", "", ""],
-      cols: [{ wch: 28 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 14 }, { wch: 3 }, { wch: 28 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 14 }]
+      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance] : ["", "", "", "", "", "", ""],
+      cols: [{ wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 9 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 9 }]
     };
   }
 
@@ -158,7 +175,7 @@
     const body = rows.length
       ? rows.map((row) => {
           const cells = cfg.toCells(row);
-          return `<tr>${cells.map((val, idx) => `<td${idx === 0 ? ' class="cell-name"' : ""}>${escapeHtml(reportType === "weekly" && idx === 6 ? Number(val || 0).toLocaleString() : val)}</td>`).join("")}</tr>`;
+          return `<tr>${cells.map((val, idx) => `<td${idx === 0 ? ' class="cell-name"' : ""}>${escapeHtml(val)}</td>`).join("")}</tr>`;
         }).join("")
       : `<tr><td class="empty" colspan="${cfg.headers.length}">${isPt ? "Nenhum registo" : "No records"}</td></tr>`;
     return `<table><thead><tr>${cfg.headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -181,6 +198,7 @@
     const totalCells = subRows.length + missRows.length;
     const subPct = totalCells ? Math.round((subRows.length / totalCells) * 100) : 0;
     const totalAtt = subRows.reduce((s, r) => s + Number(r.attendance || 0), 0);
+    const totalOnline = subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0);
     const totalFt = subRows.reduce((s, r) => s + Number(r.firstTimers || 0), 0);
     const totalNc = subRows.reduce((s, r) => s + Number(r.newConverts || 0), 0);
     const dirLabel = group.contactRole === "leader"
@@ -199,7 +217,7 @@
     const totalPaid = subRows.reduce((s, r) => s + Number(r.offering || 0), 0);
     const metricsSummary = reportType === "alec"
       ? `${isPt ? "Inscritos" : "Enrolled"}: ${totalAtt}  |  ${isPt ? "Graduados" : "Graduated"}: ${totalGrad}  |  ${isPt ? "Pagos" : "Paid"}: ${totalPaid}`
-      : `ATT: ${totalAtt}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
+      : `ATT: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
     const kpiSummary = `${isPt ? "Período" : "Period"}: ${group.periodLabel || "—"}  |  ${subPct}% ${subShort} (${subRows.length}/${totalCells})  |  ${metricsSummary}`;
     const rows = [
       [isPt ? "IGREJA" : "CHURCH", churchName, "", "", "", "", "", "", dirValue],

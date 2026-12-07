@@ -287,14 +287,14 @@
         ? (isPt ? ["Grupo", "Semana", "Actividade", "Líd.", "Mem.", "FT", "NC"] : ["Group", "Week", "Activity", "Ldr", "Mem", "FT", "NC"])
         : isAttendance
           ? (isPt ? ["Célula", "Data", "Culto", "ATT", "FT", "NC", "RS"] : ["Cell", "Date", "Service", "ATT", "FT", "NC", "RS"])
-          : (isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Oferta"] : ["Cell", "Date", "ATT", "FT", "NC", "RS", "Offering"]);
+          : (isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Online"] : ["Cell", "Date", "ATT", "FT", "NC", "RS", "Online"]);
 
     const renderRow = (row) => {
       const cols = isAlec
         ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
         : hasServiceCol
           ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-          : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, Number(row.offering || 0).toLocaleString()];
+          : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
       return `<tr>${cols.map((c, idx) => `<td style="${idx > (hasServiceCol ? 2 : 1) ? "text-align:center;font-weight:600;" : ""}${idx === 0 ? "font-weight:700;" : ""}">${escapeHtml(c)}</td>`).join("")}</tr>`;
     };
 
@@ -738,7 +738,7 @@
                 ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
                 : hasServiceCol
                   ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-                  : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, Number(row.offering || 0).toLocaleString()];
+                  : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
               cx = panel.x + 10;
               vals.forEach((v, vi) => {
                 const fnt = vi === 0 || vi > centerAfter ? "bold 15px Arial" : "15px Arial";
