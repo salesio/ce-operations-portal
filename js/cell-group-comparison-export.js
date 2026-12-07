@@ -164,11 +164,11 @@
       };
     }
     return {
-      headers: isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Present", "Online", "FT", "NC"],
+      headers: isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC", "Total"] : ["Cell", "Date", "Present", "Online", "FT", "NC", "Total"],
       title: isPt ? "Relatórios Semanais de Células" : "Weekly Cell Reports",
       sheetTitle: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
-      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", ""],
-      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }]
+      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.attendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)] : ["", "", "", "", "", "", ""],
+      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }]
     };
   }
 
@@ -203,7 +203,7 @@
     const totalOnline = subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0);
     const totalFt = subRows.reduce((s, r) => s + Number(r.firstTimers || 0), 0);
     const totalNc = subRows.reduce((s, r) => s + Number(r.newConverts || 0), 0);
-    const totalPeopleAndOutcomes = subRows.reduce((s, r) => s + Number(r.presentAttendance || 0) + Number(r.onlineAttendance || 0) + Number(r.firstTimers || 0) + Number(r.newConverts || 0), 0);
+    const totalPeopleAndOutcomes = subRows.reduce((s, r) => s + Number((reportType === "attendance" ? r.presentAttendance : r.attendance) || 0) + Number(r.onlineAttendance || 0) + Number(r.firstTimers || 0) + Number(r.newConverts || 0), 0);
     const dirLabel = group.contactRole === "leader"
       ? (isPt ? "Líder de Grupo" : "Cell Group Leader")
       : (isPt ? "Director(a) de Follow-up" : "Group Follow-up Director");
@@ -222,7 +222,7 @@
       ? `${isPt ? "Inscritos" : "Enrolled"}: ${totalAtt}  |  ${isPt ? "Graduados" : "Graduated"}: ${totalGrad}  |  ${isPt ? "Pagos" : "Paid"}: ${totalPaid}`
       : reportType === "attendance"
         ? `${isPt ? "Presentes" : "Present"}: ${subRows.reduce((s, r) => s + Number(r.presentAttendance || 0), 0)}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}  |  ${isPt ? "Total" : "Total"}: ${totalPeopleAndOutcomes}`
-        : `ATT: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
+        : `Present: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}  |  Total: ${totalPeopleAndOutcomes}`;
     const tableWidth = Math.max(7, cfg.headers.length);
     const kpiSummary = `${isPt ? "Período" : "Period"}: ${group.periodLabel || "—"}  |  ${subPct}% ${subShort} (${subRows.length}/${totalCells})  |  ${metricsSummary}`;
     const rows = [

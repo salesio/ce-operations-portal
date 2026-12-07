@@ -5346,10 +5346,10 @@ async function printCellGroupComparisonReport(report) {
       ];
       const headers = isAttendance
         ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "PRESENTES", "ONLINE", "FT", "NC", "TOTAL"] : ["CELL", "DATE", "SERVICE", "PRESENT", "ONLINE", "FT", "NC", "TOTAL"])
-        : (report.isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC"]);
+        : (report.isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC", "TOTAL"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC", "TOTAL"]);
       const colWidths = isAttendance
         ? [columnWidth * .27, columnWidth * .12, columnWidth * .13, columnWidth * .09, columnWidth * .09, columnWidth * .08, columnWidth * .08, columnWidth * .14]
-        : [columnWidth * .40, columnWidth * .18, columnWidth * .12, columnWidth * .10, columnWidth * .10, columnWidth * .10];
+        : [columnWidth * .34, columnWidth * .15, columnWidth * .10, columnWidth * .10, columnWidth * .09, columnWidth * .09, columnWidth * .13];
       panels.forEach((panel) => {
         context.fillStyle = "#ffffff"; context.fillRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
         context.strokeStyle = "#d7e0e9"; context.lineWidth = 2; context.strokeRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
@@ -5367,7 +5367,7 @@ async function printCellGroupComparisonReport(report) {
           context.strokeStyle = "#e5ebf0"; context.lineWidth = 1; context.beginPath(); context.moveTo(panel.x + 1, y + rowHeight); context.lineTo(panel.x + columnWidth - 1, y + rowHeight); context.stroke();
           const values = isAttendance
             ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.presentAttendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)]
-            : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
+            : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.attendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)];
           x = panel.x + 10; context.font = "17px Arial"; context.fillStyle = "#183b56"; context.textAlign = "left";
           const centerStart = isAttendance ? 2 : 1;
           values.forEach((value, i) => {
