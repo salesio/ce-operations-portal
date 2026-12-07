@@ -229,7 +229,32 @@
         border: 1px solid #e2e8f0;
         border-radius: 8px;
         padding: 10px 12px;
+        color: #334155;
       }
+      .ce-vis-chart-box :is(h1, h2, h3, h4, h5, h6, p, .panel-title, .chart-title, .card-title,
+        .chart-label, .chart-value, .finance-chart-label, .finance-chart-value,
+        .finance-donut-legend-label, .finance-donut-legend-value, .finance-line-label,
+        .finance-chart-empty, .finance-donut-legend-item) {
+        color: #334155 !important;
+      }
+      .ce-vis-chart-box .finance-donut-hole,
+      .ce-vis-chart-box .finance-donut-hole :is(strong, span) {
+        color: #f8fafc !important;
+      }
+      .ce-vis-chart-box :is(.chart-track, .finance-hbar-track) {
+        background-color: #e2e8f0 !important;
+      }
+      .ce-vis-toolbar .btn {
+        opacity: 1;
+        text-shadow: none;
+      }
+      .ce-vis-toolbar .btn-outline-light { color: #f8fafc; border-color: #94a3b8; }
+      .ce-vis-toolbar .btn-outline-danger { color: #fda4af; border-color: #fb7185; }
+      .ce-vis-toolbar .btn-outline-success { color: #86efac; border-color: #4ade80; }
+      .ce-vis-toolbar .btn-outline-info { color: #7dd3fc; border-color: #38bdf8; }
+      .ce-vis-toolbar .btn-outline-cyan { color: #67e8f9; border-color: #22d3ee; }
+      .ce-vis-toolbar .btn-outline-warning { color: #fde68a; border-color: #fbbf24; }
+      .ce-vis-toolbar .btn-outline-secondary { color: #e2e8f0; border-color: #94a3b8; }
       .ce-vis-chart-box svg {
         max-width: 100%;
         height: auto;
@@ -286,14 +311,16 @@
       : isFevo
         ? (isPt ? ["Grupo", "Semana", "Actividade", "Líd.", "Mem.", "FT", "NC"] : ["Group", "Week", "Activity", "Ldr", "Mem", "FT", "NC"])
         : isAttendance
-          ? (isPt ? ["Célula", "Data", "Culto", "ATT", "FT", "NC", "RS"] : ["Cell", "Date", "Service", "ATT", "FT", "NC", "RS"])
+          ? (isPt ? ["Célula", "Data", "Culto", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Present", "Online", "FT", "NC"])
           : (isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Present", "Online", "FT", "NC"]);
 
     const renderRow = (row) => {
       const cols = isAlec
         ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
         : hasServiceCol
-          ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
+          ? (isAttendance
+            ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts]
+            : [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon])
           : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
       return `<tr>${cols.map((c, idx) => `<td style="${idx > (hasServiceCol ? 2 : 1) ? "text-align:center;font-weight:600;" : ""}${idx === 0 ? "font-weight:700;" : ""}">${escapeHtml(c)}</td>`).join("")}</tr>`;
     };
@@ -314,6 +341,8 @@
       const subRows = group.submitted || [];
       const missRows = group.missing || [];
       const totalAtt = subRows.reduce((s, r) => s + Number(r.attendance || 0), 0);
+      const totalPresent = subRows.reduce((s, r) => s + Number(r.presentAttendance || 0), 0);
+      const totalOnline = subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0);
       const totalFt = subRows.reduce((s, r) => s + Number(r.firstTimers || 0), 0);
       const totalNc = subRows.reduce((s, r) => s + Number(r.newConverts || 0), 0);
       const maxLen = Math.max(subRows.length, missRows.length);
@@ -366,7 +395,8 @@
             <div class="ce-vis-kpi"><div class="ce-vis-kpi-label">${isPt ? "Total Células" : "Total Cells"}</div><div class="ce-vis-kpi-val">${subRows.length + missRows.length}</div></div>
             <div class="ce-vis-kpi" style="border-left-color:#10b981;"><div class="ce-vis-kpi-label">${subKpiLabel}</div><div class="ce-vis-kpi-val" style="color:#065f46;">${subRows.length}</div></div>
             <div class="ce-vis-kpi" style="border-left-color:#f59e0b;"><div class="ce-vis-kpi-label">${missKpiLabel}</div><div class="ce-vis-kpi-val" style="color:#92400e;">${missRows.length}</div></div>
-            <div class="ce-vis-kpi" style="border-left-color:#0284c7;"><div class="ce-vis-kpi-label">${isAlec ? (isPt ? "Inscritos" : "Enrolled") : "ATT"}</div><div class="ce-vis-kpi-val" style="color:#0369a1;">${totalAtt}</div></div>
+            ${isAttendance ? `<div class="ce-vis-kpi" style="border-left-color:#0284c7;"><div class="ce-vis-kpi-label">${isPt ? "Presentes" : "Present"}</div><div class="ce-vis-kpi-val" style="color:#0369a1;">${totalPresent}</div></div>
+            <div class="ce-vis-kpi" style="border-left-color:#0ea5e9;"><div class="ce-vis-kpi-label">Online</div><div class="ce-vis-kpi-val" style="color:#0369a1;">${totalOnline}</div></div>` : `<div class="ce-vis-kpi" style="border-left-color:#0284c7;"><div class="ce-vis-kpi-label">${isAlec ? (isPt ? "Inscritos" : "Enrolled") : "ATT"}</div><div class="ce-vis-kpi-val" style="color:#0369a1;">${totalAtt}</div></div>`}
             <div class="ce-vis-kpi" style="border-left-color:#7c3aed;"><div class="ce-vis-kpi-label">${isAlec ? (isPt ? "Grad. / Pagos" : "Grad. / Paid") : "FT / NC"}</div><div class="ce-vis-kpi-val">${isAlec ? `${totalNc} / ${subRows.reduce((s, r) => s + Number(r.offering || 0), 0)}` : `${totalFt} / ${totalNc}`}</div></div>
           </div>
         ` : "";
@@ -535,7 +565,7 @@
       : isFevo
         ? (isPt ? ["GRUPO", "SEMANA", "ACTIVIDADE", "LÍD.", "MEM.", "FT", "NC"] : ["GROUP", "WEEK", "ACTIVITY", "LDR", "MEM", "FT", "NC"])
         : isAttendance
-          ? (isPt ? ["CÉLULA", "DATA", "CULTO", "ATT", "FT", "NC", "RS"] : ["CELL", "DATE", "SERVICE", "ATT", "FT", "NC", "RS"])
+          ? (isPt ? ["CÉLULA", "DATA", "CULTO", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "SERVICE", "PRESENT", "ONLINE", "FT", "NC"])
           : (isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC"]);
     const reportKicker = isAlec
       ? (isPt ? "ALEC · COMPARAÇÃO POR GRUPO & CÉLULA" : "ALEC · GROUP & CELL COMPARISON")
@@ -630,11 +660,14 @@
             { label: isPt ? "TOTAL CÉLULAS" : "TOTAL CELLS", val: String(subRows.length + missRows.length), accent: "#081121", fg: "#0f172a" },
             { label: isAlec ? (isPt ? "COM ALUNOS" : "WITH STUDENTS") : (isPt ? "SUBMETIDO" : "SUBMITTED"), val: String(subRows.length), accent: "#10b981", fg: "#065f46" },
             { label: isAlec ? (isPt ? "SEM ALUNOS" : "NO STUDENTS") : (isPt ? "NÃO SUBMETEU" : "DID NOT SUBMIT"), val: String(missRows.length), accent: "#f59e0b", fg: "#92400e" },
-            { label: isAlec ? (isPt ? "INSCRITOS" : "ENROLLED") : "ATT", val: String(totalAtt), accent: "#0284c7", fg: "#0369a1" },
+            ...(isAttendance ? [
+              { label: isPt ? "PRESENTES" : "PRESENT", val: String(subRows.reduce((s, r) => s + Number(r.presentAttendance || 0), 0)), accent: "#0284c7", fg: "#0369a1" },
+              { label: "ONLINE", val: String(subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0)), accent: "#0ea5e9", fg: "#0369a1" },
+            ] : [{ label: isAlec ? (isPt ? "INSCRITOS" : "ENROLLED") : "ATT", val: String(totalAtt), accent: "#0284c7", fg: "#0369a1" }]),
             { label: isAlec ? (isPt ? "GRAD. / PAGOS" : "GRAD. / PAID") : "FT / NC", val: isAlec ? `${totalNc} / ${totalPaidAlec}` : `${totalFt} / ${totalNc}`, accent: "#7c3aed", fg: "#0f172a" },
           ];
           const kGap = 16;
-          const kW = (width - m * 2 - kGap * 4) / 5;
+          const kW = (width - m * 2 - kGap * (kpis.length - 1)) / kpis.length;
           kpis.forEach((k, ki) => {
             const kx = m + ki * (kW + kGap);
             ctx.fillStyle = "#f8fafc";
@@ -666,7 +699,9 @@
         const rowH = Math.min(35, Math.floor((pBottom - rowsTop - 8) / Math.max(rowCount, 1)));
         const colW = isAlec
           ? [pW * 0.34, pW * 0.26, pW * 0.08, pW * 0.08, pW * 0.08, pW * 0.08, pW * 0.08]
-          : hasServiceCol
+          : isAttendance
+            ? [pW * 0.30, pW * 0.14, pW * 0.16, pW * 0.10, pW * 0.10, pW * 0.10, pW * 0.10]
+            : isFevo
             ? [pW * 0.38, pW * 0.16, pW * 0.18, pW * 0.07, pW * 0.07, pW * 0.07, pW * 0.07]
             : [pW * 0.41, pW * 0.18, pW * 0.07, pW * 0.07, pW * 0.07, pW * 0.07, pW * 0.13];
 
@@ -737,7 +772,9 @@
               const vals = isAlec
                 ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
                 : hasServiceCol
-                  ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
+                  ? (isAttendance
+                    ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts]
+                    : [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon])
                   : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
               cx = panel.x + 10;
               vals.forEach((v, vi) => {

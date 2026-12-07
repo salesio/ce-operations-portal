@@ -121,6 +121,8 @@
       date: dateOf(report) || "—",
       service: clean(report.culto || report.service_type || report.service || "—") || "—",
       attendance: Number(report.att ?? report.attendance_count ?? report.members_present_count ?? 0),
+      presentAttendance: Number(report.physical_attendees_count ?? meta.physical_count ?? Math.max(0,
+        Number(report.att ?? report.attendance_count ?? report.members_present_count ?? 0) - onlineAttendance)),
       firstTimers: Number(report.ft ?? report.first_timers_count ?? 0),
       newConverts: Number(report.nc ?? report.new_converts ?? report.new_converts_count ?? 0),
       soulsWon: Number(report.rs ?? report.souls_won_count ?? 0),
@@ -154,11 +156,11 @@
     }
     if (reportType === "attendance") {
       return {
-        headers: isPt ? ["Célula", "Data", "Culto", "ATT", "FT", "NC", "RS"] : ["Cell", "Date", "Service", "ATT", "FT", "NC", "RS"],
+        headers: isPt ? ["Célula", "Data", "Culto", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Present", "Online", "FT", "NC"],
         title: isPt ? "Relatórios de Presenças no Culto" : "Church Service Attendance Reports",
         sheetTitle: isPt ? "RELATÓRIOS DE PRESENÇAS NO CULTO" : "CHURCH SERVICE ATTENDANCE REPORTS",
-        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon] : ["", "", "", "", "", "", ""],
-        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }]
+        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", "", ""],
+        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }]
       };
     }
     return {

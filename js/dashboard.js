@@ -5345,10 +5345,10 @@ async function printCellGroupComparisonReport(report) {
         { x: margin + columnWidth + gap, title: report.isPt ? "○  NÃO SUBMETEU" : "○  DID NOT SUBMIT", count: group.missing.length, rows: group.missing.slice(pageIndex * chunkSize, (pageIndex + 1) * chunkSize), bg: "#fff7e8", color: "#8a5b16" }
       ];
       const headers = isAttendance
-        ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "ATT", "FT", "NC", "RS"] : ["CELL", "DATE", "SERVICE", "ATT", "FT", "NC", "RS"])
+        ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "SERVICE", "PRESENT", "ONLINE", "FT", "NC"])
         : (report.isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC"]);
       const colWidths = isAttendance
-        ? [columnWidth * .38, columnWidth * .17, columnWidth * .19, columnWidth * .065, columnWidth * .065, columnWidth * .065, columnWidth * .065]
+        ? [columnWidth * .30, columnWidth * .14, columnWidth * .16, columnWidth * .10, columnWidth * .10, columnWidth * .10, columnWidth * .10]
         : [columnWidth * .40, columnWidth * .18, columnWidth * .12, columnWidth * .10, columnWidth * .10, columnWidth * .10];
       panels.forEach((panel) => {
         context.fillStyle = "#ffffff"; context.fillRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
@@ -5366,7 +5366,7 @@ async function printCellGroupComparisonReport(report) {
           if (idx % 2 === 1) { context.fillStyle = "#f8fafc"; context.fillRect(panel.x + 1, y, columnWidth - 2, rowHeight); }
           context.strokeStyle = "#e5ebf0"; context.lineWidth = 1; context.beginPath(); context.moveTo(panel.x + 1, y + rowHeight); context.lineTo(panel.x + columnWidth - 1, y + rowHeight); context.stroke();
           const values = isAttendance
-            ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
+            ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts]
             : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
           x = panel.x + 10; context.font = "17px Arial"; context.fillStyle = "#183b56"; context.textAlign = "left";
           const centerStart = isAttendance ? 2 : 1;
@@ -49526,12 +49526,21 @@ function renderCellReportCard(item) {
   if (item.possible_duplicate) badges.push(badge(lang === "pt" ? "Duplicado?" : "Duplicate?"));
   if (item.needs_review) badges.push(badge(L("reportNeedsReview")));
 
-  const pills = [
-    `<strong>ATT:</strong> ${item.att ?? item.attendance_count ?? 0}`,
-    `<strong>FT:</strong> ${item.ft ?? item.first_timers_count ?? 0}`,
-    `<strong>NC:</strong> ${item.nc ?? item.new_converts_count ?? 0}`,
-    `<strong>${L("cellOffering") || "Oferta"}:</strong> ${money(offering)} <span class="badge-soft badge-finance-pending" style="font-size:0.75em">${escapeAttr(financeStatus)}</span>`
-  ];
+  const isServiceAttendance = typeof isChurchServiceAttendanceReport === "function" && isChurchServiceAttendanceReport(item);
+  const attendanceBreakdown = isServiceAttendance ? churchAttendanceBreakdown(item) : null;
+  const pills = isServiceAttendance
+    ? [
+        `<strong>${lang === "pt" ? "Presentes" : "Present"}:</strong> ${attendanceBreakdown.present}`,
+        `<strong>Online:</strong> ${attendanceBreakdown.online}`,
+        `<strong>FT:</strong> ${item.ft ?? item.first_timers_count ?? 0}`,
+        `<strong>NC:</strong> ${item.nc ?? item.new_converts_count ?? 0}`
+      ]
+    : [
+        `<strong>ATT:</strong> ${item.att ?? item.attendance_count ?? 0}`,
+        `<strong>FT:</strong> ${item.ft ?? item.first_timers_count ?? 0}`,
+        `<strong>NC:</strong> ${item.nc ?? item.new_converts_count ?? 0}`,
+        `<strong>${L("cellOffering") || "Oferta"}:</strong> ${money(offering)} <span class="badge-soft badge-finance-pending" style="font-size:0.75em">${escapeAttr(financeStatus)}</span>`
+      ];
 
   const meta = [
     [L("date") || "Data", dateLabel, "bi-calendar-date"],
@@ -50190,6 +50199,8 @@ function consolidateCellReportToChurchReport(cellReport, shouldSave = true) {
   });
 
   const totalAtt = matchingCellReports.reduce((sum, r) => sum + Number(r.att || r.attendance_count || r.members_present_count || 0), 0);
+  const totalOnline = matchingCellReports.reduce((sum, r) => sum + churchAttendanceBreakdown(r).online, 0);
+  const totalPresent = matchingCellReports.reduce((sum, r) => sum + churchAttendanceBreakdown(r).present, 0);
   const totalFt = matchingCellReports.reduce((sum, r) => sum + Number(r.ft || r.first_timers_count || 0), 0);
   const totalNc = matchingCellReports.reduce((sum, r) => sum + Number(r.nc || r.new_converts || r.new_converts_count || 0), 0);
   const totalRs = matchingCellReports.reduce((sum, r) => sum + Number(r.rs || r.souls_won_count || 0), 0);
@@ -50236,7 +50247,7 @@ function consolidateCellReportToChurchReport(cellReport, shouldSave = true) {
     }
     existing.id = existing.id || deterministicId;
     existing.report_type = "church_service_attendance";
-    existing.metadata = { ...(existing.metadata && typeof existing.metadata === "object" ? existing.metadata : {}), report_type: "church_service_attendance" };
+    existing.metadata = { ...(existing.metadata && typeof existing.metadata === "object" ? existing.metadata : {}), report_type: "church_service_attendance", physical_count: totalPresent, online_count: totalOnline };
     existing.titulo_do_relatorio = reportTitle;
     existing.nome = reportTitle;
     existing.title = reportTitle;
@@ -50249,6 +50260,8 @@ function consolidateCellReportToChurchReport(cellReport, shouldSave = true) {
     existing.data = serviceDate;
     existing.semana = reportWeek;
     existing.att = totalAtt;
+    existing.physical_attendees_count = totalPresent;
+    existing.online_attendees_count = totalOnline;
     existing.ft = totalFt;
     existing.nc = totalNc;
     existing.rs = totalRs;
@@ -50265,7 +50278,7 @@ function consolidateCellReportToChurchReport(cellReport, shouldSave = true) {
     existing = {
       id: deterministicId,
       report_type: "church_service_attendance",
-      metadata: { report_type: "church_service_attendance" },
+      metadata: { report_type: "church_service_attendance", physical_count: totalPresent, online_count: totalOnline },
       titulo_do_relatorio: reportTitle,
       nome: reportTitle,
       title: reportTitle,
@@ -50284,6 +50297,8 @@ function consolidateCellReportToChurchReport(cellReport, shouldSave = true) {
       data: serviceDate,
       culto: serviceType,
       att: totalAtt,
+      physical_attendees_count: totalPresent,
+      online_attendees_count: totalOnline,
       ft: totalFt,
       nc: totalNc,
       rs: totalRs,
@@ -50346,6 +50361,8 @@ function autoConsolidateAllChurchReports() {
     const repWeek = reports.find((r) => r.semana)?.semana || `${new Date(serviceDate).toLocaleString(lang === "pt" ? "pt-PT" : "en-US", { month: "long" })} Semana ${Math.ceil(new Date(serviceDate).getDate() / 7)}`;
 
     const totalAtt = reports.reduce((sum, r) => sum + Number(r.att || r.attendance_count || r.members_present_count || 0), 0);
+    const totalOnline = reports.reduce((sum, r) => sum + churchAttendanceBreakdown(r).online, 0);
+    const totalPresent = reports.reduce((sum, r) => sum + churchAttendanceBreakdown(r).present, 0);
     const totalFt = reports.reduce((sum, r) => sum + Number(r.ft || r.first_timers_count || 0), 0);
     const totalNc = reports.reduce((sum, r) => sum + Number(r.nc || r.new_converts || r.new_converts_count || 0), 0);
     const totalRs = reports.reduce((sum, r) => sum + Number(r.rs || r.souls_won_count || 0), 0);
@@ -50384,7 +50401,7 @@ function autoConsolidateAllChurchReports() {
 
     if (targetReport) {
       targetReport.report_type = "church_service_attendance";
-      targetReport.metadata = { ...(targetReport.metadata && typeof targetReport.metadata === "object" ? targetReport.metadata : {}), report_type: "church_service_attendance" };
+      targetReport.metadata = { ...(targetReport.metadata && typeof targetReport.metadata === "object" ? targetReport.metadata : {}), report_type: "church_service_attendance", physical_count: totalPresent, online_count: totalOnline };
       targetReport.titulo_do_relatorio = reportTitle;
       targetReport.nome = reportTitle;
       targetReport.title = reportTitle;
@@ -50397,6 +50414,8 @@ function autoConsolidateAllChurchReports() {
       targetReport.data = serviceDate;
       targetReport.semana = repWeek;
       targetReport.att = totalAtt;
+      targetReport.physical_attendees_count = totalPresent;
+      targetReport.online_attendees_count = totalOnline;
       targetReport.ft = totalFt;
       targetReport.nc = totalNc;
       targetReport.rs = totalRs;
@@ -50414,7 +50433,7 @@ function autoConsolidateAllChurchReports() {
       targetReport = {
         id: deterministicId,
         report_type: "church_service_attendance",
-        metadata: { report_type: "church_service_attendance" },
+        metadata: { report_type: "church_service_attendance", physical_count: totalPresent, online_count: totalOnline },
         titulo_do_relatorio: reportTitle,
         nome: reportTitle,
         title: reportTitle,
@@ -50433,6 +50452,8 @@ function autoConsolidateAllChurchReports() {
         data: serviceDate,
         culto: serviceType,
         att: totalAtt,
+        physical_attendees_count: totalPresent,
+        online_attendees_count: totalOnline,
         ft: totalFt,
         nc: totalNc,
         rs: totalRs,
@@ -53246,6 +53267,18 @@ function renderSubmissionStatusBadge(isSubmitted, missingCount = 0) {
   return baseBadge;
 }
 
+function churchAttendanceBreakdown(report) {
+  let metadata = report?.metadata && typeof report.metadata === "object" ? report.metadata : {};
+  if (typeof report?.metadata === "string") {
+    try { metadata = JSON.parse(report.metadata); } catch (_) { metadata = {}; }
+  }
+  const onlineRows = Array.isArray(report?.online_attendees) ? report.online_attendees : (Array.isArray(metadata.online_attendees) ? metadata.online_attendees : []);
+  const online = Number(report?.online_attendees_count ?? metadata.online_count ?? onlineRows.length ?? 0);
+  const total = Number(report?.att ?? report?.attendance_count ?? report?.members_present_count ?? 0);
+  const present = Number(report?.physical_attendees_count ?? metadata.physical_count ?? Math.max(0, total - online));
+  return { present, online };
+}
+
 function computeChurchComplianceData(st = churchReportPageState) {
   autoConsolidateAllChurchReports();
   const leadership = state.cellLeadership || seedData.cellLeadership;
@@ -53382,6 +53415,8 @@ function computeChurchComplianceData(st = churchReportPageState) {
         data: r.data_do_culto || r.data_inicio || "—",
         culto: r.culto || st.service || "Domingo",
         att: 0,
+        present: 0,
+        online: 0,
         ft: 0,
         nc: 0,
         rs: 0,
@@ -53391,6 +53426,9 @@ function computeChurchComplianceData(st = churchReportPageState) {
     }
     const gObj = submittedByGroup.get(gid);
     gObj.att += Number(r.att || r.attendance_count || r.members_present_count || 0);
+    const attendanceBreakdown = churchAttendanceBreakdown(r);
+    gObj.present += attendanceBreakdown.present;
+    gObj.online += attendanceBreakdown.online;
     gObj.ft += Number(r.ft || r.first_timers_count || 0);
     gObj.nc += Number(r.nc || r.new_converts || r.new_converts_count || 0);
     gObj.rs += Number(r.rs || r.souls_won_count || 0);
@@ -53421,6 +53459,8 @@ function computeChurchComplianceData(st = churchReportPageState) {
       data: sub?.data || "—",
       culto: sub?.culto || st.service || "—",
       att: sub?.att || 0,
+      present: sub?.present || 0,
+      online: sub?.online || 0,
       ft: sub?.ft || 0,
       nc: sub?.nc || 0,
       rs: sub?.rs || 0,
@@ -53443,6 +53483,8 @@ function computeChurchComplianceData(st = churchReportPageState) {
       data: sub.data,
       culto: sub.culto,
       att: sub.att,
+      present: sub.present,
+      online: sub.online,
       ft: sub.ft,
       nc: sub.nc,
       rs: sub.rs,
@@ -53555,11 +53597,12 @@ function renderChurchReportSummaryCard(item) {
     `<span class="badge bg-secondary-subtle text-light border border-secondary">${cellsReported} ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`
   ];
 
+  const attendanceBreakdown = churchAttendanceBreakdown(item);
   const pills = [
-    `<strong>ATT Total:</strong> ${item.att ?? 0}`,
+    `<strong>${lang === "pt" ? "Presentes" : "Present"}:</strong> ${attendanceBreakdown.present}`,
+    `<strong>Online:</strong> ${attendanceBreakdown.online}`,
     `<strong>FT:</strong> ${item.ft ?? 0}`,
-    `<strong>NC:</strong> ${item.nc ?? 0}`,
-    `<strong>RS:</strong> ${item.rs ?? 0}`
+    `<strong>NC:</strong> ${item.nc ?? 0}`
   ];
 
   const meta = [
@@ -54309,43 +54352,44 @@ function renderChurchReportsAnalyticalView() {
     if (st.level === "church") {
       const churchTableRows = [
         ...visibleSubmittedChurch.map((item) => [
-          `<strong>${item.titulo_do_relatorio || item.nome || `${item.culto || (lang === "pt" ? "Culto" : "Service")} (${item.data_do_culto || item.data_inicio || item.data || "—"})`}</strong>`,
           item.data_do_culto || item.data_inicio || item.data || "—",
           badge(item.culto || (lang === "pt" ? "Domingo" : "Sunday")),
-          churchName(item.church_id || item.igreja),
-          `<span class="badge bg-secondary">${item.total_cells_reported || 1} ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`,
-          `<strong>${item.att || 0}</strong>`,
+          `<strong>${churchAttendanceBreakdown(item).present}</strong>`,
+          churchAttendanceBreakdown(item).online,
           item.ft || 0,
           item.nc || 0,
+          churchName(item.church_id || item.igreja),
+          `<span class="badge bg-secondary">${item.total_cells_reported || 1} ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`,
           renderSubmissionStatusBadge(true),
           actionButtons([["view", "churchReport", item.id, L("view")], ["edit", "churchReport", item.id, L("edit")], ["export", "churchReport", item.id, L("export")]])
         ]),
         ...visibleMissingChurch.map((item) => [
-          `<strong>${escapeAttr(item.churchName)}</strong>`,
           "—",
           badge(item.culto || "—"),
+          0,
+          0,
+          0,
+          0,
           escapeAttr(item.churchName),
           `<span class="badge bg-secondary">0 ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`,
-          "0",
-          0,
-          0,
           renderSubmissionStatusBadge(false),
           "—"
         ])
       ];
       dataGridHtml = churchTableRows.length
-        ? dataTable([lang === "pt" ? "Relatório de Culto" : "Service Report", L("serviceDate") || (lang === "pt" ? "Data do Culto" : "Service Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), L("church") || (lang === "pt" ? "Igreja" : "Church"), lang === "pt" ? "Células Reportadas" : "Cells Reported", lang === "pt" ? "ATT Total" : "Total ATT", "FT", "NC", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], churchTableRows)
+        ? dataTable([L("serviceDate") || (lang === "pt" ? "Data do Culto" : "Service Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), lang === "pt" ? "Presentes" : "Present", "Online", "FT", "NC", L("church") || (lang === "pt" ? "Igreja" : "Church"), lang === "pt" ? "Células Reportadas" : "Cells Reported", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], churchTableRows)
         : EmptyState({ compact: true, title: lang === "pt" ? "Sem relatórios de igreja" : "No church reports", description: lang === "pt" ? "Os relatórios submetidos pelas células serão consolidados aqui automaticamente." : "Reports submitted by cells will be consolidated here automatically." });
     } else if (st.level === "group") {
       dataGridHtml = visibleGroupRows.length
-        ? dataTable([L("cellGroup") || (lang === "pt" ? "Grupo de Célula" : "Cell Group"), L("serviceDate") || (lang === "pt" ? "Data" : "Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), lang === "pt" ? "Células Reportadas" : "Cells Reported", lang === "pt" ? "ATT Total" : "Total ATT", lang === "pt" ? "FT Total" : "Total FT", lang === "pt" ? "NC Total" : "Total NC", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], visibleGroupRows.map((g) => [
-            `<strong>${g.gname}</strong>`,
+        ? dataTable([L("serviceDate") || (lang === "pt" ? "Data" : "Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), lang === "pt" ? "Presentes" : "Present", "Online", "FT", "NC", L("cellGroup") || (lang === "pt" ? "Grupo de Célula" : "Cell Group"), lang === "pt" ? "Células Reportadas" : "Cells Reported", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], visibleGroupRows.map((g) => [
             g.data || "—",
             badge(g.culto || (lang === "pt" ? "Domingo" : "Sunday")),
-            `<span class="badge bg-secondary">${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount} ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`,
-            `<strong>${g.att}</strong>`,
+            `<strong>${g.present}</strong>`,
+            g.online,
             g.ft,
             g.nc,
+            `<strong>${g.gname}</strong>`,
+            `<span class="badge bg-secondary">${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount} ${lang === "pt" ? "célula(s)" : "cell(s)"}</span>`,
             renderSubmissionStatusBadge(g.hasSubmitted, g.missingCellsCount),
             `<button type="button" class="btn btn-sm btn-outline-cyan" data-church-report-filter-group="${g.gid}">${lang === "pt" ? "Ver Células" : "View Cells"}</button>`
           ]))
@@ -54353,30 +54397,32 @@ function renderChurchReportsAnalyticalView() {
     } else {
       const cellTableRows = [
         ...visibleSubmittedCells.map((item) => [
-          `<strong>${item.celula || (lang === "pt" ? "Célula" : "Cell")}</strong><small class="d-block text-secondary">${item.nome_do_lider || item.submetido_por || ""}</small>`,
-          item.cell_group_name || "—",
           item.data_do_culto || item.data_inicio || item.data || "—",
           badge(item.culto || (lang === "pt" ? "Domingo" : "Sunday")),
-          `<strong>${item.att || item.members_present_count || 0}</strong>`,
+          `<strong>${churchAttendanceBreakdown(item).present}</strong>`,
+          churchAttendanceBreakdown(item).online,
           item.ft || 0,
           item.nc || 0,
+          `<strong>${item.celula || (lang === "pt" ? "Célula" : "Cell")}</strong><small class="d-block text-secondary">${item.nome_do_lider || item.submetido_por || ""}</small>`,
+          item.cell_group_name || "—",
           renderSubmissionStatusBadge(true),
           actionButtons([["view", "cellReport", item.id, L("view")], ["edit", "cellReport", item.id, L("edit")], ["export", "cellReport", item.id, L("export")]])
         ]),
         ...visibleMissingCells.map((item) => [
-          `<strong>${escapeAttr(item.celula)}</strong><small class="d-block text-secondary">${escapeAttr(item.nome_do_lider || "")}</small>`,
-          escapeAttr(item.cell_group_name || "—"),
           "—",
           badge(item.culto || "—"),
           "0",
           0,
           0,
+          0,
+          `<strong>${escapeAttr(item.celula)}</strong><small class="d-block text-secondary">${escapeAttr(item.nome_do_lider || "")}</small>`,
+          escapeAttr(item.cell_group_name || "—"),
           renderSubmissionStatusBadge(false),
           "—"
         ])
       ];
       dataGridHtml = cellTableRows.length
-        ? dataTable([L("cell") || (lang === "pt" ? "Célula" : "Cell"), lang === "pt" ? "Grupo" : "Group", L("serviceDate") || (lang === "pt" ? "Data" : "Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), lang === "pt" ? "Presentes" : "Present", "FT", "NC", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], cellTableRows)
+        ? dataTable([L("serviceDate") || (lang === "pt" ? "Data" : "Date"), L("worshipService") || (lang === "pt" ? "Culto" : "Service"), lang === "pt" ? "Presentes" : "Present", "Online", "FT", "NC", L("cell") || (lang === "pt" ? "Célula" : "Cell"), lang === "pt" ? "Grupo" : "Group", L("status") || (lang === "pt" ? "Estado" : "Status"), L("actions") || (lang === "pt" ? "Acções" : "Actions")], cellTableRows)
         : EmptyState({ compact: true, title: lang === "pt" ? "Sem relatórios de célula" : "No cell reports", description: lang === "pt" ? "Nenhum relatório de célula disponível para este período." : "No cell reports available for this period." });
     }
   }
@@ -76927,6 +76973,8 @@ document.addEventListener("click", async (event) => {
     const data = computeChurchComplianceData(st);
     const activeDataset = st.level === "church" ? data.filteredChurch : data.filteredCells;
     const totalAtt = activeDataset.reduce((s, r) => s + Number(r.att || r.attendance_count || r.members_present_count || 0), 0);
+    const totalOnline = (st.level === "church" ? data.filteredChurch : data.filteredCells).reduce((s, r) => s + churchAttendanceBreakdown(r).online, 0);
+    const totalPresent = (st.level === "church" ? data.filteredChurch : data.filteredCells).reduce((s, r) => s + churchAttendanceBreakdown(r).present, 0);
     const totalFt = activeDataset.reduce((s, r) => s + Number(r.ft || r.first_timers_count || 0), 0);
     const totalNc = activeDataset.reduce((s, r) => s + Number(r.nc || r.new_converts || r.new_converts_count || 0), 0);
     const subCount = st.level === "church" ? data.visibleSubmittedChurch.length : (st.level === "group" ? data.visibleGroupRows.filter((g) => g.hasSubmitted).length : data.visibleSubmittedCells.length);
@@ -76935,13 +76983,13 @@ document.addEventListener("click", async (event) => {
     const chartsDom = document.getElementById("churchReportsChartsRow");
     const chartsHtml = chartsDom ? [...chartsDom.querySelectorAll(".chart-card")].map((card) => `<div class="ce-vis-chart-box">${card.innerHTML}</div>`).join("") : "";
     const headers = st.level === "group"
-      ? [isPt ? "Grupo de Células" : "Cell Group", isPt ? "Células" : "Cells", "ATT", "FT", "NC", isPt ? "Estado" : "Status"]
-      : [isPt ? "Célula / Igreja" : "Cell / Church", isPt ? "Grupo" : "Group", isPt ? "Data" : "Date", isPt ? "Culto" : "Service", "ATT", "FT", "NC", isPt ? "Estado" : "Status"];
+      ? [isPt ? "Data" : "Date", isPt ? "Culto" : "Service", isPt ? "Presentes" : "Present", "Online", "FT", "NC", isPt ? "Grupo de Células" : "Cell Group", isPt ? "Células" : "Cells", isPt ? "Estado" : "Status"]
+      : [isPt ? "Data" : "Date", isPt ? "Culto" : "Service", isPt ? "Presentes" : "Present", "Online", "FT", "NC", isPt ? "Célula" : "Cell", isPt ? "Grupo" : "Group", isPt ? "Estado" : "Status"];
     const rows = st.level === "group"
-      ? data.visibleGroupRows.map((g) => [g.gname || "—", `${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}`, g.att, g.ft, g.nc, g.hasSubmitted ? (isPt ? "Submetido" : "Submitted") : (isPt ? "Em Falta" : "Missing")])
+      ? data.visibleGroupRows.map((g) => [g.data || "—", g.culto || "—", g.present || 0, g.online || 0, g.ft || 0, g.nc || 0, g.gname || "—", `${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}`, g.hasSubmitted ? (isPt ? "Submetido" : "Submitted") : (isPt ? "Em Falta" : "Missing")])
       : [
-          ...data.visibleSubmittedCells.map((r) => [r.celula || r.cell_name || churchName(r.church_id), r.cell_group_name || "—", String(r.data_do_culto || r.data || "—").slice(0, 10), r.culto || "—", r.att || r.attendance_count || 0, r.ft || 0, r.nc || 0, isPt ? "Submetido" : "Submitted"]),
-          ...data.visibleMissingCells.map((r) => [r.celula || "—", r.cell_group_name || "—", "—", r.culto || "—", 0, 0, 0, isPt ? "Não Submeteu" : "Did Not Submit"]),
+          ...data.visibleSubmittedCells.map((r) => [String(r.data_do_culto || r.meeting_date || r.data_inicio || r.data || "—").slice(0, 10), resolveChurchServiceTypeFromRecord(r), churchAttendanceBreakdown(r).present, churchAttendanceBreakdown(r).online, r.ft || r.first_timers_count || 0, r.nc || r.new_converts || r.new_converts_count || 0, r.celula || r.cell_name || churchName(r.church_id), r.cell_group_name || "—", isPt ? "Submetido" : "Submitted"]),
+          ...data.visibleMissingCells.map((r) => ["—", r.culto || "—", 0, 0, 0, 0, r.celula || "—", r.cell_group_name || "—", isPt ? "Não Submeteu" : "Did Not Submit"]),
         ];
     const pagesHtml = window.CEReportVisualizer.buildTableReportPages({
       title: isPt ? "Relatórios de Igreja & Células" : "Church & Cell Reports",
@@ -76950,7 +76998,8 @@ document.addEventListener("click", async (event) => {
       summaryCards: [
         { label: isPt ? `Submetidos (${unitLabel})` : `Submitted (${unitLabel})`, value: `${subCount} / ${subCount + missCount}` },
         { label: isPt ? "Em Falta" : "Missing", value: missCount },
-        { label: "Total ATT", value: totalAtt },
+        { label: isPt ? "Presentes" : "Present", value: totalPresent },
+        { label: "Online", value: totalOnline },
         { label: "FT / NC", value: `${totalFt} / ${totalNc}` },
       ],
       chartsHtml,
@@ -88540,17 +88589,17 @@ document.addEventListener("click", (event) => {
       const groupTableHtml = groupRows.length ? `
         <h3 class="section-heading">${isPtPdf ? "Resumo por Grupo de Célula" : "Summary by Cell Group"} (${groupRows.length})</h3>
         <table>
-          <thead><tr><th>${isPtPdf ? "Grupo de Célula" : "Cell Group"}</th><th class="num">${isPtPdf ? "Células" : "Cells"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">ATT</th><th class="num">FT</th><th class="num">NC</th></tr></thead>
+          <thead><tr><th>${isPtPdf ? "Grupo de Célula" : "Cell Group"}</th><th class="num">${isPtPdf ? "Células" : "Cells"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">${isPtPdf ? "Presentes" : "Present"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th></tr></thead>
           <tbody>
-            ${groupRows.map((g) => `<tr><td class="bold">${escapeHtml(g.gname)}</td><td class="num">${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}</td><td>${escapeHtml(g.hasSubmitted ? submittedLabel : missingLabel)}</td><td class="num bold">${g.att}</td><td class="num">${g.ft}</td><td class="num">${g.nc}</td></tr>`).join("")}
-            <tr class="total-row"><td colspan="3">${isPtPdf ? "Total Grupos" : "Groups Total"}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.att || 0), 0)}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.ft || 0), 0)}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.nc || 0), 0)}</td></tr>
+            ${groupRows.map((g) => `<tr><td class="bold">${escapeHtml(g.gname)}</td><td class="num">${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}</td><td>${escapeHtml(g.hasSubmitted ? submittedLabel : missingLabel)}</td><td class="num bold">${g.present}</td><td class="num">${g.online}</td><td class="num">${g.ft}</td><td class="num">${g.nc}</td></tr>`).join("")}
+            <tr class="total-row"><td colspan="3">${isPtPdf ? "Total Grupos" : "Groups Total"}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.present || 0), 0)}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.online || 0), 0)}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.ft || 0), 0)}</td><td class="num">${groupRows.reduce((s, g) => s + Number(g.nc || 0), 0)}</td></tr>
           </tbody>
         </table>` : "";
 
       const cellsTableHtml = (filteredCells.length || missingCells.length) ? `
         <h3 class="section-heading">${isPtPdf ? "Detalhe por Célula Individual" : "Individual Cell Reports Breakdown"} (${filteredCells.length + missingCells.length})</h3>
         <table>
-          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th>${isPtPdf ? "Célula" : "Cell"}</th><th>${isPtPdf ? "Grupo" : "Group"}</th><th>${isPtPdf ? "Líder" : "Leader"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">ATT</th><th class="num">${isPtPdf ? "Físico" : "Physical"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th></tr></thead>
+          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th class="num">${isPtPdf ? "Presentes" : "Present"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th><th>${isPtPdf ? "Célula" : "Cell"}</th><th>${isPtPdf ? "Grupo" : "Group"}</th><th>${isPtPdf ? "Líder" : "Leader"}</th><th>${isPtPdf ? "Estado" : "Status"}</th></tr></thead>
           <tbody>
             ${filteredCells.map((r) => {
               const dt = String(r.data_do_culto || r.meeting_date || r.data_inicio || r.data || "").slice(0, 10) || "—";
@@ -88561,20 +88610,20 @@ document.addEventListener("click", (event) => {
               const phys = Number(r.physical_attendees_count ?? r.metadata?.physical_count ?? Math.max(0, att - on));
               const ft = Number(r.ft || r.first_timers_count || 0);
               const nc = Number(r.nc || r.new_converts || r.new_converts_count || 0);
-              return `<tr><td>${escapeHtml(dt)}</td><td>${escapeHtml(svc)}</td><td class="bold">${escapeHtml(r.celula || r.cell_name || "—")}</td><td>${escapeHtml(resolveGroupNameForReport(r))}</td><td>${escapeHtml(r.nome_do_lider || r.submetido_por || "—")}</td><td>${escapeHtml(submittedLabel)}</td><td class="num bold">${att}</td><td class="num">${phys}</td><td class="num">${on}</td><td class="num">${ft}</td><td class="num">${nc}</td></tr>`;
+              return `<tr><td>${escapeHtml(dt)}</td><td>${escapeHtml(svc)}</td><td class="num bold">${phys}</td><td class="num">${on}</td><td class="num">${ft}</td><td class="num">${nc}</td><td class="bold">${escapeHtml(r.celula || r.cell_name || "—")}</td><td>${escapeHtml(resolveGroupNameForReport(r))}</td><td>${escapeHtml(r.nome_do_lider || r.submetido_por || "—")}</td><td>${escapeHtml(submittedLabel)}</td></tr>`;
             }).join("")}
-            ${missingCells.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="bold">${escapeHtml(m.celula)}</td><td>${escapeHtml(m.cell_group_name || "—")}</td><td>${escapeHtml(m.nome_do_lider || "—")}</td><td>${escapeHtml(missingLabel)}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>`).join("")}
-            <tr class="total-row"><td colspan="6">${isPtPdf ? "Total Geral Consolidado" : "Consolidated Total"} (${filteredCells.length} ${isPtPdf ? "submetidos" : "submitted"} · ${missingCells.length} ${isPtPdf ? "não submetidos" : "did not submit"})</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.att || r.attendance_count || 0), 0)}</td><td class="num">${totalPhysical}</td><td class="num">${totalOnline}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.ft || r.first_timers_count || 0), 0)}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.nc || r.new_converts_count || 0), 0)}</td></tr>
+            ${missingCells.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="bold">${escapeHtml(m.celula)}</td><td>${escapeHtml(m.cell_group_name || "—")}</td><td>${escapeHtml(m.nome_do_lider || "—")}</td><td>${escapeHtml(missingLabel)}</td></tr>`).join("")}
+            <tr class="total-row"><td colspan="2">${isPtPdf ? "Total Geral Consolidado" : "Consolidated Total"} (${filteredCells.length} ${isPtPdf ? "submetidos" : "submitted"} · ${missingCells.length} ${isPtPdf ? "não submetidos" : "did not submit"})</td><td class="num">${totalPhysical}</td><td class="num">${totalOnline}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.ft || r.first_timers_count || 0), 0)}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.nc || r.new_converts_count || 0), 0)}</td><td colspan="4"></td></tr>
           </tbody>
         </table>` : "";
 
       const churchTableHtml = st.level === "church" && (filteredChurch.length || missingChurch.length) ? `
         <h3 class="section-heading">${isPtPdf ? "Relatórios Consolidados de Igreja" : "Consolidated Church Reports"} (${filteredChurch.length + missingChurch.length})</h3>
         <table>
-          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th>${isPtPdf ? "Igreja" : "Church"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">${isPtPdf ? "Células" : "Cells"}</th><th class="num">ATT</th><th class="num">FT</th><th class="num">NC</th></tr></thead>
+          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th class="num">${isPtPdf ? "Presentes" : "Present"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th><th>${isPtPdf ? "Igreja" : "Church"}</th><th class="num">${isPtPdf ? "Células" : "Cells"}</th><th>${isPtPdf ? "Estado" : "Status"}</th></tr></thead>
           <tbody>
-            ${filteredChurch.map((r) => `<tr><td>${escapeHtml(String(r.data_do_culto || r.data || "").slice(0, 10))}</td><td>${escapeHtml(resolveChurchServiceTypeFromRecord(r))}</td><td class="bold">${escapeHtml(churchName(r.church_id || r.igreja))}</td><td>${escapeHtml(submittedLabel)}</td><td class="num">${Number(r.total_cells_reported || 1)}</td><td class="num bold">${Number(r.att || r.attendance_count || 0)}</td><td class="num">${Number(r.ft || r.first_timers_count || 0)}</td><td class="num">${Number(r.nc || r.new_converts_count || 0)}</td></tr>`).join("")}
-            ${missingChurch.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="bold">${escapeHtml(m.churchName)}</td><td>${escapeHtml(missingLabel)}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>`).join("")}
+            ${filteredChurch.map((r) => { const { present, online } = churchAttendanceBreakdown(r); return `<tr><td>${escapeHtml(String(r.data_do_culto || r.data || "").slice(0, 10))}</td><td>${escapeHtml(resolveChurchServiceTypeFromRecord(r))}</td><td class="num bold">${present}</td><td class="num">${online}</td><td class="num">${Number(r.ft || r.first_timers_count || 0)}</td><td class="num">${Number(r.nc || r.new_converts_count || 0)}</td><td class="bold">${escapeHtml(churchName(r.church_id || r.igreja))}</td><td class="num">${Number(r.total_cells_reported || 1)}</td><td>${escapeHtml(submittedLabel)}</td></tr>`; }).join("")}
+            ${missingChurch.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="bold">${escapeHtml(m.churchName)}</td><td class="num">0</td><td>${escapeHtml(missingLabel)}</td></tr>`).join("")}
           </tbody>
         </table>` : "";
 
@@ -88609,7 +88658,7 @@ document.addEventListener("click", (event) => {
           th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
           td.bold { font-weight: 700; color: #0b1f3f; }
           tr.total-row td { background: #e0f2fe !important; color: #0b1f3f; font-weight: 800; border-top: 2px solid #0284c7; }
-          @page { size: A4 portrait; margin: 12mm; }
+          @page { size: A4 landscape; margin: 10mm; }
         </style>
       </head><body>
         <div class="brand-header">
@@ -88715,7 +88764,8 @@ document.addEventListener("click", (event) => {
           summaryText,
           statusText,
           statusKind,
-          att: Number(g.att || 0),
+          present: Number(g.present || 0),
+          online: Number(g.online || 0),
           ft: Number(g.ft || 0),
           nc: Number(g.nc || 0)
         };
@@ -88725,7 +88775,8 @@ document.addEventListener("click", (event) => {
     const totalAllCells = summaryRows.reduce((s, r) => s + r.total, 0);
     const totalMissingCells = summaryRows.reduce((s, r) => s + r.missing, 0);
     const overallPct = totalAllCells > 0 ? Math.round((totalSubCells / totalAllCells) * 100) : 0;
-    const totalAtt = summaryRows.reduce((s, r) => s + r.att, 0);
+    const totalPresent = summaryRows.reduce((s, r) => s + r.present, 0);
+    const totalOnline = summaryRows.reduce((s, r) => s + r.online, 0);
     const totalFt = summaryRows.reduce((s, r) => s + r.ft, 0);
     const totalNc = summaryRows.reduce((s, r) => s + r.nc, 0);
 
@@ -88736,7 +88787,7 @@ document.addEventListener("click", (event) => {
         "",
         ...summaryRows.map((r) => `• ${r.gname} - ${r.summaryText}`),
         "",
-        `*${isPtExp ? "Total" : "Total"}: ${totalSubCells}/${totalAllCells} ${isPtExp ? "células" : "cells"} (${overallPct}%) | ATT: ${totalAtt} | FT: ${totalFt} | NC: ${totalNc}*`
+        `*${isPtExp ? "Total" : "Total"}: ${totalSubCells}/${totalAllCells} ${isPtExp ? "células" : "cells"} (${overallPct}%) | ${isPtExp ? "Presentes" : "Present"}: ${totalPresent} | Online: ${totalOnline} | FT: ${totalFt} | NC: ${totalNc}*`
       ];
       const textOut = lines.join("\n");
       if (navigator.clipboard?.writeText) {
@@ -88760,7 +88811,8 @@ document.addEventListener("click", (event) => {
         isPtExp ? "Em Falta" : "Missing",
         isPtExp ? "Conformidade %" : "Compliance %",
         isPtExp ? "Estado" : "Status",
-        "ATT",
+        isPtExp ? "Presentes" : "Present",
+        "Online",
         "FT",
         "NC"
       ];
@@ -88773,7 +88825,8 @@ document.addEventListener("click", (event) => {
         r.missing,
         `${r.pct}%`,
         r.statusText,
-        r.att,
+        r.present,
+        r.online,
         r.ft,
         r.nc
       ]);
@@ -88786,7 +88839,8 @@ document.addEventListener("click", (event) => {
         totalMissingCells,
         `${overallPct}%`,
         "—",
-        totalAtt,
+        totalPresent,
+        totalOnline,
         totalFt,
         totalNc
       ]);
@@ -88871,8 +88925,8 @@ document.addEventListener("click", (event) => {
         <div class="kpi-grid">
           <div class="kpi-box"><span>${isPtExp ? "Total de Grupos" : "Total Groups"}</span><strong>${summaryRows.length}</strong></div>
           <div class="kpi-box green"><span>${isPtExp ? "Células Submetidas" : "Cells Submitted"}</span><strong>${totalSubCells}/${totalAllCells} (${overallPct}%)</strong></div>
-          <div class="kpi-box"><span>${isPtExp ? "Total Presentes (ATT)" : "Total Attendance"}</span><strong>${totalAtt}</strong></div>
-          <div class="kpi-box gold"><span>FT / NC</span><strong>${totalFt} / ${totalNc}</strong></div>
+          <div class="kpi-box"><span>${isPtExp ? "Presentes" : "Present"}</span><strong>${totalPresent}</strong></div>
+          <div class="kpi-box gold"><span>Online</span><strong>${totalOnline}</strong></div>
         </div>
         ${(summaryDonutSvg || summaryBarsSvg) ? `
           <div class="charts-grid">
@@ -88895,7 +88949,8 @@ document.addEventListener("click", (event) => {
               <th class="num">${isPtExp ? "Em Falta" : "Missing"}</th>
               <th class="num">%</th>
               <th>${isPtExp ? "Estado" : "Status"}</th>
-              <th class="num">ATT</th>
+              <th class="num">${isPtExp ? "Presentes" : "Present"}</th>
+              <th class="num">Online</th>
               <th class="num">FT</th>
               <th class="num">NC</th>
             </tr>
@@ -88909,7 +88964,8 @@ document.addEventListener("click", (event) => {
                 <td class="num">${r.missing}</td>
                 <td class="num">${r.pct}%</td>
                 <td><span class="badge badge-${r.statusKind}">${escapeHtml(r.statusText)}</span></td>
-                <td class="num bold">${r.att}</td>
+                <td class="num bold">${r.present}</td>
+                <td class="num">${r.online}</td>
                 <td class="num">${r.ft}</td>
                 <td class="num">${r.nc}</td>
               </tr>
@@ -88920,7 +88976,8 @@ document.addEventListener("click", (event) => {
               <td class="num">${totalMissingCells}</td>
               <td class="num">${overallPct}%</td>
               <td>—</td>
-              <td class="num">${totalAtt}</td>
+              <td class="num">${totalPresent}</td>
+              <td class="num">${totalOnline}</td>
               <td class="num">${totalFt}</td>
               <td class="num">${totalNc}</td>
             </tr>
@@ -88980,64 +89037,61 @@ document.addEventListener("click", (event) => {
       let rows = [];
 
       if (st.level === "cell") {
-        headers = [isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Célula" : "Cell", isPtExp ? "Grupo" : "Group", isPtExp ? "Líder" : "Leader", isPtExp ? "Estado" : "Status", "ATT", isPtExp ? "Físico" : "Physical", "Online", "FT", "NC", isPtExp ? "Participantes Online (Plataforma)" : "Online Participants (Platform)"];
+        headers = [isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Presentes" : "Present", "Online", "FT", "NC", isPtExp ? "Célula" : "Cell", isPtExp ? "Grupo" : "Group", isPtExp ? "Líder" : "Leader", isPtExp ? "Estado" : "Status"];
         const subRows = compliance.visibleSubmittedCells.map((r) => {
           const dateVal = String(r.data_do_culto || r.meeting_date || r.data_inicio || r.data || "").slice(0, 10) || "—";
           const svcVal = resolveChurchServiceTypeFromRecord(r);
-          const attVal = Number(r.att || r.attendance_count || r.members_present_count || 0);
           const ftVal = Number(r.ft || r.first_timers_count || 0);
           const ncVal = Number(r.nc || r.new_converts || r.new_converts_count || 0);
-          const onlineList = Array.isArray(r.online_attendees) ? r.online_attendees : (Array.isArray(r.metadata?.online_attendees) ? r.metadata.online_attendees : []);
-          const onlineCnt = Number(r.online_attendees_count ?? r.metadata?.online_count ?? onlineList.length ?? 0);
-          const physCnt = Number(r.physical_attendees_count ?? r.metadata?.physical_count ?? Math.max(0, attVal - onlineCnt));
+          const { present: presentCnt, online: onlineCnt } = churchAttendanceBreakdown(r);
           const cellObj = r.cell_id && typeof findCellSafe === "function" ? findCellSafe(r.cell_id) : null;
           const gid = r.cell_group_id || r.group_id || cellObj?.cell_group_id || cellObj?.group_id || "";
           const gName = r.cell_group_name || r.grupo || cellObj?.cell_group_name || cellObj?.group_name || (gid && typeof cellGroupName === "function" ? cellGroupName(gid) : "") || "—";
-          const onlineStr = onlineList.map((o) => `${o.name} (${o.platform || "Online"})`).join("; ");
-          return [dateVal, svcVal, r.celula || r.cell_name || "—", gName, r.nome_do_lider || r.submetido_por || "—", submittedLabel, attVal, physCnt, onlineCnt, ftVal, ncVal, onlineStr || "—"];
+          return [dateVal, svcVal, presentCnt, onlineCnt, ftVal, ncVal, r.celula || r.cell_name || "—", gName, r.nome_do_lider || r.submetido_por || "—", submittedLabel];
         });
         const missRows = compliance.visibleMissingCells.map((m) => [
           "—",
           m.culto || "—",
+          0,
+          0,
+          0,
+          0,
           m.celula || "—",
           m.cell_group_name || "—",
           m.nome_do_lider || "—",
           missingLabel,
-          0,
-          0,
-          0,
-          0,
-          0,
-          "—"
         ]);
         rows = [...subRows, ...missRows];
       } else if (st.level === "group") {
-        headers = [isPtExp ? "Grupo de Célula" : "Cell Group", isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Células Submetidas" : "Cells Submitted", isPtExp ? "Células em Falta" : "Missing Cells", isPtExp ? "Estado" : "Status", "ATT", "FT", "NC"];
+        headers = [isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Presentes" : "Present", "Online", "FT", "NC", isPtExp ? "Grupo de Célula" : "Cell Group", isPtExp ? "Células Submetidas" : "Cells Submitted", isPtExp ? "Células em Falta" : "Missing Cells", isPtExp ? "Estado" : "Status"];
         rows = compliance.visibleGroupRows.map((g) => [
-          g.gname,
           g.data || "—",
           g.culto || "—",
+          g.present || 0,
+          g.online || 0,
+          g.ft || 0,
+          g.nc || 0,
+          g.gname,
           `${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}`,
           g.missingCellsCount,
-          g.hasSubmitted ? submittedLabel : missingLabel,
-          g.att,
-          g.ft,
-          g.nc
+          g.hasSubmitted ? submittedLabel : missingLabel
         ]);
       } else {
-        headers = [isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Igreja" : "Church", isPtExp ? "Células" : "Cells", "ATT", "FT", "NC", isPtExp ? "Estado" : "Status"];
+        headers = [isPtExp ? "Data" : "Date", isPtExp ? "Culto" : "Service", isPtExp ? "Presentes" : "Present", "Online", "FT", "NC", isPtExp ? "Igreja" : "Church", isPtExp ? "Células" : "Cells", isPtExp ? "Estado" : "Status"];
         const subRows = compliance.visibleSubmittedChurch.map((r) => {
           const dateVal = String(r.data_do_culto || r.meeting_date || r.data_inicio || r.data || "").slice(0, 10) || "—";
           const svcVal = resolveChurchServiceTypeFromRecord(r);
-          return [dateVal, svcVal, churchName(r.church_id || r.igreja), Number(r.total_cells_reported || 1), Number(r.att || r.attendance_count || r.members_present_count || 0), Number(r.ft || r.first_timers_count || 0), Number(r.nc || r.new_converts || r.new_converts_count || 0), submittedLabel];
+          const { present, online } = churchAttendanceBreakdown(r);
+          return [dateVal, svcVal, present, online, Number(r.ft || r.first_timers_count || 0), Number(r.nc || r.new_converts || r.new_converts_count || 0), churchName(r.church_id || r.igreja), Number(r.total_cells_reported || 1), submittedLabel];
         });
         const missRows = compliance.visibleMissingChurch.map((m) => [
           "—",
           m.culto || "—",
+          0,
+          0,
+          0,
+          0,
           m.churchName,
-          0,
-          0,
-          0,
           0,
           missingLabel
         ]);
