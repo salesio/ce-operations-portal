@@ -34,6 +34,19 @@
     return Boolean(service && /(domingo|sunday|quarta|wednesday|culto)/.test(service));
   }
 
+  function cellReportOnlineCount(report) {
+    let metadata = report?.metadata || {};
+    if (typeof metadata === "string") {
+      try { metadata = JSON.parse(metadata); } catch (_) { metadata = {}; }
+    }
+    const explicit = report?.online_attendees_count ?? metadata.online_count;
+    if (explicit != null && Number.isFinite(Number(explicit))) return Number(explicit);
+    const attendees = report?.online_attendees ?? metadata.online_attendees;
+    if (Array.isArray(attendees)) return attendees.length;
+    const additional = report?.additional_attendees ?? metadata.additional_attendees;
+    return Array.isArray(additional) ? additional.filter((attendee) => attendee?.isOnline).length : 0;
+  }
+
   /* ── Phase 2: Finance Expenses ── */
   register({
     id: "financeExpenses",
@@ -670,21 +683,21 @@
       };
       return [{
         title: L("rptCellDetail"),
-        headers: [dateHeader, L("cell"), L("leaderName"), isPt ? "Submetido por / Remetente" : "Submitted By / Sender", "ATT", "FT", "NC", L("status")],
-        rows: list.map((r) => [evDate(r) || "—", r.celula || "—", r.nome_do_lider || "—", r.submitted_by_name || r.submetido_por || r.nome_do_lider || "—", r.att || 0, r.ft || 0, r.nc || 0, r.estado || "—"])
+        headers: [L("cell"), dateHeader, isPt ? "Presentes" : "Present", "Online", "FT", "NC"],
+        rows: list.map((r) => [r.celula || r.cell_name || "—", evDate(r) || "—", r.att ?? r.attendance_count ?? 0, cellReportOnlineCount(r), r.ft ?? r.first_timers_count ?? 0, r.nc ?? r.new_converts_count ?? 0])
       }];
     },
     exportHeaders(L) {
       const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
-      return [isPt ? "Data da Reunião / Evento" : "Meeting / Event Date", L("cell"), L("leaderName"), isPt ? "Submetido por / Remetente" : "Submitted By / Sender", "ATT", "FT", "NC", L("status")];
+      return [L("cell"), isPt ? "Data da Reunião / Evento" : "Meeting / Event Date", isPt ? "Presentes" : "Present", "Online", "FT", "NC"];
     },
     exportRow(r) {
       if (!r || r.is_unsubmitted_placeholder) {
-        return ["", r?.celula || "", r?.nome_do_lider || "", r?.submitted_by_name || r?.submetido_por || "", r?.att || 0, r?.ft || 0, r?.nc || 0, r?.estado || ""];
+        return [r?.celula || r?.cell_name || "", "", 0, 0, 0, 0];
       }
       const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
       const evDate = String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
-      return [evDate || "", r.celula || "", r.nome_do_lider || "", r.submitted_by_name || r.submetido_por || r.nome_do_lider || "", r.att || 0, r.ft || 0, r.nc || 0, r.estado || ""];
+      return [r.celula || r.cell_name || "", evDate || "", r.att ?? r.attendance_count ?? 0, cellReportOnlineCount(r), r.ft ?? r.first_timers_count ?? 0, r.nc ?? r.new_converts_count ?? 0];
     }
   });
 

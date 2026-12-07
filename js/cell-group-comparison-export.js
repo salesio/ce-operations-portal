@@ -162,11 +162,11 @@
       };
     }
     return {
-      headers: isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Online"] : ["Cell", "Meeting date", "ATT", "FT", "NC", "RS", "Online"],
+      headers: isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Present", "Online", "FT", "NC"],
       title: isPt ? "Relatórios Semanais de Células" : "Weekly Cell Reports",
       sheetTitle: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
-      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance] : ["", "", "", "", "", "", ""],
-      cols: [{ wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 9 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 9 }]
+      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", ""],
+      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }]
     };
   }
 
@@ -226,12 +226,20 @@
       [kpiSummary],
       [],
       [submittedTitle, "", "", "", "", "", "", "", missingTitle],
-      [...cfg.headers, "", ...cfg.headers],
+      [...cfg.headers, ...Array(Math.max(0, 7 - cfg.headers.length)).fill(""), "", ...cfg.headers, ...Array(Math.max(0, 7 - cfg.headers.length)).fill("")],
     ];
     for (let index = 0; index < maxRows; index++) {
       const left = subRows[index];
       const right = missRows[index];
-      rows.push([...cfg.toCells(left), "", ...cfg.toCells(right)]);
+      const leftCells = cfg.toCells(left);
+      const rightCells = cfg.toCells(right);
+      rows.push([
+        ...leftCells,
+        ...Array(Math.max(0, 7 - leftCells.length)).fill(""),
+        "",
+        ...rightCells,
+        ...Array(Math.max(0, 7 - rightCells.length)).fill("")
+      ]);
     }
     return rows;
   }

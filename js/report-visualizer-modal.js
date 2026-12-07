@@ -287,14 +287,14 @@
         ? (isPt ? ["Grupo", "Semana", "Actividade", "Líd.", "Mem.", "FT", "NC"] : ["Group", "Week", "Activity", "Ldr", "Mem", "FT", "NC"])
         : isAttendance
           ? (isPt ? ["Célula", "Data", "Culto", "ATT", "FT", "NC", "RS"] : ["Cell", "Date", "Service", "ATT", "FT", "NC", "RS"])
-          : (isPt ? ["Célula", "Data", "ATT", "FT", "NC", "RS", "Online"] : ["Cell", "Date", "ATT", "FT", "NC", "RS", "Online"]);
+          : (isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Present", "Online", "FT", "NC"]);
 
     const renderRow = (row) => {
       const cols = isAlec
         ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
         : hasServiceCol
           ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-          : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
+          : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
       return `<tr>${cols.map((c, idx) => `<td style="${idx > (hasServiceCol ? 2 : 1) ? "text-align:center;font-weight:600;" : ""}${idx === 0 ? "font-weight:700;" : ""}">${escapeHtml(c)}</td>`).join("")}</tr>`;
     };
 
@@ -536,7 +536,7 @@
         ? (isPt ? ["GRUPO", "SEMANA", "ACTIVIDADE", "LÍD.", "MEM.", "FT", "NC"] : ["GROUP", "WEEK", "ACTIVITY", "LDR", "MEM", "FT", "NC"])
         : isAttendance
           ? (isPt ? ["CÉLULA", "DATA", "CULTO", "ATT", "FT", "NC", "RS"] : ["CELL", "DATE", "SERVICE", "ATT", "FT", "NC", "RS"])
-          : (isPt ? ["CÉLULA", "DATA", "ATT", "FT", "NC", "RS", "OFERTA"] : ["CELL", "DATE", "ATT", "FT", "NC", "RS", "OFFERING"]);
+          : (isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC"]);
     const reportKicker = isAlec
       ? (isPt ? "ALEC · COMPARAÇÃO POR GRUPO & CÉLULA" : "ALEC · GROUP & CELL COMPARISON")
       : isFevo
@@ -738,7 +738,7 @@
                 ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
                 : hasServiceCol
                   ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-                  : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
+                  : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
               cx = panel.x + 10;
               vals.forEach((v, vi) => {
                 const fnt = vi === 0 || vi > centerAfter ? "bold 15px Arial" : "15px Arial";

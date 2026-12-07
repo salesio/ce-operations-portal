@@ -5097,7 +5097,7 @@ const domainReportFilters = {
   funnel: { period: "month", churchId: "", status: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
   financeExpenses: { period: "month", churchId: "", department: "", status: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
   reqInventory: { period: "month", churchId: "", department: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
-  cell: { period: "custom", dateFrom: "", dateTo: "", churchId: "", status: "", card_filter: "", search: "", sortBy: "", _limit: 25, _view: "cards" },
+  cell: { period: "custom", dateFrom: "", dateTo: "", churchId: "", status: "", card_filter: "", search: "", sortBy: "attendance", _limit: 25, _view: "cards" },
   fevo: { period: "month", churchId: "", status: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
   venue: { period: "month", churchId: "", department: "", status: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
   sacraments: { period: "month", churchId: "", card_filter: "", search: "", _limit: 25, _view: "cards" },
@@ -5346,10 +5346,10 @@ async function printCellGroupComparisonReport(report) {
       ];
       const headers = isAttendance
         ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "ATT", "FT", "NC", "RS"] : ["CELL", "DATE", "SERVICE", "ATT", "FT", "NC", "RS"])
-        : (report.isPt ? ["CÉLULA", "DATA", "ATT", "FT", "NC", "RS", "ONLINE"] : ["CELL", "DATE", "ATT", "FT", "NC", "RS", "ONLINE"]);
+        : (report.isPt ? ["CÉLULA", "DATA", "PRESENTES", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "PRESENT", "ONLINE", "FT", "NC"]);
       const colWidths = isAttendance
         ? [columnWidth * .38, columnWidth * .17, columnWidth * .19, columnWidth * .065, columnWidth * .065, columnWidth * .065, columnWidth * .065]
-        : [columnWidth * .39, columnWidth * .18, columnWidth * .086, columnWidth * .086, columnWidth * .086, columnWidth * .086, columnWidth * .086];
+        : [columnWidth * .40, columnWidth * .18, columnWidth * .12, columnWidth * .10, columnWidth * .10, columnWidth * .10];
       panels.forEach((panel) => {
         context.fillStyle = "#ffffff"; context.fillRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
         context.strokeStyle = "#d7e0e9"; context.lineWidth = 2; context.strokeRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
@@ -5367,7 +5367,7 @@ async function printCellGroupComparisonReport(report) {
           context.strokeStyle = "#e5ebf0"; context.lineWidth = 1; context.beginPath(); context.moveTo(panel.x + 1, y + rowHeight); context.lineTo(panel.x + columnWidth - 1, y + rowHeight); context.stroke();
           const values = isAttendance
             ? [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon]
-            : [row.cellName, row.date, row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.onlineAttendance];
+            : [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts];
           x = panel.x + 10; context.font = "17px Arial"; context.fillStyle = "#183b56"; context.textAlign = "left";
           const centerStart = isAttendance ? 2 : 1;
           values.forEach((value, i) => {
@@ -77073,7 +77073,7 @@ document.addEventListener("click", async (event) => {
     if (domainId && domainReportFilters[domainId]) {
       domainReportFilters[domainId] = {
         ...framework.DEFAULT_FILTERS,
-        ...(domainId === "cell" ? { period: "custom", dateFrom: "", dateTo: "", sortBy: "" } : {}),
+        ...(domainId === "cell" ? { period: "custom", dateFrom: "", dateTo: "", sortBy: "attendance" } : {}),
         _limit: 25
       };
       if (activeRoute === "cellReportsAnalytics") renderCellReportsAnalyticsView();

@@ -7,6 +7,8 @@ vm.runInNewContext(fs.readFileSync("js/cell-group-comparison-export.js", "utf8")
 const report = sandbox.window.CECellGroupComparisonExport;
 assert.ok(report, "comparison export module initializes");
 const dashboardSource = fs.readFileSync("js/dashboard.js", "utf8");
+const domainReportsSource = fs.readFileSync("js/domain-reports-module.js", "utf8");
+const frameworkSource = fs.readFileSync("js/reports-framework-module.js", "utf8");
 assert.match(dashboardSource, /MediaBox \[0 0 841\.89 595\.28\]/, "comparison PDF uses landscape A4 page metadata");
 assert.match(dashboardSource, /const chunkSize = 32/, "comparison PDF keeps each group's rows together on its own landscape page");
 
@@ -41,15 +43,26 @@ assert.match(printHtml, /Grace Group/);
 assert.match(printHtml, /Hope Group/);
 assert.match(printHtml, /Online/);
 assert.doesNotMatch(printHtml, /Offering|Oferta/);
+const comparisonHeaders = ["Date", "Present", "Online", "FT", "NC"];
+let previousHeader = -1;
+for (const header of comparisonHeaders) {
+  const index = printHtml.indexOf(`<th>${header}</th>`);
+  assert.ok(index > previousHeader, `${header} appears in the requested order`);
+  previousHeader = index;
+}
+assert.doesNotMatch(printHtml, /<th>RS<\/th>/, "weekly comparison excludes RS");
 const rows = report.sheetRows("Central Church", comparisons[0], false);
 assert.equal(rows[0][1], "Central Church");
 assert.equal(rows[2][0], "Grace Group");
 assert.equal(rows[5][0], "✓ SUBMITTED (1)");
 assert.equal(rows[5][8], "○ DID NOT SUBMIT (1)");
 assert.equal(rows[7][0], "Light Cell");
-assert.equal(rows[7][6], 3, "Excel row contains online participants in the final column");
+assert.equal(rows[7][2], 9, "Excel row places present attendance after date");
+assert.equal(rows[7][3], 3, "Excel row places online participants after present attendance");
+assert.equal(rows[7][4], 2, "Excel row places FT after online participants");
+assert.equal(rows[7][5], 1, "Excel row places NC after FT");
 assert.equal(rows[7][8], "Faith Cell");
-assert.equal(rows[7][14], 0, "missing cell keeps online participation at zero");
+assert.equal(rows[7][11], 0, "missing cell keeps online participation at zero");
 
 let legacyPrinterCalled = false;
 let writtenPrintHtml = "";
@@ -85,5 +98,9 @@ assert.equal(sortedReports[0].id, "high", "cell analytics rank report rows by th
 const filtersHtml = framework.buildFilterBar({ period: "custom", sortBy: "attendance" }, (key) => key, { domain: "cell", churches: [], statuses: [] });
 assert.match(filtersHtml, /name="sortBy"/);
 assert.match(filtersHtml, /Consistência/);
+assert.match(dashboardSource, /cell: \{ period: "custom", dateFrom: "", dateTo: "", churchId: "", status: "", card_filter: "", search: "", sortBy: "attendance"/);
+assert.match(domainReportsSource, /headers: \[L\("cell"\), dateHeader, isPt \? "Presentes" : "Present", "Online", "FT", "NC"\]/);
+assert.match(frameworkSource, /filters\?\.sortBy \|\| "attendance"/);
+assert.match(frameworkSource, /filters\.sortBy === "attendance" \? "selected"/);
 
 console.log("Cell group comparison export checks passed.");

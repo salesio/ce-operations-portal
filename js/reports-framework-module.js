@@ -177,9 +177,9 @@
             <select name="cellId" class="form-select"><option value="">${labelFn("all")}</option>${fCells.map((c) => `<option value="${c.id}" ${String(filters.cellId || "") === String(c.id) ? "selected" : ""}>${c.cell_name || c.name}</option>`).join("")}</select></div>
           <div class="col-md-2"><label class="form-label">${isPt ? "Ordenar por" : "Rank by"}</label>
             <select name="sortBy" class="form-select" aria-label="${isPt ? "Ordenar relatórios por" : "Rank reports by"}">
-              <option value="" ${!filters.sortBy ? "selected" : ""}>${isPt ? "Mais recentes" : "Most recent"}</option>
+              <option value="recent" ${filters.sortBy === "recent" ? "selected" : ""}>${isPt ? "Mais recentes" : "Most recent"}</option>
               <option value="consistency" ${filters.sortBy === "consistency" ? "selected" : ""}>${isPt ? "Consistência" : "Consistency"}</option>
-              <option value="attendance" ${filters.sortBy === "attendance" ? "selected" : ""}>${isPt ? "Presenças" : "Attendance"}</option>
+              <option value="attendance" ${!filters.sortBy || filters.sortBy === "attendance" ? "selected" : ""}>${isPt ? "Presenças" : "Attendance"}</option>
               <option value="firstTimers" ${filters.sortBy === "firstTimers" ? "selected" : ""}>${isPt ? "Primeiros visitantes" : "First timers"}</option>
               <option value="newConverts" ${filters.sortBy === "newConverts" ? "selected" : ""}>${isPt ? "Novos convertidos" : "New converts"}</option>
               <option value="soulsWon" ${filters.sortBy === "soulsWon" ? "selected" : ""}>${isPt ? "Almas ganhas" : "Souls won"}</option>
@@ -352,7 +352,7 @@
   function getContext(adapter, state, user, filters) {
     const raw = adapter.getList(state, user) || [];
     let list = adapter.filterRecords ? adapter.filterRecords(raw, filters, state, user) : applyCommonFilters(raw, filters);
-    if (adapter.id === "cell" && filters?.sortBy) list = sortCellReports(list, filters.sortBy);
+    if (adapter.id === "cell" && filters?.sortBy !== "recent") list = sortCellReports(list, filters?.sortBy || "attendance");
     const stats = adapter.computeStats ? adapter.computeStats(list, state, user, filters) : { total: list.length };
     return { list, stats };
   }
