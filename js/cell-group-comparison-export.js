@@ -116,18 +116,22 @@
       : (Array.isArray(onlineAttendees)
           ? onlineAttendees.length
           : (Array.isArray(additionalAttendees) ? additionalAttendees.filter((attendee) => attendee?.isOnline).length : 0));
+    const rawAttendance = Number(report.att ?? report.attendance_count ?? report.members_present_count ?? 0);
+    const firstTimers = Number(report.ft ?? report.first_timers_count ?? 0);
+    const newConverts = Number(report.nc ?? report.new_converts ?? report.new_converts_count ?? 0);
+    const physicalAttendance = Number(report.physical_attendees_count ?? meta.physical_count ?? Math.max(0, rawAttendance - onlineAttendance));
     return {
       cellName: cellNameOf(report),
       date: dateOf(report) || "—",
       service: clean(report.culto || report.service_type || report.service || "—") || "—",
-      attendance: Number(report.att ?? report.attendance_count ?? report.members_present_count ?? 0),
-      presentAttendance: Number(report.physical_attendees_count ?? meta.physical_count ?? Math.max(0,
-        Number(report.att ?? report.attendance_count ?? report.members_present_count ?? 0) - onlineAttendance)),
-      firstTimers: Number(report.ft ?? report.first_timers_count ?? 0),
-      newConverts: Number(report.nc ?? report.new_converts ?? report.new_converts_count ?? 0),
+      attendance: rawAttendance,
+      presentAttendance: physicalAttendance,
+      firstTimers,
+      newConverts,
       soulsWon: Number(report.rs ?? report.souls_won_count ?? 0),
       offering: Number(report.oferta ?? report.offering_amount ?? 0),
-      onlineAttendance
+      onlineAttendance,
+      totalPresences: physicalAttendance + onlineAttendance + firstTimers + newConverts
     };
   }
 
@@ -156,19 +160,19 @@
     }
     if (reportType === "attendance") {
       return {
-        headers: isPt ? ["Célula", "Data", "Culto", "Presentes", "Online", "FT", "NC", "Total"] : ["Cell", "Date", "Service", "Present", "Online", "FT", "NC", "Total"],
+        headers: isPt ? ["Célula", "Data", "Culto", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Attendance", "Online", "FT", "NC"],
         title: isPt ? "Relatórios de Presenças no Culto" : "Church Service Attendance Reports",
         sheetTitle: isPt ? "RELATÓRIOS DE PRESENÇAS NO CULTO" : "CHURCH SERVICE ATTENDANCE REPORTS",
-        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.presentAttendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)] : ["", "", "", "", "", "", "", ""],
-        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 10 }]
+        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", "", ""],
+        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }]
       };
     }
     return {
-      headers: isPt ? ["Célula", "Data", "Presentes", "Online", "FT", "NC", "Total"] : ["Cell", "Date", "Present", "Online", "FT", "NC", "Total"],
+      headers: isPt ? ["Célula", "Data", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Attendance", "Online", "FT", "NC"],
       title: isPt ? "Relatórios Semanais de Células" : "Weekly Cell Reports",
       sheetTitle: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
-      toCells: (row) => row ? [row.cellName, row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.attendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)] : ["", "", "", "", "", "", ""],
-      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }]
+      toCells: (row) => row ? [row.cellName, row.date, row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", ""],
+      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }]
     };
   }
 
@@ -203,7 +207,7 @@
     const totalOnline = subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0);
     const totalFt = subRows.reduce((s, r) => s + Number(r.firstTimers || 0), 0);
     const totalNc = subRows.reduce((s, r) => s + Number(r.newConverts || 0), 0);
-    const totalPeopleAndOutcomes = subRows.reduce((s, r) => s + Number((reportType === "attendance" ? r.presentAttendance : r.attendance) || 0) + Number(r.onlineAttendance || 0) + Number(r.firstTimers || 0) + Number(r.newConverts || 0), 0);
+    const totalPeopleAndOutcomes = subRows.reduce((s, r) => s + Number(r.totalPresences || 0), 0);
     const dirLabel = group.contactRole === "leader"
       ? (isPt ? "Líder de Grupo" : "Cell Group Leader")
       : (isPt ? "Director(a) de Follow-up" : "Group Follow-up Director");
@@ -221,8 +225,8 @@
     const metricsSummary = reportType === "alec"
       ? `${isPt ? "Inscritos" : "Enrolled"}: ${totalAtt}  |  ${isPt ? "Graduados" : "Graduated"}: ${totalGrad}  |  ${isPt ? "Pagos" : "Paid"}: ${totalPaid}`
       : reportType === "attendance"
-        ? `${isPt ? "Presentes" : "Present"}: ${subRows.reduce((s, r) => s + Number(r.presentAttendance || 0), 0)}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}  |  ${isPt ? "Total" : "Total"}: ${totalPeopleAndOutcomes}`
-        : `Present: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}  |  Total: ${totalPeopleAndOutcomes}`;
+        ? `${isPt ? "Presenças" : "Attendance"}: ${totalPeopleAndOutcomes}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`
+        : `${isPt ? "Presenças" : "Attendance"}: ${totalPeopleAndOutcomes}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
     const tableWidth = Math.max(7, cfg.headers.length);
     const kpiSummary = `${isPt ? "Período" : "Period"}: ${group.periodLabel || "—"}  |  ${subPct}% ${subShort} (${subRows.length}/${totalCells})  |  ${metricsSummary}`;
     const rows = [
