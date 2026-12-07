@@ -11525,7 +11525,9 @@ function collectPublicCellReport(form, proofMeta = null) {
   const health = String(data.get("cell_health_status") || "");
   // Manual cell always needs review
   const needsReview = manualCell || existing || missingReference || health.includes("Acompanhamento") || health.includes("Pastoral");
-  const id = `cell-sub-${Date.now()}`;
+  // cell_reports.id is a UUID primary key. A prefixed timestamp is discarded by
+  // the Supabase adapter and rejected by direct PostgREST upserts.
+  const id = generateUuid();
   const leaderName = String(data.get("leader_name") || "").trim();
   const leaderPhone = String(data.get("leader_phone") || "").trim();
   const proofFile = form.querySelector('[name="proof_file"]')?.files?.[0] || null;
@@ -11847,65 +11849,71 @@ async function submitPublicCellReport(form) {
   state.cellLeadership = state.cellLeadership || {};
   state.cellLeadership.cellReports = Array.isArray(state.cellLeadership.cellReports) ? state.cellLeadership.cellReports : [];
   
-  // Persist to Supabase via bridge (with 12s timeout for slow mobile networks), dual write, and direct client
-  try {
-    const repo = window.CECellMinistry || window.CEDataLayer?.cellMinistry || window.CEDataLayer?.cellReports;
-    if (repo?.createCellReport) {
-      const result = await Promise.race([
-        repo.createCellReport(submission),
-        new Promise((resolve) => setTimeout(() => resolve({ ok: false, timeout: true }), 12000))
-      ]);
-      if (result && result.ok === false) {
-        console.warn("[CE CellReport public] createCellReport soft-fail", result);
-        void dualWriteCellMinistryRecord("cellReport", "create", submission);
-      } else if (result?.ok && result.data) {
+  // Confirm the remote write before reporting success or notifying ministry staff.
+  // The generic CECellMinistry bridge can fall back to local storage and return ok,
+  // which makes a report appear submitted on this device while remaining invisible
+  // to everyone else. Use the Supabase adapter directly, then an awaited upsert fallback.
+  let persisted = false;
+  const cellSb = window.CESupabase?.cellMinistrySupabaseAdapter || window.cellMinistrySupabaseAdapter;
+  const sbClient = window.CESupabase?.getRawClient?.() || window.CESupabase?.getSupabaseFoundationClient?.() || window.CESupabase?.getSupabaseClient?.() || window.supabase;
+  if (cellSb?.createCellReport) {
+    try {
+      const result = await cellSb.createCellReport(submission);
+      if (result?.ok && result.data) {
         if (result.data.id) submission.id = result.data.id;
-        if (result.data.finance_review_status) submission.finance_review_status = result.data.finance_review_status;
         Object.assign(submission, {
+          ...result.data,
           status: result.data.status || submission.status,
           finance_review_status: result.data.finance_review_status || submission.finance_review_status,
           submitted_by_type: submission.submitted_by_type || result.data.submitted_by_type,
           submitted_from: submission.submitted_from || result.data.submitted_from
         });
+        persisted = true;
+      } else {
+        console.warn("[CE CellReport public] Supabase adapter rejected report", result);
       }
-    } else {
-      void dualWriteCellMinistryRecord("cellReport", "create", submission);
+    } catch (error) {
+      console.warn("[CE CellReport public] Supabase adapter write failed", error);
     }
-  } catch (error) {
-    console.warn("[CE CellReport public] create via data layer failed — local only", error);
-    void dualWriteCellMinistryRecord("cellReport", "create", submission);
   }
-
-  // Direct Supabase client insert if available
-  try {
-    const sbClient = window.CESupabase?.getRawClient?.() || window.CESupabase?.getSupabaseFoundationClient?.() || window.CESupabase?.getSupabaseClient?.() || window.supabase;
-    if (sbClient) {
-      void sbClient.from("cell_reports").upsert({
-        id: submission.id,
-        church_id: submission.church_id,
-        church_name: submission.church_name,
-        cell_group_id: submission.cell_group_id || null,
-        cell_id: submission.cell_id,
-        celula: submission.cell_name,
-        semana: submission.report_week,
-        meeting_date: submission.meeting_date,
-        nome_do_lider: submission.leader_name,
-        leader_phone: submission.leader_phone,
-        att: Number(submission.attendance_count || submission.att || 0),
-        ft: Number(submission.first_timers_count || submission.ft || 0),
-        nc: Number(submission.new_converts_count || submission.nc || 0),
-        oferta: Number(submission.offering_amount || submission.oferta || 0),
-        rs: Number(submission.souls_won_count || submission.rs || 0),
-        cell_health_status: submission.cell_health_status || "Saudável",
-        observacoes: submission.leader_comments || submission.meeting_notes || "",
-        submetido_por: submission.submitted_by_name || submission.leader_name,
-        submetido_por_id: cleanUuidVal(activeUser?.id),
-        estado: "Submetido",
-        metadata: submission.metadata
-      });
+  if (!persisted && sbClient?.from) {
+    const { data: savedRow, error: saveError } = await sbClient.from("cell_reports").upsert({
+      id: submission.id,
+      church_id: submission.church_id,
+      church_name: submission.church_name,
+      cell_group_id: submission.cell_group_id || null,
+      cell_id: submission.cell_id,
+      celula: submission.cell_name,
+      semana: submission.report_week,
+      meeting_date: submission.meeting_date,
+      created_at: submission.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      nome_do_lider: submission.leader_name,
+      leader_phone: submission.leader_phone,
+      att: Number(submission.attendance_count || submission.att || 0),
+      ft: Number(submission.first_timers_count || submission.ft || 0),
+      nc: Number(submission.new_converts_count || submission.nc || 0),
+      oferta: Number(submission.offering_amount || submission.oferta || 0),
+      rs: Number(submission.souls_won_count || submission.rs || 0),
+      cell_health_status: submission.cell_health_status || "Saudável",
+      observacoes: submission.leader_comments || submission.meeting_notes || "",
+      submetido_por: submission.submitted_by_name || submission.leader_name,
+      submetido_por_id: cleanUuidVal(activeUser?.id),
+      estado: "Submetido",
+      metadata: submission.metadata
+    }, { onConflict: "id" }).select("id,created_at").single();
+    if (!saveError && savedRow?.id) {
+      submission.id = savedRow.id;
+      submission.created_at = savedRow.created_at || submission.created_at;
+      persisted = true;
+    } else {
+      console.error("[CE CellReport public] Supabase upsert failed", saveError);
     }
-  } catch (sbErr) {
-    console.warn("[CE CellReport public] direct Supabase upsert note", sbErr);
+  }
+  if (!persisted) {
+    throw new Error(lang === "pt"
+      ? "O relatório não foi guardado no servidor. Verifique a ligação à internet e tente novamente."
+      : "The report was not saved to the server. Check your internet connection and try again.");
   }
 
   const internalReport = cellReportSubmissionToInternalReport(submission);
