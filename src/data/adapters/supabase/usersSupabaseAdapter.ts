@@ -36,6 +36,13 @@ export function mapUserFromRow(row: SupabaseRow | null | undefined): User | null
   const fullName = String(row.full_name || row.name || row.email || "Utilizador");
   const status = String(row.status || "Active");
   const meta = (row.metadata as Record<string, unknown>) || {};
+  const roleId = String(row.role_id || "").toLowerCase();
+  const storedRoleName = (meta.role_name as string) || (meta.role as string) || "";
+  // The role assignment UUID is canonical. Older profile metadata can lag behind
+  // an assignment, which otherwise leaves the user displaying the previous role.
+  const roleName = roleId === "fe947228-39a1-4d1a-a483-750070fb3c26"
+    ? "Cell Group Follow-up Director"
+    : storedRoleName;
 
   return {
     id,
@@ -50,8 +57,9 @@ export function mapUserFromRow(row: SupabaseRow | null | undefined): User | null
     email: row.email ? String(row.email) : null,
     phone: (row.phone as string) || "",
     role_id: row.role_id ? String(row.role_id) : null,
-    role_name: (meta.role_name as string) || "",
-    role: (meta.role_name as string) || (meta.role as string) || "",
+    role_name: roleName,
+    role: roleName,
+    secondary_roles: Array.isArray(meta.secondary_roles) ? (meta.secondary_roles as string[]) : [],
     church_id: row.church_id ? String(row.church_id) : null,
     churchId: row.church_id ? String(row.church_id) : null,
     church_name: (meta.church_name as string) || "",
@@ -63,8 +71,19 @@ export function mapUserFromRow(row: SupabaseRow | null | undefined): User | null
     cell_name: (row.cell_name as string) || (meta.cell_name as string) || null,
     cell_group_id: (row.cell_group_id as string) || (meta.cell_group_id as string) || null,
     cell_group_name: (row.cell_group_name as string) || (meta.cell_group_name as string) || null,
-    assigned_cells: Array.isArray(row.assigned_cells) ? (row.assigned_cells as string[]) : (Array.isArray(meta.assigned_cells) ? (meta.assigned_cells as string[]) : []),
-    assigned_cell_groups: Array.isArray(row.assigned_cell_groups) ? (row.assigned_cell_groups as string[]) : (Array.isArray(meta.assigned_cell_groups) ? (meta.assigned_cell_groups as string[]) : []),
+    assigned_cells: Array.isArray(row.assigned_cells) ? (row.assigned_cells as string[]) : (Array.isArray(meta.assigned_cells) ? (meta.assigned_cells as string[]) : (row.cell_id ? [String(row.cell_id)] : [])),
+    assigned_cell_groups: (() => {
+      const metaRole = String((meta.role_name as string) || (meta.role as string) || "").toLowerCase();
+      const metaSec = Array.isArray(meta.secondary_roles) ? (meta.secondary_roles as string[]).map(s => String(s).toLowerCase()) : [];
+      const hasGroupTriad = metaRole.includes("group leader") || metaRole.includes("group assistant") || metaRole.includes("follow-up director") || metaRole.includes("followup director") || metaSec.some(s => s.includes("group") || s.includes("follow-up"));
+      if (hasGroupTriad) {
+        return Array.isArray(row.assigned_cell_groups) ? (row.assigned_cell_groups as string[]) : (Array.isArray(meta.assigned_cell_groups) ? (meta.assigned_cell_groups as string[]) : (row.cell_group_id ? [String(row.cell_group_id)] : []));
+      }
+      const isStrictlySingleCell = ["cell leader", "cell assistant", "assistant cell leader", "cell follow-up head", "cell followup head"].some(r => metaRole.includes(r)) || Boolean(row.cell_id && !metaRole.includes("group leader"));
+      return isStrictlySingleCell
+        ? []
+        : (Array.isArray(row.assigned_cell_groups) ? (row.assigned_cell_groups as string[]) : (Array.isArray(meta.assigned_cell_groups) ? (meta.assigned_cell_groups as string[]) : []));
+    })(),
     status,
     isActive: /active|activo/i.test(status) && !/inactive|inactivo|suspend/i.test(status),
     has_dashboard_access: meta.has_dashboard_access !== false,
@@ -121,6 +140,16 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
     if (user.cell_group_id !== undefined) {
       row.cell_group_id = user.cell_group_id && isValidUuid(user.cell_group_id) ? user.cell_group_id : null;
     }
+    const userRoleKey = String(user.role || user.role_name || "").toLowerCase();
+    const userSec = Array.isArray(user.secondary_roles) ? (user.secondary_roles as string[]).map(s => String(s).toLowerCase()) : [];
+    const hasGroupPrivileges = userRoleKey.includes("group leader") || userRoleKey.includes("cell group assistant") || userRoleKey.includes("cell group follow-up director") || userSec.some(s => s.includes("group") || s.includes("follow-up"));
+    const isSingleCellUser = !hasGroupPrivileges && (["cell leader", "cell assistant", "assistant cell leader", "cell follow-up head", "cell followup head"].some(r => userRoleKey.includes(r)) || Boolean(user.cell_id && !userRoleKey.includes("group leader")));
+    if (user.assigned_cells !== undefined) {
+      row.assigned_cells = Array.isArray(user.assigned_cells) ? user.assigned_cells : [];
+    }
+    if (user.assigned_cell_groups !== undefined) {
+      row.assigned_cell_groups = isSingleCellUser ? [] : (Array.isArray(user.assigned_cell_groups) ? user.assigned_cell_groups : []);
+    }
     if (user.last_login_at !== undefined) row.last_login_at = user.last_login_at;
     if (user.last_active_at !== undefined) row.last_active_at = user.last_active_at;
     if (user.failed_login_attempts !== undefined) row.failed_login_attempts = user.failed_login_attempts;
@@ -131,6 +160,7 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
     let hasMeta = false;
     if (user.display_name !== undefined) { metaUpdates.display_name = user.display_name; hasMeta = true; }
     if (user.role_name !== undefined || user.role !== undefined) { metaUpdates.role_name = user.role_name || user.role; hasMeta = true; }
+    if (user.secondary_roles !== undefined) { metaUpdates.secondary_roles = Array.isArray(user.secondary_roles) ? user.secondary_roles : []; hasMeta = true; }
     if (user.church_name !== undefined) { metaUpdates.church_name = user.church_name; hasMeta = true; }
     if (user.department_name !== undefined || user.assigned_department !== undefined) { metaUpdates.department_name = user.department_name || user.assigned_department; hasMeta = true; }
     if (user.department_permissions !== undefined) { metaUpdates.department_permissions = Array.isArray(user.department_permissions) ? user.department_permissions : []; hasMeta = true; }
@@ -141,7 +171,7 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
     if (user.cell_group_id !== undefined) { metaUpdates.cell_group_id = user.cell_group_id; hasMeta = true; }
     if (user.cell_group_name !== undefined) { metaUpdates.cell_group_name = user.cell_group_name; hasMeta = true; }
     if (user.assigned_cells !== undefined) { metaUpdates.assigned_cells = user.assigned_cells; hasMeta = true; }
-    if (user.assigned_cell_groups !== undefined) { metaUpdates.assigned_cell_groups = user.assigned_cell_groups; hasMeta = true; }
+    if (user.assigned_cell_groups !== undefined) { metaUpdates.assigned_cell_groups = isSingleCellUser ? [] : user.assigned_cell_groups; hasMeta = true; }
     if (user.has_dashboard_access !== undefined) { metaUpdates.has_dashboard_access = user.has_dashboard_access; hasMeta = true; }
     if (user.avatar_url !== undefined) { metaUpdates.avatar_url = user.avatar_url; hasMeta = true; }
     if (user.notes !== undefined) { metaUpdates.notes = user.notes; hasMeta = true; }
@@ -157,6 +187,9 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
   }
 
   // Insert (forUpdate = false)
+  const rawRoleKey = String(user.role || user.role_name || "").toLowerCase();
+  const isSingleCellForInsert = ["cell leader", "cell assistant", "assistant cell leader", "cell follow-up head", "cell followup head"].some(r => rawRoleKey.includes(r)) || Boolean(user.cell_id && !rawRoleKey.includes("group leader"));
+
   const meta: Record<string, unknown> = {
     display_name: user.display_name || user.full_name || user.name || null,
     role_name: user.role_name || user.role || null,
@@ -167,8 +200,8 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
     cell_name: user.cell_name || null,
     cell_group_id: user.cell_group_id || null,
     cell_group_name: user.cell_group_name || null,
-    assigned_cells: user.assigned_cells || [],
-    assigned_cell_groups: user.assigned_cell_groups || [],
+    assigned_cells: user.assigned_cells || (user.cell_id ? [user.cell_id] : []),
+    assigned_cell_groups: isSingleCellForInsert ? [] : (user.assigned_cell_groups || []),
     has_dashboard_access: user.has_dashboard_access ?? true,
     avatar_url: user.avatar_url || null,
     notes: user.notes || null,
@@ -183,6 +216,8 @@ export function mapUserToRow(user: Partial<User>, forUpdate = false): SupabaseRo
     phone: user.phone || null,
     status: user.status || "Active",
     preferred_language: user.preferred_language || "pt",
+    assigned_cells: user.assigned_cells || (user.cell_id ? [user.cell_id] : []),
+    assigned_cell_groups: isSingleCellForInsert ? [] : (user.assigned_cell_groups || []),
     metadata: meta,
   };
 
@@ -269,25 +304,40 @@ export async function getUserByAuthUserId(authUserId: string): Promise<DataResul
   const authId = String(authUserId || "").trim();
   if (!authId || !isValidUuid(authId)) return ok(null);
   const clientRes = requireClient();
-  if (!clientRes.ok) return ok(null);
+  if (!clientRes.ok) return fail(clientRes.error, clientRes.code);
   try {
     const { data, error } = await clientRes.data
       .from(TABLE)
       .select("*")
       .eq("auth_user_id", authId);
     if (error) {
-      console.warn("[CE Users] getUserByAuthUserId query error, falling back to seed:", error.message);
-      return ok(null);
+      console.warn("[CE Users] Auth identity lookup failed:", error.message);
+      return fail(error.message || "User identity lookup failed.", "USER_LOOKUP_FAILED");
     }
-    const rows = (data || []) as SupabaseRow[];
+    let rows = (data || []) as SupabaseRow[];
+    if (rows.length === 0) {
+      // Some legacy profiles use the Auth UUID as their primary key but have
+      // no auth_user_id value. Only accept that fallback when it is unclaimed
+      // or agrees with the same Auth UUID; never match by email.
+      const byId = await clientRes.data.from(TABLE).select("*").eq("id", authId);
+      if (byId.error) {
+        console.warn("[CE Users] Legacy Auth identity lookup failed:", byId.error.message);
+        return fail(byId.error.message || "User identity lookup failed.", "USER_LOOKUP_FAILED");
+      }
+      rows = (byId.data || []) as SupabaseRow[];
+      if (rows.length > 0 && rows.every((row) => String(row.auth_user_id || "") !== "" && String(row.auth_user_id) !== authId)) {
+        return fail("Portal profile ID is linked to a different Auth account.", "USER_IDENTITY_CONFLICT");
+      }
+      rows = rows.filter((row) => !row.auth_user_id || String(row.auth_user_id) === authId);
+    }
     if (rows.length === 0) return ok(null);
     if (rows.length > 1) {
       console.warn("[CE Users] Multiple user records found for auth_user_id:", authId);
     }
     return ok(mapUserFromRow(rows[0]));
   } catch (e) {
-    console.warn("[CE Users] getUserByAuthUserId failed, falling back to seed:", e);
-    return ok(null);
+    console.warn("[CE Users] Auth identity lookup failed:", e);
+    return fail(e instanceof Error ? e.message : "User identity lookup failed.", "USER_LOOKUP_FAILED");
   }
 }
 
@@ -367,17 +417,22 @@ export async function updateUser(id: EntityId, patch: Partial<User>): Promise<Da
 
 export async function deleteUser(id: EntityId): Promise<DataResult<boolean>> {
   const clientRes = requireClient();
-  if (clientRes.ok && isValidUuid(id)) {
+  if (clientRes.ok) {
+    if (!isValidUuid(id)) return fail("Invalid user id; deletion was not sent.", "INVALID_ID");
     try {
-      await clientRes.data.from("cell_user_assignments").delete().eq("user_id", id);
-    } catch (_) {}
-    try {
-      const { error } = await clientRes.data.rpc("admin_delete_user", { p_user_id: id });
-      if (!error) return ok(true);
-    } catch (_) {}
-    try {
-      await clientRes.data.from(TABLE).delete().eq("auth_user_id", id);
-    } catch (_) {}
+      const { data, error } = await clientRes.data.rpc("admin_delete_user", { p_user_id: id });
+      if (error) {
+        const mapped = mapSupabaseError(error.message);
+        return fail(mapped.error, mapped.code);
+      }
+      if (!data || data.ok !== true) {
+        return fail(String(data?.error || "The database did not confirm the user deletion."), "DELETE_NOT_CONFIRMED");
+      }
+      return ok(true);
+    } catch (e) {
+      const mapped = mapSupabaseError(e instanceof Error ? e.message : "User deletion failed");
+      return fail(mapped.error, mapped.code);
+    }
   }
   return deleteRow(TABLE, id);
 }

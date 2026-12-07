@@ -19,9 +19,9 @@ const TABLES = {
 } as const;
 
 const COLUMNS: Record<Table, string[]> = {
-  cellGroups: ["id", "church_id", "name", "group_name", "total_cells", "total_members", "leader_name", "leader_phone", "status", "needs_review", "notes", "metadata", "created_at", "updated_at"],
+  cellGroups: ["id", "church_id", "name", "group_name", "total_cells", "total_members", "leader_name", "leader_phone", "leader_email", "leader_id", "assistant_name", "assistant_phone", "assistant_email", "assistant_id", "followup_director_name", "followup_director_phone", "followup_director_email", "followup_director_id", "supervisor", "status", "needs_review", "notes", "metadata", "created_at", "updated_at"],
   cells: ["id", "cell_group_id", "cell_group_name", "church_id", "name", "cell_name", "raw_name", "member_count", "leader_name", "leader_title", "leader_phone", "meeting_day", "meeting_time", "meeting_type", "meeting_location", "status", "needs_review", "notes", "metadata", "created_at", "updated_at"],
-  churchReports: ["id", "church_id", "church_name", "semana", "data_do_culto", "culto", "ft", "nc", "rs", "total_ft_reached", "comentarios", "submetido_por", "submetido_por_id", "estado", "metadata", "created_at", "updated_at"],
+  churchReports: ["id", "church_id", "church_name", "semana", "data_do_culto", "culto", "att", "ft", "nc", "rs", "total_ft_reached", "total_cells_reported", "oferta", "titulo_do_relatorio", "origem", "comentarios", "submetido_por", "submetido_por_id", "estado", "metadata", "created_at", "updated_at"],
   alecRegistrations: ["id", "church_id", "church_name", "member_id", "nome_completo", "contacto", "celula", "nome_do_lider_de_celula", "fez_escola_de_fundacao", "e_lider", "motivo_de_fazer_alec", "estado", "observacoes", "metadata", "created_at", "updated_at"],
   alecScores: ["id", "church_id", "church_name", "registration_id", "member_id", "nome_completo", "contacto", "celula", "fase_1_aula_1", "fase_1_aula_2", "fase_1_aula_3", "fase_1_aula_4", "fase_2_aula_1", "fase_2_aula_2", "fase_2_aula_3", "terminou", "faixa_certificado_pago", "certificado_emitido", "estado", "metadata", "created_at", "updated_at"],
   cellReports: ["id", "church_id", "church_name", "cell_group_id", "cell_id", "celula", "semana", "meeting_date", "titulo_do_lider", "nome_do_lider", "leader_phone", "att", "ft", "nc", "oferta", "rs", "cell_health_status", "observacoes", "submetido_por", "submetido_por_id", "avaliado_por", "validado_por", "estado", "metadata", "created_at", "updated_at"],
@@ -49,6 +49,14 @@ function aliases(t: Table, x: CellMinistryRecord) {
       group_name: r.group_name || r.name,
       leader_name: r.leader_name,
       leader_phone: r.leader_phone,
+      leader_email: r.leader_email,
+      assistant_name: r.assistant_name,
+      assistant_phone: r.assistant_phone,
+      assistant_email: r.assistant_email,
+      followup_director_name: r.followup_director_name,
+      followup_director_phone: r.followup_director_phone,
+      followup_director_email: r.followup_director_email,
+      supervisor: r.supervisor,
       notes: r.notes,
       status: r.status,
       needs_review: r.needs_review,
@@ -224,6 +232,17 @@ function payload(t: Table, x: CellMinistryRecord): SupabaseRow {
     if (x.group_name && !row.name) row.name = String(x.group_name);
     if (x.leader_name && !row.leader_name) row.leader_name = String(x.leader_name);
     if (x.leader_phone && !row.leader_phone) row.leader_phone = String(x.leader_phone);
+    if (x.leader_email && !row.leader_email) row.leader_email = String(x.leader_email);
+    if (x.assistant_name && !row.assistant_name) row.assistant_name = String(x.assistant_name);
+    if (x.assistant_phone && !row.assistant_phone) row.assistant_phone = String(x.assistant_phone);
+    if (x.assistant_email && !row.assistant_email) row.assistant_email = String(x.assistant_email);
+    if (x.followup_director_name && !row.followup_director_name) row.followup_director_name = String(x.followup_director_name);
+    if (x.followup_director_phone && !row.followup_director_phone) row.followup_director_phone = String(x.followup_director_phone);
+    if (x.followup_director_email && !row.followup_director_email) row.followup_director_email = String(x.followup_director_email);
+    if (x.supervisor && !row.supervisor) row.supervisor = String(x.supervisor);
+    if (row.leader_id && !isValidUuid(String(row.leader_id))) delete row.leader_id;
+    if (row.assistant_id && !isValidUuid(String(row.assistant_id))) delete row.assistant_id;
+    if (row.followup_director_id && !isValidUuid(String(row.followup_director_id))) delete row.followup_director_id;
     if (x.status && !row.status) row.status = String(x.status);
     if (x.notes && !row.notes) row.notes = String(x.notes);
     if (x.needs_review !== undefined && row.needs_review === undefined) row.needs_review = Boolean(x.needs_review);
@@ -253,11 +272,23 @@ function payload(t: Table, x: CellMinistryRecord): SupabaseRow {
     if (x.status && !row.estado) row.estado = String(x.status);
     if (x.submitted_by && !row.submetido_por) row.submetido_por = String(x.submitted_by);
     if (x.comments && !row.comentarios) row.comentarios = String(x.comments);
+    if (x.att !== undefined) row.att = Number(x.att || 0);
+    if (x.ft !== undefined) row.ft = Number(x.ft || 0);
+    if (x.nc !== undefined) row.nc = Number(x.nc || 0);
+    if (x.rs !== undefined) row.rs = Number(x.rs || 0);
+    if (x.total_ft_reached !== undefined) row.total_ft_reached = Number(x.total_ft_reached || 0);
+    if (x.total_cells_reported !== undefined) row.total_cells_reported = Number(x.total_cells_reported || 1);
+    if (x.oferta !== undefined) row.oferta = Number(x.oferta || 0);
+    if (x.titulo_do_relatorio && !row.titulo_do_relatorio) row.titulo_do_relatorio = String(x.titulo_do_relatorio);
+    if (x.origem && !row.origem) row.origem = String(x.origem);
     
     // Safely package additional metrics into metadata for Postgres JSONB storage
     const meta = (typeof x.metadata === "object" && x.metadata ? { ...x.metadata } : {}) as Record<string, unknown>;
     if (x.att !== undefined) meta.att = Number(x.att || 0);
     if (x.oferta !== undefined) meta.oferta = Number(x.oferta || 0);
+    if (x.total_cells_reported !== undefined) meta.total_cells_reported = Number(x.total_cells_reported || 1);
+    if (x.titulo_do_relatorio) meta.titulo_do_relatorio = String(x.titulo_do_relatorio);
+    if (x.origem) meta.origem = String(x.origem);
     if (x.total_cells_reported !== undefined) meta.total_cells_reported = Number(x.total_cells_reported || 0);
     if (x.titulo_do_relatorio) meta.titulo_do_relatorio = String(x.titulo_do_relatorio);
     if (x.origem) meta.origem = String(x.origem);
@@ -336,10 +367,31 @@ function payload(t: Table, x: CellMinistryRecord): SupabaseRow {
   return row;
 }
 
-async function list(t: Table, filters: Record<string, string | number | boolean | null> = {}, orderBy = "created_at") {
-  const filterParams: Record<string, string | number | boolean | null> = {};
+async function list(t: Table, filters: Record<string, string | number | boolean | null | Array<string | number>> = {}, orderBy = "created_at") {
+  const filterParams: Record<string, string | number | boolean | null | Array<string | number>> = {};
   for (const [k, v] of Object.entries(filters)) {
     if (v !== undefined && v !== null && v !== "") filterParams[k] = v;
+  }
+  if (t === "cellReports") {
+    // Supabase/PostgREST caps an un-ranged response (commonly at 1,000 rows).
+    // Page reports explicitly so recent weekly submissions remain visible when
+    // the historical table grows beyond that limit.
+    const pageSize = 1000;
+    const rows: SupabaseRow[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await listRows(TABLES[t], {
+        filters: Object.keys(filterParams).length ? filterParams : undefined,
+        orderBy,
+        ascending: true,
+        limit: pageSize,
+        offset,
+      });
+      if (!page.ok) return cast<CellMinistryRecord[]>(page);
+      const batch = page.data || [];
+      rows.push(...batch);
+      if (batch.length < pageSize) break;
+    }
+    return ok(rows.map((row) => aliases(t, row)));
   }
   const r = await listRows(TABLES[t], {
     filters: Object.keys(filterParams).length ? filterParams : undefined,
@@ -422,7 +474,7 @@ export const deleteAlecScore = (id: EntityId) => remove("alecScores", id);
 export const getAlecScoresByChurch = (churchId: EntityId) => list("alecScores", { church_id: String(churchId) });
 
 // Cell Reports
-export const listCellReports = (filters: Record<string, string | number | boolean | null> = {}) => list("cellReports", filters, "created_at");
+export const listCellReports = (filters: Record<string, string | number | boolean | null | Array<string | number>> = {}) => list("cellReports", filters, "created_at");
 export const getCellReportById = (id: EntityId) => get("cellReports", id);
 export const createCellReport = (p: CellMinistryRecord) => create("cellReports", p);
 export const updateCellReport = (id: EntityId, p: CellMinistryRecord) => update("cellReports", id, p);

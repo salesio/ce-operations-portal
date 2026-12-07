@@ -266,21 +266,21 @@
   function getSupabaseClient() {
     try {
       if (typeof window !== "undefined") {
-        if (window.supabaseClient) return window.supabaseClient;
-        if (typeof window.CESupabase?.getSupabaseClient === "function") {
-          const c = window.CESupabase.getSupabaseClient();
-          if (c) {
-            window.supabaseClient = c;
-            return c;
-          }
+        const canonical =
+          (typeof window.CESupabase?.getSupabaseFoundationClient === "function" && window.CESupabase.getSupabaseFoundationClient()) ||
+          (typeof window.CESupabase?.getSupabaseAuthClient === "function" && window.CESupabase.getSupabaseAuthClient()) ||
+          (typeof window.CESupabase?.getSupabaseClient === "function" && window.CESupabase.getSupabaseClient()) ||
+          window.CESupabase?.client ||
+          window.supabaseClient;
+        if (canonical) {
+          window.supabaseClient = canonical;
+          return canonical;
         }
-        if (window.CESupabase?.client) return window.CESupabase.client;
         if (window.supabase && typeof window.supabase.createClient === "function") {
           const env = window.__CE_ENV__ || {};
           const url = env.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
           const key = env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          window.supabaseClient = window.supabase.createClient(url, key);
-          return window.supabaseClient;
+          return window.supabase.createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
         }
       }
     } catch (_) {}

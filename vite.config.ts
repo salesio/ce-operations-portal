@@ -96,6 +96,9 @@ export default defineConfig(({ mode, command }) => {
             },
           },
           configureServer(server) {
+            import("./server/cell-report-reminders.mjs")
+              .then((m) => m.startCellReminderScheduler?.())
+              .catch(() => {});
             server.middlewares.use((req, res, next) => {
               const url = req.url || "";
               if (url.split("?", 1)[0] === "/@ce-runtime-env.js") {
@@ -105,6 +108,232 @@ export default defineConfig(({ mode, command }) => {
                 res.end(runtimeScript);
                 return;
               }
+
+              if (url.startsWith("/api/email")) {
+                const subPath = url.split("?", 1)[0].replace(/^\/api\/email/, "");
+                const method = req.method || "GET";
+
+                const parseBody = () => new Promise<any>((resolve) => {
+                  let data = "";
+                  req.on("data", (chunk: any) => { data += chunk; });
+                  req.on("end", () => {
+                    try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
+                  });
+                });
+
+                (async () => {
+                  try {
+                    const emailService = await import("./server/email-service.mjs");
+                    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+                    if ((subPath === "/status" || subPath === "") && method === "GET") {
+                      const cfg = emailService.getSmtpConfig();
+                      const history = emailService.getDispatchHistory();
+                      res.statusCode = 200;
+                      res.end(JSON.stringify({
+                        ok: true,
+                        config: {
+                          host: cfg.host,
+                          port: cfg.port,
+                          secure: cfg.secure,
+                          user: cfg.user,
+                          fromName: cfg.fromName,
+                          fromEmail: cfg.fromEmail,
+                          isConfigured: cfg.isConfigured,
+                        },
+                        history,
+                      }));
+                      return;
+                    }
+
+                    if (subPath === "/verify" && method === "POST") {
+                      const result = await emailService.verifySmtpConnection();
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/send" && method === "POST") {
+                      const body = await parseBody();
+                      const result = await emailService.dispatchEmailNotification(body);
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/test" && method === "POST") {
+                      const body = await parseBody();
+                      const result = await emailService.dispatchEmailNotification({
+                        type: "test_email",
+                        to: body.to,
+                        name: body.name || "Administrador",
+                      });
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/config" && method === "POST") {
+                      const body = await parseBody();
+                      const updated = emailService.saveSmtpConfig(body);
+                      res.statusCode = 200;
+                      res.end(JSON.stringify({ ok: true, config: updated }));
+                      return;
+                    }
+
+                    res.statusCode = 404;
+                    res.end(JSON.stringify({ ok: false, error: "Endpoint not found" }));
+                  } catch (e: any) {
+                    res.statusCode = 500;
+                    res.end(JSON.stringify({ ok: false, error: e?.message || "Internal server error" }));
+                  }
+                })();
+                return;
+              }
+
+              if (url.startsWith("/api/whatsapp")) {
+                const subPath = url.split("?", 1)[0].replace(/^\/api\/whatsapp/, "");
+                const method = req.method || "GET";
+
+                const parseBody = () => new Promise<any>((resolve) => {
+                  let data = "";
+                  req.on("data", (chunk: any) => { data += chunk; });
+                  req.on("end", () => {
+                    try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
+                  });
+                });
+
+                (async () => {
+                  try {
+                    const waGateway = await import("./server/whatsapp-gateway.mjs");
+                    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+                    if ((subPath === "/status" || subPath === "") && method === "GET") {
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(waGateway.getGatewayStatus()));
+                      return;
+                    }
+
+                    if (subPath === "/history" && method === "GET") {
+                      res.statusCode = 200;
+                      res.end(JSON.stringify({
+                        ok: true,
+                        history: waGateway.getWhatsAppDispatchHistory ? waGateway.getWhatsAppDispatchHistory() : [],
+                      }));
+                      return;
+                    }
+
+                    if (subPath === "/connect" && method === "POST") {
+                      const body = await parseBody();
+                      const status = await waGateway.startGateway({ forceNew: Boolean(body.forceNew) });
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(status));
+                      return;
+                    }
+
+                    if (subPath === "/pairing-code" && method === "POST") {
+                      const body = await parseBody();
+                      const result = await waGateway.requestGatewayPairingCode(body.phone);
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/logout" && method === "POST") {
+                      const status = await waGateway.logoutGateway();
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(status));
+                      return;
+                    }
+
+                    if (subPath === "/send" && method === "POST") {
+                      const body = await parseBody();
+                      const targetPhone = body.to || body.phone || "";
+                      const messageText = body.message || body.text || "";
+                      const result = await waGateway.sendGatewayMessage(targetPhone, messageText, body);
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    res.statusCode = 404;
+                    res.end(JSON.stringify({ ok: false, error: "WhatsApp endpoint not found" }));
+                  } catch (e: any) {
+                    res.statusCode = 500;
+                    res.end(JSON.stringify({ ok: false, error: e?.message || "Internal server error" }));
+                  }
+                })();
+                return;
+              }
+
+              if (url.startsWith("/api/cell-reminders")) {
+                const [rawPath, rawQuery = ""] = url.split("?");
+                const subPath = rawPath.replace(/^\/api\/cell-reminders/, "");
+                const method = req.method || "GET";
+                const params = new URLSearchParams(rawQuery);
+
+                const parseBody = () => new Promise<any>((resolve) => {
+                  let data = "";
+                  req.on("data", (chunk: any) => { data += chunk; });
+                  req.on("end", () => {
+                    try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
+                  });
+                });
+
+                (async () => {
+                  try {
+                    const reminders = await import("./server/cell-report-reminders.mjs");
+                    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+                    if ((subPath === "/status" || subPath === "") && method === "GET") {
+                      const churchId = params.get("church_id") || "";
+                      const data = await reminders.evaluateCellReportReminders({ churchId });
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(data));
+                      return;
+                    }
+
+                    if (subPath === "/config" && method === "POST") {
+                      const body = await parseBody();
+                      const result = reminders.updateReminderConfig(body);
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/run" && method === "POST") {
+                      const body = await parseBody();
+                      const result = await reminders.runCellReportReminderCheck({
+                        dryRun: Boolean(body.dryRun),
+                        churchId: body.churchId || "",
+                      });
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    if (subPath === "/send-cell" && method === "POST") {
+                      const body = await parseBody();
+                      const result = await reminders.sendManualCellReminder({
+                        cellId: body.cellId,
+                        includeFollowupDirector: body.includeFollowupDirector !== false,
+                        dryRun: Boolean(body.dryRun),
+                      });
+                      res.statusCode = 200;
+                      res.end(JSON.stringify(result));
+                      return;
+                    }
+
+                    res.statusCode = 404;
+                    res.end(JSON.stringify({ ok: false, error: "Cell reminder endpoint not found" }));
+                  } catch (e: any) {
+                    res.statusCode = 500;
+                    res.end(JSON.stringify({ ok: false, error: e?.message || "Internal server error" }));
+                  }
+                })();
+                return;
+              }
+
               if (url === "/" || url.startsWith("/index.html") || url === "/index.html?") {
                 const end = res.end.bind(res);
                 res.end = function (chunk?: unknown, ...rest: unknown[]) {
@@ -131,6 +360,7 @@ export default defineConfig(({ mode, command }) => {
 
   // Library build used by npm run build / build:supabase
   return {
+    publicDir: false,
     build: {
       lib: {
         entry: resolve(__dirname, "src/index.ts"),

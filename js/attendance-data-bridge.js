@@ -741,13 +741,21 @@
 
   function getSupabaseClient() {
     try {
-      if (window.CESupabaseClient) return window.CESupabaseClient;
-      if (window.supabaseClient) return window.supabaseClient;
+      var canonical =
+        (typeof window.CESupabase?.getSupabaseFoundationClient === "function" && window.CESupabase.getSupabaseFoundationClient()) ||
+        (typeof window.CESupabase?.getSupabaseAuthClient === "function" && window.CESupabase.getSupabaseAuthClient()) ||
+        (typeof window.CESupabase?.getSupabaseClient === "function" && window.CESupabase.getSupabaseClient()) ||
+        window.CESupabase?.client ||
+        window.CESupabaseClient ||
+        window.supabaseClient;
+      if (canonical) {
+        window.CESupabaseClient = canonical;
+        return canonical;
+      }
       if (typeof window.supabase !== "undefined" && typeof window.supabase.createClient === "function") {
         var cfg = window.__CE_ENV__ || {};
         if (cfg.VITE_SUPABASE_URL && cfg.VITE_SUPABASE_ANON_KEY) {
-          window.CESupabaseClient = window.supabase.createClient(cfg.VITE_SUPABASE_URL, cfg.VITE_SUPABASE_ANON_KEY);
-          return window.CESupabaseClient;
+          return window.supabase.createClient(cfg.VITE_SUPABASE_URL, cfg.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
         }
       }
     } catch (_) {}

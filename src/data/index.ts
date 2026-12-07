@@ -77,6 +77,7 @@ export {
   getCurrentScope,
   getAuthDataSourceInfo,
   requestPasswordReset,
+  updatePassword,
   ensureAuthSeeded,
 } from "./repositories/authRepository";
 

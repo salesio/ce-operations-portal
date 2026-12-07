@@ -11,6 +11,7 @@ import {
   getSupabaseAuthStatus,
   isSupabaseAuthEnabled,
   resetPassword as sbResetPassword,
+  updatePassword as sbUpdatePassword,
   signInWithEmailPassword,
   signOut as sbSignOut,
   getSession as sbGetSession,
@@ -216,15 +217,31 @@ async function attachPermissions(user: User): Promise<AuthAccount> {
   } else if (rNorm === "staff_member" || rNorm === "staff member") {
     account.role = "Staff Member";
     account.role_name = "Staff Member";
-  } else if (rNorm === "cell_leader" || rNorm === "cell leader") {
-    account.role = "Cell Leader";
-    account.role_name = "Cell Leader";
-  } else if (rNorm === "cell_group_leader" || rNorm === "cell group leader") {
+  } else if (rNorm === "cell_ministry_head" || rNorm === "cell ministry head" || rNorm === "head of cell reports and cell ministry" || rNorm.includes("responsavel do ministerio de celulas") || rNorm.includes("chefe de celulas") || emailLow === "eduardapaula.jm@gmail.com" || emailLow.includes("eduarda")) {
+    account.role = "Cell Ministry Head";
+    account.role_name = "Cell Ministry Head";
+    account.can_view_all_churches = true;
+    account.default_scope = "all";
+    account.department_permissions = [...new Set([...(account.department_permissions || []), "cellMinistryHead", "cellMinistry", "cellReports", "cellGroups", "cellCellsList", "reports", "members", "cell", "cellEvaluation"])];
+  } else if (rNorm === "cell_group_leader" || rNorm === "cell group leader" || rNorm === "líder de grupo de células" || rNorm === "lider de grupo de celulas") {
     account.role = "Cell Group Leader";
     account.role_name = "Cell Group Leader";
-  } else if (rNorm === "assistant_cell_leader" || rNorm === "assistant cell leader") {
+    account.default_scope = "cell_group";
+  } else if (rNorm === "cell_leader" || rNorm === "cell leader" || rNorm === "líder de célula" || rNorm === "lider de celula") {
+    account.role = "Cell Leader";
+    account.role_name = "Cell Leader";
+    account.default_scope = "cell";
+    account.assigned_cell_groups = [];
+  } else if (rNorm === "assistant_cell_leader" || rNorm === "assistant cell leader" || rNorm === "cell assistant" || rNorm === "cell_assistant" || rNorm === "assistente de célula" || rNorm === "assistente de celula") {
     account.role = "Assistant Cell Leader";
     account.role_name = "Assistant Cell Leader";
+    account.default_scope = "cell";
+    account.assigned_cell_groups = [];
+  } else if (rNorm === "cell_follow_up_head" || rNorm === "cell follow up head" || rNorm === "cell followup head" || rNorm === "cell follow-up head" || rNorm === "responsável de follow-up da célula") {
+    account.role = "Cell Follow-up Head";
+    account.role_name = "Cell Follow-up Head";
+    account.default_scope = "cell";
+    account.assigned_cell_groups = [];
   }
 
   try {
@@ -251,14 +268,30 @@ export async function resolveUserAccountFromAuth(authUser: {
   if (!authId) return fail("Sessão Auth inválida.", "AUTH_INVALID");
 
   let user: User | null = null;
-  const byAuth = await getUserByAuthUserId(authId);
+  let byAuth = await getUserByAuthUserId(authId);
+  for (let attempt = 0; !byAuth.ok && attempt < 2; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 300 : 800));
+    byAuth = await getUserByAuthUserId(authId);
+  }
+  if (!byAuth.ok) {
+    return fail(
+      "We could not verify your portal profile right now. Please keep this session and retry shortly.",
+      "AUTH_LOOKUP_FAILED",
+    );
+  }
   if (byAuth.ok && byAuth.data) {
     user = byAuth.data;
-  } else if (authUser.email) {
+  } else if (authUser.email && getDataSource() !== "supabase") {
     const byEmail = await getUserByEmail(authUser.email);
     if (byEmail.ok && byEmail.data) {
       user = byEmail.data;
     }
+  }
+
+  // Email is not an identity link: a second Auth account may share an alias
+  // or an old profile email. Require the authoritative Auth UID to match.
+  if (user && String(user.auth_user_id || "") !== authId && String(user.id || "") !== authId) {
+    user = null;
   }
 
   if (!user) {
@@ -319,7 +352,8 @@ export async function resolveUserAccountFromAuth(authUser: {
         "AUTH_ROLE_NOT_FOUND",
       );
     }
-  } else if (user.role) {
+  } else if (user.role || (user.metadata as any)?.role_name || (user.metadata as any)?.role) {
+    user.role = user.role || (user.metadata as any)?.role_name || (user.metadata as any)?.role;
     user.role_name = user.role_name || user.role;
     roleResolved = true;
   }
@@ -520,6 +554,16 @@ export async function requestPasswordReset(email: string): Promise<DataResult<tr
   softAudit("auth_password_reset_requested", {
     email,
     description: result.ok ? "Password reset email requested" : result.error,
+    severity: result.ok ? "info" : "warning",
+  });
+  if (!result.ok) return fail(result.error, result.code);
+  return ok(true);
+}
+
+export async function updatePassword(newPassword: string): Promise<DataResult<true>> {
+  const result = await sbUpdatePassword(newPassword);
+  softAudit("auth_password_updated", {
+    description: result.ok ? "Password updated via recovery/settings" : result.error,
     severity: result.ok ? "info" : "warning",
   });
   if (!result.ok) return fail(result.error, result.code);

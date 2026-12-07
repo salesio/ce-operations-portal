@@ -174,8 +174,8 @@ function financeContributorKey(record) {
 
 function getFinancePeriodRange(period, dateFrom = "", dateTo = "") {
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
-  const fmt = (d) => d.toISOString().slice(0, 10);
+  const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = fmt(now);
 
   if (period === "custom" && (dateFrom || dateTo)) {
     return { from: dateFrom || "1970-01-01", to: dateTo || "2099-12-31" };
@@ -196,14 +196,21 @@ function getFinancePeriodRange(period, dateFrom = "", dateTo = "") {
     sunday.setDate(monday.getDate() + 6);
     return { from: fmt(monday), to: fmt(sunday) };
   }
-  if (period === "last_week") {
-    const day = now.getDay();
-    const diff = (day === 0 ? 6 : day - 1) + 7;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - diff);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    return { from: fmt(monday), to: fmt(sunday) };
+  if (period === "last_week" || period === "lastWeek") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+    return { from: fmt(start), to: today };
+  }
+  if (period === "last_2_weeks" || period === "last2Weeks") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 14);
+    return { from: fmt(start), to: today };
+  }
+  if (period === "last_3_weeks" || period === "last3Weeks") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 21);
+    return { from: fmt(start), to: today };
+  }
+  if (period === "last_4_weeks" || period === "last4Weeks") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 28);
+    return { from: fmt(start), to: today };
   }
   if (period === "month") {
     const year = now.getFullYear();
@@ -212,12 +219,20 @@ function getFinancePeriodRange(period, dateFrom = "", dateTo = "") {
     const lastDay = new Date(year, month + 1, 0);
     return { from: fmt(firstDay), to: fmt(lastDay) };
   }
-  if (period === "last_month") {
+  if (period === "last_month" || period === "lastMonth") {
     const year = now.getFullYear();
     const month = now.getMonth() - 1;
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     return { from: fmt(firstDay), to: fmt(lastDay) };
+  }
+  if (period === "last_2_months" || period === "last2Months") {
+    const start = new Date(now.getFullYear(), now.getMonth() - 2, now.getDate());
+    return { from: fmt(start), to: today };
+  }
+  if (period === "last_3_months" || period === "last3Months") {
+    const start = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+    return { from: fmt(start), to: today };
   }
   if (period === "quarter") {
     const qMonth = Math.floor(now.getMonth() / 3) * 3;
@@ -225,7 +240,7 @@ function getFinancePeriodRange(period, dateFrom = "", dateTo = "") {
     const lastDay = new Date(now.getFullYear(), qMonth + 3, 0);
     return { from: fmt(firstDay), to: fmt(lastDay) };
   }
-  if (period === "last_quarter") {
+  if (period === "last_quarter" || period === "lastQuarter") {
     const qMonth = Math.floor(now.getMonth() / 3) * 3 - 3;
     const firstDay = new Date(now.getFullYear(), qMonth, 1);
     const lastDay = new Date(now.getFullYear(), qMonth + 3, 0);
@@ -234,7 +249,7 @@ function getFinancePeriodRange(period, dateFrom = "", dateTo = "") {
   if (period === "year") {
     return { from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31` };
   }
-  if (period === "last_year") {
+  if (period === "last_year" || period === "lastYear") {
     return { from: `${now.getFullYear() - 1}-01-01`, to: `${now.getFullYear() - 1}-12-31` };
   }
   if (period === "all") {
@@ -758,7 +773,10 @@ function financeStatusTone(record) {
   return "neutral";
 }
 
-function financeDonutChart(title, rows, emptyLabel) {
+function financeDonutChart(title, rows, emptyLabel, opts = {}) {
+  const isCurrency = opts?.isCurrency !== false;
+  const unit = isCurrency ? "MTn" : (opts?.unit || "");
+  const centerSub = isCurrency ? "MTn" : (opts?.unit || "Total");
   const total = rows.reduce((sum, [, v]) => sum + Number(v || 0), 0);
   if (!total) {
     return `<article class="${FINANCE_CHART_SURFACE}"><div class="panel-head"><h3 class="panel-title chart-title card-title"><i class="bi bi-pie-chart me-2 text-info"></i>${title}</h3></div><p class="finance-chart-empty">${emptyLabel}</p></article>`;
@@ -778,14 +796,14 @@ function financeDonutChart(title, rows, emptyLabel) {
       <span class="finance-donut-swatch" style="background:${s.color}"></span>
       <span class="finance-donut-legend-label chart-label">${s.label}</span>
       <strong>${Math.round(s.pct)}%</strong>
-      <span class="finance-donut-legend-value">${Number(s.value).toLocaleString()} MTn</span>
+      <span class="finance-donut-legend-value">${Number(s.value).toLocaleString()}${unit ? ` ${unit}` : ""}</span>
     </div>`).join("");
   return `
     <article class="${FINANCE_CHART_SURFACE}">
       <div class="panel-head"><h3 class="panel-title chart-title card-title"><i class="bi bi-pie-chart me-2 text-info"></i>${title}</h3></div>
       <div class="finance-donut-wrap">
         <div class="finance-donut" style="background:conic-gradient(${gradient})">
-          <div class="finance-donut-hole"><strong>${total.toLocaleString()}</strong><span>MTn</span></div>
+          <div class="finance-donut-hole"><strong>${total.toLocaleString()}</strong><span>${centerSub}</span></div>
         </div>
         <div class="finance-donut-legend">${legend}</div>
       </div>
@@ -856,14 +874,16 @@ function financeLineChart(title, rows, emptyLabel, color = FINANCE_CHART_COLORS.
     </article>`;
 }
 
-function financeHBarChart(title, rows, emptyLabel, color = FINANCE_CHART_COLORS.cyan) {
+function financeHBarChart(title, rows, emptyLabel, color = FINANCE_CHART_COLORS.cyan, opts = {}) {
+  const isCurrency = opts?.isCurrency !== false;
+  const unit = isCurrency ? "MTn" : (opts?.unit || "");
   const max = Math.max(...rows.map((r) => Number(r[1] || 0)), 1);
   const bars = rows.length && rows.some(([, v]) => Number(v) > 0)
     ? rows.slice(0, 10).map(([label, value]) => `
       <div class="finance-hbar-row">
         <span class="finance-hbar-label chart-label" title="${label}">${label}</span>
         <div class="finance-hbar-track"><div class="finance-hbar-fill" style="width:${Math.max(4, Math.round((Number(value) / max) * 100))}%;background:linear-gradient(90deg, ${color}99, ${color})"></div></div>
-        <strong class="finance-hbar-value chart-value bar-value amount-value">${Number(value).toLocaleString()} MTn</strong>
+        <strong class="finance-hbar-value chart-value bar-value amount-value">${Number(value).toLocaleString()}${unit ? ` ${unit}` : ""}</strong>
       </div>`).join("")
     : `<p class="finance-chart-empty">${emptyLabel}</p>`;
   return `<article class="${FINANCE_CHART_SURFACE}"><div class="panel-head"><h3 class="panel-title chart-title card-title"><i class="bi bi-bar-chart-steps me-2" style="color:${color}"></i>${title}</h3></div><div class="finance-hbar-chart">${bars}</div></article>`;

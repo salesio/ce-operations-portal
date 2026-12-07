@@ -17,6 +17,23 @@
     return typeof scoped === "function" ? scoped(state.churches || []) : (state.churches || []);
   }
 
+  function isChurchServiceAttendanceReport(report) {
+    if (!report) return false;
+    const metadata = report.metadata && typeof report.metadata === "object" ? report.metadata : {};
+    const type = String(report.report_type || metadata.report_type || "").toLowerCase();
+    if (type === "church_service_attendance" || type === "church_service") return true;
+    if (type === "weekly_cell_meeting") return false;
+    const source = String(report.submission_source || report.submitted_from || metadata.submitted_from || "").toLowerCase();
+    const origin = String(report.origem || metadata.origem || "").toLowerCase();
+    if (["cell_leader_portal", "login_public_button", "legacy_public_demo"].includes(source)) return false;
+    if (/relat[oó]rio semanal|weekly cell meeting/.test(origin)) return false;
+    if (/relat[oó]rio do culto|church service|presen[cç]a no culto/.test(origin)) return true;
+    const meetingType = String(report.meeting_type || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (["presencial", "online", "hibrido"].includes(meetingType) || report.topic || report.lesson_shared) return false;
+    const service = String(report.service_type || report.culto || metadata.culto || report.tipo_culto || "").toLowerCase();
+    return Boolean(service && /(domingo|sunday|quarta|wednesday|culto)/.test(service));
+  }
+
   /* ── Phase 2: Finance Expenses ── */
   register({
     id: "financeExpenses",
@@ -442,57 +459,233 @@
     accessModule: "cell",
     titleKey: "rptCellTitle",
     hintKey: "rptCellHint",
-    canView(user) { return window.CEAccessControl?.resolveModuleAccess?.(user, "cell")?.can_view; },
-    canExport(user) { return window.CEAccessControl?.resolveModuleAccess?.(user, "reports")?.can_export; },
+    canView(user) {
+      const ac = window.CEAccessControl;
+      return Boolean(
+        ac?.resolveModuleAccess?.(user, "cell")?.can_view ||
+        ac?.resolveModuleAccess?.(user, "cellReports")?.can_view ||
+        ac?.resolveModuleAccess?.(user, "cellMinistry")?.can_view
+      );
+    },
+    canExport(user) {
+      const ac = window.CEAccessControl;
+      return Boolean(
+        ac?.resolveModuleAccess?.(user, "reports")?.can_export ||
+        ac?.resolveModuleAccess?.(user, "cellReports")?.can_export ||
+        ac?.resolveModuleAccess?.(user, "cellMinistry")?.can_export
+      );
+    },
     getList(state, user) {
       const leadership = state.cellLeadership || {};
-      const reports = [...(leadership.churchReports || []), ...(leadership.cellReports || [])];
+      // This adapter powers weekly cell reports. Church-level reports belong to
+      // the church reports adapter and must never be merged into this dataset.
+      const reports = (leadership.cellReports || []).filter((report) => !isChurchServiceAttendanceReport(report));
       const scopedFn = typeof scopedNested === "function" ? scopedNested : (x) => x;
-      return scopedFn(reports).map((r) => ({ ...r, report_type: r.celula ? "cell" : "church" }));
+      return scopedFn(reports).map((r) => ({ ...r, report_type: r.report_type || "weekly_cell_meeting" }));
     },
-    filterRecords(list, filters) {
-      let out = fw().applyCommonFilters(list, filters, { status: "estado" });
-      if (filters.card_filter === "submitted") out = out.filter((r) => r.estado !== "Rascunho");
-      if (filters.card_filter === "pending") out = out.filter((r) => ["Rascunho", "Submetido", "Em Avaliação"].includes(r.estado));
-      return out;
+    getStatuses() {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      return [
+        { value: "Submetido", label: isPt ? "Submetido" : "Submitted" },
+        { value: "Não Submetido", label: isPt ? "Não Submetido" : "Did not Submit" }
+      ];
     },
-    computeStats(list) {
+    getPeriodOptions(labelFn) {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      return [
+        ["last_week", isPt ? "Última semana" : "Last week"],
+        ["last_2_weeks", isPt ? "Últimas 2 semanas" : "Last two weeks"],
+        ["last_3_weeks", isPt ? "Últimas 3 semanas" : "Last 3 weeks"],
+        ["last_4_weeks", isPt ? "Últimas 4 semanas" : "Last 4 weeks"],
+        ["month", labelFn ? labelFn("financePeriodMonth") : (isPt ? "Este mês" : "This month")],
+        ["last_month", labelFn ? labelFn("financePeriodLastMonth") : (isPt ? "Mês anterior" : "Last month")],
+        ["last_2_months", isPt ? "Últimos 2 meses" : "Last 2 months"],
+        ["last_3_months", isPt ? "Últimos 3 meses" : "Last 3 months"],
+        ["year", labelFn ? labelFn("financePeriodYear") : (isPt ? "Este ano" : "This year")],
+        ["all", labelFn ? labelFn("financePeriodAll") : (isPt ? "Todo o histórico" : "All history")],
+        ["custom", labelFn ? labelFn("financePeriodCustom") : (isPt ? "Personalizado (Datas)" : "Custom (Dates)")]
+      ];
+    },
+    filterRecords(list, filters, state, user) {
+      const normFold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+      const stNorm = normFold(filters.status);
+      const isUnsubmitted = ["nao submetido", "not submitted", "did not submit", "unsubmitted", "pendente"].includes(stNorm) || filters.card_filter === "pending";
+      const isSubmitted = ["submetido", "submitted"].includes(stNorm) || filters.card_filter === "submitted";
+
+      let range = { from: "", to: "" };
+      if (filters.period && typeof getFinancePeriodRange === "function") {
+        range = getFinancePeriodRange(filters.period, filters.dateFrom, filters.dateTo);
+      } else if (filters.dateFrom || filters.dateTo) {
+        range = { from: filters.dateFrom || "1970-01-01", to: filters.dateTo || "2099-12-31" };
+      }
+
+      const getUnsubmittedList = () => {
+        const rawLeadershipReports = (state?.cellLeadership?.cellReports || list).filter((report) => !isChurchServiceAttendanceReport(report));
+        const unsubmittedFilters = {
+          ...filters,
+          date_from: range.from || filters.dateFrom || "",
+          date_to: range.to || filters.dateTo || "",
+          cell_group: filters.cellGroupId,
+          cell: filters.cellId,
+          church_id: filters.churchId
+        };
+        let unsubmitted = typeof getUnsubmittedCellReportRows === "function"
+          ? getUnsubmittedCellReportRows(rawLeadershipReports, unsubmittedFilters)
+          : [];
+        if (filters.churchId) {
+          unsubmitted = unsubmitted.filter((r) => String(r.church_id || "") === String(filters.churchId));
+        }
+        if (filters.cellGroupId) {
+          unsubmitted = unsubmitted.filter((r) => String(r.cell_group_id || r.group_id || "") === String(filters.cellGroupId));
+        }
+        if (filters.cellId) {
+          unsubmitted = unsubmitted.filter((r) => String(r.cell_id || "") === String(filters.cellId));
+        }
+        if (filters.search) {
+          const q = String(filters.search).toLowerCase();
+          unsubmitted = unsubmitted.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+        }
+        return unsubmitted;
+      };
+
+      if (isUnsubmitted) {
+        return getUnsubmittedList();
+      }
+
+      let submittedMatches = [...list];
+      const getCellEventDate = (r) => {
+        if (!r || r.is_unsubmitted_placeholder) return "";
+        const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
+        return String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
+      };
+      if (range && range.from) {
+        submittedMatches = submittedMatches.filter((r) => {
+          const d = getCellEventDate(r);
+          return d && d >= range.from && (!range.to || d <= range.to);
+        });
+      }
+      if (filters.churchId) {
+        submittedMatches = submittedMatches.filter((r) => String(r.church_id || "") === String(filters.churchId));
+      }
+      if (filters.cellGroupId) {
+        submittedMatches = submittedMatches.filter((r) => String(r.cell_group_id || "") === String(filters.cellGroupId));
+      }
+      if (filters.cellId) {
+        submittedMatches = submittedMatches.filter((r) => String(r.cell_id || "") === String(filters.cellId));
+      }
+      submittedMatches = submittedMatches.filter((r) => r.estado !== "Rascunho" && normFold(r.estado) !== "nao submetido");
+      if (filters.search) {
+        const q = String(filters.search).toLowerCase();
+        submittedMatches = submittedMatches.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+      }
+
+      if (isSubmitted) {
+        submittedMatches.sort((a, b) => {
+          const da = getCellEventDate(a);
+          const db = getCellEventDate(b);
+          if (db !== da) return db.localeCompare(da);
+          return String(b?.created_at || "").localeCompare(String(a?.created_at || ""));
+        });
+        return submittedMatches;
+      }
+
+      // If status is "Todos" (all / empty), return BOTH submitted reports AND unsubmitted cells!
+      const unsubmittedMatches = getUnsubmittedList();
+      let combined = [...submittedMatches, ...unsubmittedMatches];
+      combined.sort((a, b) => {
+        const isAUnsub = Boolean(a.is_unsubmitted_placeholder || normFold(a.estado) === "nao submetido");
+        const isBUnsub = Boolean(b.is_unsubmitted_placeholder || normFold(b.estado) === "nao submetido");
+        if (isAUnsub !== isBUnsub) {
+          return isAUnsub ? 1 : -1;
+        }
+        if (!isAUnsub) {
+          const da = getCellEventDate(a);
+          const db = getCellEventDate(b);
+          if (db !== da) return db.localeCompare(da);
+        }
+        return String(a?.celula || a?.cell_name || "").localeCompare(String(b?.celula || b?.cell_name || ""));
+      });
+      return combined;
+    },
+    computeStats(list, state, user, filters = {}) {
+      const normFold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+      const submittedReports = list.filter((r) => !r.is_unsubmitted_placeholder && normFold(r.estado) !== "nao submetido" && r.estado !== "Rascunho");
+      const unsubmittedReports = list.filter((r) => r.is_unsubmitted_placeholder || normFold(r.estado) === "nao submetido");
       return {
-        total: list.length,
-        submitted: list.filter((r) => r.estado !== "Rascunho").length,
-        pending: list.filter((r) => ["Rascunho", "Submetido", "Em Avaliação"].includes(r.estado)).length,
-        totalAtt: list.reduce((s, r) => s + Number(r.att || 0), 0),
-        totalFt: list.reduce((s, r) => s + Number(r.ft || 0), 0),
-        totalNc: list.reduce((s, r) => s + Number(r.nc || 0), 0)
+        total: submittedReports.length + unsubmittedReports.length,
+        submitted: submittedReports.length,
+        pending: unsubmittedReports.length,
+        totalAtt: submittedReports.reduce((s, r) => s + Number(r.att || 0), 0),
+        totalFt: submittedReports.reduce((s, r) => s + Number(r.ft || 0), 0),
+        totalNc: submittedReports.reduce((s, r) => s + Number(r.nc || 0), 0)
       };
     },
     getSummaryCards(stats, L, money) {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
       return [
-        { icon: "bi-clipboard-check", label: L("submittedReports"), value: stats.submitted, filter: { card_filter: "submitted" } },
-        { icon: "bi-hourglass", label: L("pendingReportsShort"), value: stats.pending, filter: { card_filter: "pending" } },
-        { icon: "bi-people", label: L("totalAttendance"), value: stats.totalAtt, filter: {} },
-        { icon: "bi-person-heart", label: L("totalFirstTime"), value: stats.totalFt, filter: {} },
-        { icon: "bi-stars", label: L("totalNewConverts"), value: stats.totalNc, filter: {} }
+        { icon: "bi-clipboard-check", label: L("submittedReports") || (isPt ? "Relatórios Submetidos" : "Submitted Reports"), value: stats.submitted, filter: { card_filter: "submitted", status: "Submetido" } },
+        { icon: "bi-exclamation-circle", label: isPt ? "Células sem relatório" : "Cells without report", value: stats.pending, filter: { card_filter: "pending", status: "Não Submetido" } },
+        { icon: "bi-people", label: L("totalAttendance") || (isPt ? "Total de Presenças" : "Total Attendance"), value: stats.totalAtt, filter: {} },
+        { icon: "bi-person-heart", label: L("totalFirstTime") || "Primeira Vez Total", value: stats.totalFt, filter: {} },
+        { icon: "bi-stars", label: L("totalNewConverts") || "Novos Convertidos", value: stats.totalNc, filter: {} }
       ];
     },
     getCharts(list, stats, L) {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      const statusData = [
+        [isPt ? "Submetido" : "Submitted", stats.submitted],
+        [isPt ? "Não Submetido" : "Did not Submit", stats.pending]
+      ].filter(([_, v]) => v > 0);
+      const submittedOnly = list.filter((r) => !r.is_unsubmitted_placeholder).map((r) => {
+        const meta = (r?.metadata && typeof r.metadata === "object") ? r.metadata : {};
+        return {
+          ...r,
+          _dateKey: String(r?.meeting_date || r?.data_reuniao || r?.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r?.data_inicio || r?.data_fim || r?.data || r?.date || r?.created_at || "").slice(0, 10) || "—"
+        };
+      });
       return [
-        { type: "donut", title: L("reportsByStatus"), data: fw().groupCount(list, "estado") },
-        { type: "hbar", title: L("attendanceByWeek"), data: fw().groupSum(list, "semana", "att") },
-        { type: "hbar", title: L("firstTimersByCell"), data: fw().groupSum(list, "celula", "ft") },
-        { type: "hbar", title: L("newConvertsByCell"), data: fw().groupSum(list, "celula", "nc") }
+        { type: "donut", title: L("reportsByStatus") || "Relatórios por Estado", data: statusData.length ? statusData : [[isPt ? "Submetido" : "Submitted", stats.submitted]], isCurrency: false },
+        { type: "hbar", title: isPt ? "Presenças por Data" : "Attendance by Date", data: fw().groupSum(submittedOnly, "_dateKey", "att"), isCurrency: false },
+        { type: "hbar", title: L("firstTimersByCell") || "Primeiros Visitantes por Célula", data: fw().groupSum(submittedOnly, "celula", "ft"), isCurrency: false },
+        { type: "hbar", title: L("newConvertsByCell") || "Novos Convertidos por Célula", data: fw().groupSum(submittedOnly, "celula", "nc"), isCurrency: false }
+      ];
+    },
+    printSummaryCards(stats, L) {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      return [
+        [L("submittedReports") || (isPt ? "Relatórios Submetidos" : "Submitted Reports"), stats.submitted || 0],
+        [isPt ? "Células sem relatório" : "Cells without report", stats.pending || 0],
+        [L("totalAttendance") || (isPt ? "Total de Presenças" : "Total Attendance"), stats.totalAtt || 0],
+        [L("totalFirstTime") || (isPt ? "Primeira Vez Total" : "First Timers"), stats.totalFt || 0],
+        [L("totalNewConverts") || (isPt ? "Novos Convertidos" : "New Converts"), stats.totalNc || 0]
       ];
     },
     getTables(list, stats, L, opts) {
-      const money = opts.moneyFn || ((v) => v);
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      const dateHeader = isPt ? "Data da Reunião / Evento" : "Meeting / Event Date";
+      const evDate = (r) => {
+        if (!r || r.is_unsubmitted_placeholder) return "";
+        const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
+        return String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
+      };
       return [{
         title: L("rptCellDetail"),
-        headers: [L("week"), L("cell"), L("leaderName"), "ATT", "FT", "NC", L("status")],
-        rows: list.map((r) => [r.semana, r.celula, r.nome_do_lider, r.att, r.ft, r.nc, r.estado])
+        headers: [dateHeader, L("cell"), L("leaderName"), isPt ? "Submetido por / Remetente" : "Submitted By / Sender", "ATT", "FT", "NC", L("status")],
+        rows: list.map((r) => [evDate(r) || "—", r.celula || "—", r.nome_do_lider || "—", r.submitted_by_name || r.submetido_por || r.nome_do_lider || "—", r.att || 0, r.ft || 0, r.nc || 0, r.estado || "—"])
       }];
     },
-    exportHeaders(L) { return [L("week"), L("cell"), "ATT", "FT", "NC", L("status")]; },
-    exportRow(r) { return [r.semana, r.celula, r.att, r.ft, r.nc, r.estado]; }
+    exportHeaders(L) {
+      const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
+      return [isPt ? "Data da Reunião / Evento" : "Meeting / Event Date", L("cell"), L("leaderName"), isPt ? "Submetido por / Remetente" : "Submitted By / Sender", "ATT", "FT", "NC", L("status")];
+    },
+    exportRow(r) {
+      if (!r || r.is_unsubmitted_placeholder) {
+        return ["", r?.celula || "", r?.nome_do_lider || "", r?.submitted_by_name || r?.submetido_por || "", r?.att || 0, r?.ft || 0, r?.nc || 0, r?.estado || ""];
+      }
+      const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
+      const evDate = String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
+      return [evDate || "", r.celula || "", r.nome_do_lider || "", r.submitted_by_name || r.submetido_por || r.nome_do_lider || "", r.att || 0, r.ft || 0, r.nc || 0, r.estado || ""];
+    }
   });
 
   /* ── Phase 3: FEVO ── */
@@ -508,7 +701,8 @@
       return scopedFn(state.fevo?.reports || []);
     },
     filterRecords(list, filters, state) {
-      let out = fw().applyCommonFilters(list, filters, { status: "status" });
+      let out = fw().applyPeriodFilter(list, filters, "meeting_date");
+      out = fw().applyCommonFilters(out, filters, { status: "status" });
       if (filters.card_filter === "no_report") {
         const scopedFn = typeof scopedNested === "function" ? scopedNested : (x) => x;
         return scopedFn(state?.fevo?.noReports || []);

@@ -1,0 +1,50 @@
+PORTAL FIXES REPORT
+Christ Embassy Operations Portal
+Prepared: 1 December 2026
+
+This report summarizes the portal issues reviewed and the changes made during our work together.
+
+1. Church reports mixed with weekly cell meeting reports
+Issue found: Church service reports and weekly cell meeting reports could appear together in cell report analytics and exports, leading to misleading totals and records appearing under the wrong report type.
+Solution applied: Separated the report datasets and their filtering/analytics so church service records are excluded from weekly cell meeting reporting. This keeps church attendance reports in their church reporting context.
+
+2. Weekly cell report form allowed ambiguous cell/date details
+Issue found: Leaders could choose a cell, the confirmation output included a generated week number, and the meeting date could default to the submission day. A report submitted the day after a meeting could therefore show the wrong meeting date.
+Solution applied: Made the meeting date start blank and required it during submission, with validation that rejects a missing date. Removed the generated week number from the confirmation printout. Cell identity is intended to come from the leader's assigned cell context rather than a free cell choice.
+
+3. FEVO weekly report filters
+Issue found: Existing filters did not provide the requested team and activity selection, making it harder to review the intended FEVO reports.
+Solution applied: Added team selection for Teams A–D and an activity filter (for example, Prayer, Evangelism, Visitation, and Follow-up). Report results respond to the selected filters.
+
+4. Duplicate report actions and exports
+Issue found: The weekly reports area had redundant Add/Export controls alongside the export controls below, and export behavior needed attention.
+Solution applied: Removed the duplicate Add and Export buttons from the upper area and retained the lower export actions. Excel and PDF export paths were reviewed and made functional.
+
+5. Editing an existing report
+Issue found: The edit form used “Submit” wording, which suggested creating a new submission instead of saving edits.
+Solution applied: Changed the edit action to “Save” and connected it to the report update flow so edited values are persisted.
+
+6. Church and group comparison report
+Issue found: The standard cell report export did not provide the requested church-level comparison by group, with submitted and missing cells shown together.
+Solution applied: Added a church-scoped comparison export for Excel and PDF. It lists each group with its church/group heading and two side-by-side sections: Submitted and Did not submit. Cell report results are shown for submitted cells, and missing cells are listed in the other section. Groups are kept together with clear separation; long groups can continue onto additional pages.
+
+7. Comparison report ordering
+Issue found: Users needed to rank cell groups and reports by useful performance measures instead of only viewing the default order.
+Solution applied: Added sorting options for consistency, attendance, first timers, new converts, souls won, offering, and most recent reports. The comparison export also supports ranking groups based on the selected report measure.
+
+8. PDF orientation on desktop and mobile
+Issue found: The generated comparison PDF was opening in portrait or rotated orientation on some devices, despite the intended landscape layout.
+Solution applied: Reworked PDF generation to create landscape A4 pages directly, rather than relying on browser print orientation. A live PDF export was checked: the file had 39 pages, each with A4 landscape dimensions (841.89 × 595.28 points) and zero page rotation. The first and last pages were visually inspected for the submitted/missing two-column layout.
+
+Verification performed
+- JavaScript syntax check passed for the dashboard changes.
+- Cell weekly/church report isolation checks passed.
+- Cell group comparison export checks passed.
+- Production build completed successfully with Vite.
+- Live portal PDF export was downloaded and checked for page dimensions, rotation, page count, and visual layout.
+
+Deployment context
+The project is served directly from the VPS portal directory (/var/www/ce-portal), which is the same project workspace used for the changes. The latest landscape PDF version was present on the live portal when the export was verified.
+
+Notes
+This is a summary of the fixes covered in our conversation, not a full audit of every portal feature or historical data row. Existing church data was not bulk deleted; the report separation is handled in the reporting/filtering paths to avoid removing legitimate records.

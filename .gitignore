@@ -5,6 +5,11 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.staging.example
+/.whatsapp-session/
+/exports/
+/server/whatsapp-dispatch-log.json
+/server/whatsapp-outbox-queue.json
+/server/*.bak
 .codex-remote-attachments/
 node_modules/
 .temp/

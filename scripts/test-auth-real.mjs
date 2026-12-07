@@ -42,13 +42,15 @@ check("authRepository provides getCurrentScope method",
 
 check("dashboard enterDashboard checks isRealAuthEnabled",
   /isRealAuthEnabled/.test(dashboard) &&
-  /AUTH_NOT_CONFIGURED/.test(dashboard)
+  /const realAuthActive =/.test(dashboard) &&
+  /if \(realAuthActive\)/.test(dashboard) &&
+  /AUTH_NOT_CONFIGURED/.test(authRepo)
 );
 
 check("no silent demo fallback when real auth is enabled",
   /AUTH_DEMO_DISABLED/.test(authRepo) &&
   /isRealAuthEnabled/.test(authRepo) &&
-  /AUTH_NOT_PROVISIONED/.test(dashboard)
+  /AUTH_NOT_PROVISIONED/.test(authRepo)
 );
 
 check("auth session auto-restore on DOMContentLoaded",

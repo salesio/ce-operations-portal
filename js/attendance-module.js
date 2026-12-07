@@ -487,6 +487,15 @@
     var severeDelayRecords = records.filter(function (r) { return r.status === "severe_delay"; });
     var allLateRecords = records.filter(function (r) { return r.is_late; });
     var absentRecords = records.filter(function (r) { return !r.is_present; });
+    var leaveSummary = (window.CEStaffLeaves && typeof window.CEStaffLeaves.getDailyAttendanceLeaveSummary === "function")
+      ? window.CEStaffLeaves.getDailyAttendanceLeaveSummary(date, records)
+      : null;
+    var leaveOrReturnRecords = leaveSummary
+      ? records.filter(function (r) {
+          var st = leaveSummary.findLeaveStatusForRecord(r);
+          return st.onLeave || st.pendingReturn;
+        })
+      : [];
 
     // Calculate average check-in
     var checkInMinutesList = presentRecords
@@ -535,6 +544,40 @@
     else if (attendancePageState.dailyFilter === "severe_delay") displayedRecords = severeDelayRecords;
     else if (attendancePageState.dailyFilter === "late_all") displayedRecords = allLateRecords;
     else if (attendancePageState.dailyFilter === "absent") displayedRecords = absentRecords;
+    else if (attendancePageState.dailyFilter === "on_leave_or_return") displayedRecords = leaveOrReturnRecords;
+
+    var leaveAlertBanner = "";
+    if (leaveSummary && (leaveSummary.pendingReturnFromYesterday.length || leaveSummary.onLeaveToday.length)) {
+      leaveAlertBanner = `
+        <div class="p-3 mb-3 rounded" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35);">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              ${leaveSummary.pendingReturnFromYesterday.length ? `
+                <div class="text-danger fw-bold small mb-1">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>${t("Alerta de Regresso Pós-Férias (Terminou ontem, sem registo hoje):", "Post-Leave Return Alert (Ended yesterday, no check-in today):")}
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                  ${leaveSummary.pendingReturnFromYesterday.map(function (l) {
+                    return `<span class="badge bg-danger text-white">${escapeHtml(l.staff_name)} • ${escapeHtml(l.leave_type)} (${t("terminou", "ended")} ${escapeHtml(l.end_date)})</span>`;
+                  }).join("")}
+                </div>
+              ` : ""}
+              ${leaveSummary.onLeaveToday.length ? `
+                <div class="text-info fw-semibold small">
+                  <i class="bi bi-calendar2-check me-1"></i>${t("Em Férias / Licença Aprovada Hoje:", "On Approved Leave Today:")}
+                  ${leaveSummary.onLeaveToday.map(function (l) {
+                    return `<span class="badge bg-info text-dark ms-1">${escapeHtml(l.staff_name)} (${escapeHtml(l.start_date)} → ${escapeHtml(l.end_date)})</span>`;
+                  }).join("")}
+                </div>
+              ` : ""}
+            </div>
+            <button type="button" class="btn btn-xs btn-ce-gold" data-route="staffLeaves">
+              <i class="bi bi-calendar2-week me-1"></i>${t("Ver Férias & Licenças", "View Staff Leaves")}
+            </button>
+          </div>
+        </div>
+      `;
+    }
 
     // Build KPI Cards HTML matching Dashboard Attendance KPI Style
     var kpisHtml = `
@@ -634,6 +677,7 @@
           <button type="button" class="att-filter-btn ${attendancePageState.dailyFilter === "late" ? "active" : ""}" data-attendance-filter="late">${t("Atrasado", "Late")} (${lateRecords.length})</button>
           <button type="button" class="att-filter-btn ${attendancePageState.dailyFilter === "severe_delay" ? "active" : ""}" data-attendance-filter="severe_delay">${t("Muito Tarde", "Severe Delay")} (${severeDelayRecords.length})</button>
           <button type="button" class="att-filter-btn ${attendancePageState.dailyFilter === "absent" ? "active" : ""}" data-attendance-filter="absent">${t("Sem Registo", "No Record")} (${absentRecords.length})</button>
+          <button type="button" class="att-filter-btn ${attendancePageState.dailyFilter === "on_leave_or_return" ? "active" : ""}" data-attendance-filter="on_leave_or_return"><i class="bi bi-calendar2-week me-1"></i>${t("Férias / Regresso", "On Leave / Return")} (${leaveOrReturnRecords.length})</button>
         </div>
       </div>`;
 
@@ -691,6 +735,13 @@
                     </td>
                     <td class="text-center">
                       ${getStatusBadge(rec.status, rec.delay_minutes)}
+                      ${(function () {
+                        if (!leaveSummary) return "";
+                        var lInfo = leaveSummary.findLeaveStatusForRecord(rec);
+                        if (lInfo.onLeave) return `<div class="mt-1"><span class="badge bg-info text-dark" style="font-size:0.68rem;"><i class="bi bi-calendar2-check me-1"></i>${t("Em Férias / Licença", "On Approved Leave")}</span></div>`;
+                        if (lInfo.pendingReturn) return `<div class="mt-1"><span class="badge bg-danger" style="font-size:0.68rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>${t("Regresso Pendente (Terminou ontem)", "Pending Return (Ended yesterday)")}</span></div>`;
+                        return "";
+                      })()}
                     </td>
                     <td class="text-center">
                       ${formatDelay(rec.delay_minutes)}
@@ -726,7 +777,7 @@
         </div>
       </div>`;
 
-    return wfBanner + kpisHtml + toolbarHtml + tableHtml;
+    return wfBanner + leaveAlertBanner + kpisHtml + toolbarHtml + tableHtml;
   }
 
   // =========================================================================

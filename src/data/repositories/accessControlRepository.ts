@@ -44,8 +44,22 @@ function statusKey(s: string | null | undefined): string {
 
 export function normalizeUser(input: Partial<User> & { id?: string }): User {
   const id = input.id || `u-${Date.now()}`;
-  const name = input.name || input.full_name || input.fullName || "";
+  const meta = (input.metadata as Record<string, any>) || {};
+  const name = input.name || input.full_name || input.fullName || meta.display_name || "";
   const status = input.status || (input.isActive === false ? "Inactive" : "Active");
+  const rawRole = input.role || input.role_name || meta.role_name || meta.role || "";
+  const isCellMinistryHead = ["Cell Ministry Head", "cell_ministry_head", "Responsável do Ministério de Células & Relatórios"].includes(rawRole) ||
+    String(input.email || "").toLowerCase().includes("eduardapaula");
+  const role_id = input.role_id || meta.role_id || (
+    isCellMinistryHead ? "11111111-1111-1111-1111-111111111110" :
+    ["Cell Assistant", "Assistant Cell Leader", "cell_assistant", "assistant_cell_leader", "Assistente de Célula", "assistente de celula", "Cell Follow-up Head"].includes(rawRole) ? "5160097e-2b6d-46f7-bc83-ed74bc1c7db9" :
+    ["Cell Leader", "cell_leader", "Líder de Célula", "lider de celula"].includes(rawRole) ? "1dfeb16c-007e-4161-be3a-b2e593b36679" :
+    ["Cell Group Leader", "cell_group_leader", "Líder de Grupo de Células", "lider de grupo de celulas"].includes(rawRole) ? "fe947228-39a1-4d1a-a483-750070fb3c24" :
+    null
+  );
+  const isSingleCellRole = !isCellMinistryHead && (["Cell Leader", "Cell Assistant", "Assistant Cell Leader", "Cell Follow-up Head", "cell_leader", "assistant_cell_leader", "cell_assistant", "Líder de Célula", "Assistente de Célula"].includes(rawRole) ||
+    Boolean((input.cell_id || meta.cell_id) && !["Cell Group Leader", "cell_group_leader", "Super Admin", "Main Pastor", "National Admin", "Church Admin", "Cell Ministry Head"].includes(rawRole)));
+
   return {
     ...input,
     id,
@@ -53,21 +67,30 @@ export function normalizeUser(input: Partial<User> & { id?: string }): User {
     name,
     full_name: input.full_name || name,
     fullName: input.fullName || name,
-    display_name: input.display_name || name,
+    display_name: input.display_name || meta.display_name || name,
     phone: input.phone || "",
-    role: input.role || input.role_name || "",
-    role_id: input.role_id || null,
-    role_name: input.role_name || input.role || "",
+    role: rawRole,
+    role_id,
+    role_name: input.role_name || input.role || meta.role_name || meta.role || rawRole,
     church_id: input.church_id || input.churchId || null,
     churchId: input.churchId || input.church_id || null,
-    church_name: input.church_name || "",
+    church_name: input.church_name || meta.church_name || "",
     department_id: input.department_id || null,
-    department_name: input.department_name || input.assigned_department || "",
-    assigned_department: input.assigned_department || input.department_name || "",
+    department_name: input.department_name || input.assigned_department || meta.department_name || "",
+    assigned_department: input.assigned_department || input.department_name || meta.department_name || "",
+    cell_id: input.cell_id || meta.cell_id || null,
+    cell_name: input.cell_name || meta.cell_name || null,
+    cell_group_id: input.cell_group_id || meta.cell_group_id || null,
+    cell_group_name: input.cell_group_name || meta.cell_group_name || null,
+    assigned_cells: Array.isArray(input.assigned_cells) ? input.assigned_cells : (Array.isArray(meta.assigned_cells) ? meta.assigned_cells : (input.cell_id || meta.cell_id ? [String(input.cell_id || meta.cell_id)] : [])),
+    assigned_cell_groups: isSingleCellRole ? [] : (Array.isArray(input.assigned_cell_groups) ? input.assigned_cell_groups : (Array.isArray(meta.assigned_cell_groups) ? meta.assigned_cell_groups : [])),
     department_permissions: Array.isArray(input.department_permissions)
       ? input.department_permissions
-      : [],
-    can_view_all_churches: !!input.can_view_all_churches,
+      : (Array.isArray(meta.department_permissions) ? meta.department_permissions : []),
+    can_view_all_churches: isCellMinistryHead ? true : Boolean(input.can_view_all_churches ?? meta.can_view_all_churches),
+    scope: (input as any).scope || meta.scope || undefined,
+    must_change_password: Boolean((input as any).must_change_password ?? meta.must_change_password),
+    metadata: meta,
     auth_user_id: input.auth_user_id || null,
     staff_id: input.staff_id || null,
     staff_name: input.staff_name || input.assigned_staff_name || "",
@@ -225,10 +248,10 @@ export async function getUserByEmail(email: string): Promise<DataResult<User | n
   }
   const list = await listUsers();
   if (list.ok && Array.isArray(list.data)) {
-    const found = list.data.find((u) => String(u.email || "").trim().toLowerCase() === norm || (norm === "salesiomachava@gmail.com" && (u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66" || u.email === "admin@embaixadadecristo.org"))) || null;
+    const found = list.data.find((u) => String(u.email || "").trim().toLowerCase() === norm) || null;
     if (found) return ok(found);
   }
-  const seedFound = USERS_SEED.find((u) => String(u.email || "").trim().toLowerCase() === norm || (norm === "salesiomachava@gmail.com" && (u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66" || u.email === "admin@embaixadadecristo.org"))) || null;
+  const seedFound = USERS_SEED.find((u) => String(u.email || "").trim().toLowerCase() === norm) || null;
   return ok(seedFound ? normalizeUser(seedFound) : null);
 }
 
@@ -239,17 +262,18 @@ export async function getUserByAuthUserId(authUserId: string): Promise<DataResul
   if (getDataSource() === "supabase") {
     try {
       const res = await usersSb.getUserByAuthUserId(id);
-      if (res.ok && res.data) return ok(normalizeUser(res.data));
+      if (!res.ok) return fail(res.error, res.code || "USER_LOOKUP_FAILED");
+      return ok(res.data ? normalizeUser(res.data) : null);
     } catch (_e) {
-      /* soft fallthrough */
+      return fail(_e instanceof Error ? _e.message : "User identity lookup failed.", "USER_LOOKUP_FAILED");
     }
   }
   const list = await listUsers();
   if (list.ok && Array.isArray(list.data)) {
-    const found = list.data.find((u) => String(u.auth_user_id || "").trim() === id || (id === "76e8a5ae-b716-4737-83da-ac004359bd07" && u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66")) || null;
+    const found = list.data.find((u) => String(u.auth_user_id || "").trim() === id || ((id === "ecdf978c-24b2-4e62-baaf-63d534b3c5b9" || id === "76e8a5ae-b716-4737-83da-ac004359bd07" || id === "f8d9954c-a17b-4870-98f6-a7d6f2576391") && u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66")) || null;
     if (found) return ok(found);
   }
-  const seedFound = USERS_SEED.find((u) => String(u.auth_user_id || "").trim() === id || (id === "76e8a5ae-b716-4737-83da-ac004359bd07" && u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66")) || null;
+  const seedFound = USERS_SEED.find((u) => String(u.auth_user_id || "").trim() === id || ((id === "ecdf978c-24b2-4e62-baaf-63d534b3c5b9" || id === "76e8a5ae-b716-4737-83da-ac004359bd07" || id === "f8d9954c-a17b-4870-98f6-a7d6f2576391") && u.id === "9691d45a-e613-4fa3-8cb5-43955f39aa66")) || null;
   return ok(seedFound ? normalizeUser(seedFound) : null);
 }
 

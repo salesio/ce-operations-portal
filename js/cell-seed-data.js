@@ -35,9 +35,9 @@
     "total_members": 149
   },
   {
-    "id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "name": "Royal Sister",
-    "group_name": "Royal Sister",
+    "id": "ca09a22f-c4c0-48e7-b6d5-7240db57cfed",
+    "name": "Royal Sisters",
+    "group_name": "Royal Sisters",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "total_cells": 27,
@@ -157,16 +157,20 @@
     "group_name": "Phronesis",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
-    "total_cells": 22,
+    "total_cells": 15,
     "total_members": 143
   },
   {
-    "id": "d1a00000-0000-4000-8000-000000000001",
-    "name": "Diamantes Main",
+    "id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "name": "Diamantes",
+    "group_name": "Diamantes",
+    "leader_name": "Filipe Malau",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
-    "total_cells": 10,
-    "total_members": 0
+    "total_cells": 11,
+    "total_members": 0,
+    "fevo_team": "Team B",
+    "team": "Team B"
   }
 ];
 
@@ -508,256 +512,6 @@
     "member_count": 35
   },
   {
-    "id": "f1b1ce1d-69b3-4228-85f4-ef9199fb61f4",
-    "name": "Royal Sisters Main Cell",
-    "raw_name": "Royal Sisters Main Cell",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 40
-  },
-  {
-    "id": "91aa3517-bda0-4994-80cf-ac18e38fd258",
-    "name": "Royal Sisters Victory",
-    "raw_name": "Royal Sisters Victory",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 10
-  },
-  {
-    "id": "86b28d6d-fe6e-4824-8ed4-d6343c7e93d2",
-    "name": "Royal Sisters Opportunity",
-    "raw_name": "Royal Sisters Opportunity",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 9
-  },
-  {
-    "id": "b0dcff46-7a79-493c-8a72-08ff59be1fcf",
-    "name": "Royal Sisters Chosen",
-    "raw_name": "Royal Sisters Chosen",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 37
-  },
-  {
-    "id": "8ab90e0e-695e-4d2e-8a8f-49928c57fcab",
-    "name": "Royal Sisters Perfection",
-    "raw_name": "Royal Sisters Perfection",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 21
-  },
-  {
-    "id": "20b37620-59cf-4be0-8329-43c62d4f7b32",
-    "name": "Royal Sisters Divine",
-    "raw_name": "Royal Sisters Divine",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 21
-  },
-  {
-    "id": "abe6b452-279b-4313-85b7-d6a27440e691",
-    "name": "Royal Sisters Brightness",
-    "raw_name": "Royal Sisters Brightness",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 17
-  },
-  {
-    "id": "689dcf32-b323-4bd0-8064-01eb13f74017",
-    "name": "Royal Sisters Soul Seekers",
-    "raw_name": "Royal Sisters Soul Seekers",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 21
-  },
-  {
-    "id": "e701356b-ffd1-4b6e-8fdd-ffa913a5def5",
-    "name": "Royal Sisters Reborn",
-    "raw_name": "Royal Sisters Reborn",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 9
-  },
-  {
-    "id": "bbe34ebf-5598-4399-813b-16b51dc88568",
-    "name": "Royal Sisters Rise & Shine",
-    "raw_name": "Royal Sisters Rise & Shine",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 19
-  },
-  {
-    "id": "9f4cb54e-14af-45d1-8c14-d98726b8efdd",
-    "name": "Royal Sisters Zoe",
-    "raw_name": "Royal Sisters Zoe",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 11
-  },
-  {
-    "id": "365a0a68-e312-44b4-83da-51a3a74fca55",
-    "name": "Royal Sisters Executives Main",
-    "raw_name": "Royal Sisters Executives Main",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 25
-  },
-  {
-    "id": "8ae3ef1a-4129-4753-827f-c43dc2c6b90a",
-    "name": "Royal Sisters Executives Choices",
-    "raw_name": "Royal Sisters Executives Choices",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 4
-  },
-  {
-    "id": "d1125340-1135-49f4-8d7d-ee6e79afc7f7",
-    "name": "Royal Sisters Executives Bold",
-    "raw_name": "Royal Sisters Executives Bold",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 21
-  },
-  {
-    "id": "24da3f00-2787-4c99-83bf-e645e922a014",
-    "name": "Royal Sister's Unlock Main",
-    "raw_name": "Royal Sister's Unlock Main",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 37
-  },
-  {
-    "id": "7de84c29-a36c-4f60-8d68-16677e33a1b7",
-    "name": "Royal Sister's Unlock Precious",
-    "raw_name": "Royal Sister's Unlock Precious",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 12
-  },
-  {
-    "id": "bfa6d000-b31d-4d51-8cd0-515b3958600a",
-    "name": "Royal Sister's Unlock Influence",
-    "raw_name": "Royal Sister's Unlock Influence",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 16
-  },
-  {
-    "id": "db37c16f-f4c2-412b-8c59-c8acc2a62c82",
-    "name": "Royal Sister's Unlock Purpose",
-    "raw_name": "Royal Sister's Unlock Purpose",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
-    "id": "221ad861-1a23-43b4-86e2-7dd0cf191e92",
-    "name": "Royal Sister's Unlock Love",
-    "raw_name": "Royal Sister's Unlock Love",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
-    "id": "84e66e35-7228-43a0-8555-94cf3c3d2b67",
-    "name": "Royal Sister's Dominion Main",
-    "raw_name": "Royal Sister's Dominion Main",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 23
-  },
-  {
-    "id": "101ba0f1-fa12-4f11-8ce3-60ff2ee8284f",
-    "name": "Royal Sister's Dominion Charis",
-    "raw_name": "Royal Sister's Dominion Charis",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
-    "id": "ade63506-732c-4e04-8d01-533bed6f6f6d",
-    "name": "Royal Sister's Dominion",
-    "raw_name": "Royal Sister's Dominion",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 10
-  },
-  {
-    "id": "7735ca38-242e-4065-8d4c-a0f0e61c4769",
-    "name": "Royal Sisters Business Main",
-    "raw_name": "Royal Sisters Business Main",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 10
-  },
-  {
-    "id": "14148f3c-1b6d-4a40-8ec8-097885dbced0",
-    "name": "Royal Sisters Business A1",
-    "raw_name": "Royal Sisters Business A1",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 18
-  },
-  {
-    "id": "176881d4-fe0d-468d-885a-94a8aeb97473",
-    "name": "Royal Sisters Business A",
-    "raw_name": "Royal Sisters Business A",
-    "group_id": "121ae827-dc37-480c-8737-4733de33b7b9",
-    "group_name": "Royal Sister",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
     "id": "83336c21-1928-4d0c-8284-fcb88b770048",
     "name": "Visionários Main",
     "cell_name": "Visionários Main",
@@ -769,106 +523,6 @@
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 14
-  },
-  {
-    "id": "1bb4b231-1aa6-4886-8210-f00631c1853c",
-    "name": "WEALTH NATION MAIN",
-    "raw_name": "WEALTH NATION MAIN",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 34
-  },
-  {
-    "id": "cec82b24-048e-49e9-8cb0-19050977c3f2",
-    "name": "WEALTH NATION TRANSFORMATION",
-    "raw_name": "WEALTH NATION TRANSFORMATION",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 14
-  },
-  {
-    "id": "482acb6d-a6b0-4e00-8563-0d11e9600969",
-    "name": "WEALTH NATION TRANSFORMATION GRACED",
-    "raw_name": "WEALTH NATION TRANSFORMATION GRACED",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 4
-  },
-  {
-    "id": "9f4c78e0-ce09-44f1-8948-bced22443274",
-    "name": "WEALTH NATION HELPERS",
-    "raw_name": "WEALTH NATION HELPERS",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
-    "id": "22f56676-972f-4199-8876-f45d56f7bfa5",
-    "name": "WEALTH NATION ROYALTY",
-    "raw_name": "WEALTH NATION ROYALTY",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 7
-  },
-  {
-    "id": "73ea07f0-5396-4508-8c55-20e42b680cfd",
-    "name": "WEALTH NATION ROYALTY CHOSEN",
-    "raw_name": "WEALTH NATION ROYALTY CHOSEN",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 3
-  },
-  {
-    "id": "2ca33011-3a3b-4bc2-8cba-5d7107a29267",
-    "name": "WEALTH NATION AGAPE",
-    "raw_name": "WEALTH NATION AGAPE",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 5
-  },
-  {
-    "id": "2e875516-95c8-437e-8fd7-bf9dbe656dd8",
-    "name": "WEALTH NATION SALVATION",
-    "raw_name": "WEALTH NATION SALVATION",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 3
-  },
-  {
-    "id": "3fe8b30e-42f2-464d-805d-1f9255ff1c08",
-    "name": "WEALTH NATION HOLY",
-    "raw_name": "WEALTH NATION HOLY",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 9
-  },
-  {
-    "id": "b8f9e6ec-0b26-49cb-83d3-b880d5df6b54",
-    "name": "WEALTH NATION HOLY VIRTUE",
-    "raw_name": "WEALTH NATION HOLY VIRTUE",
-    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
-    "group_name": "Wealth Nation",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
   },
   {
     "id": "22233c97-7ae2-449b-8c09-253ef0f7a05d",
@@ -1752,323 +1406,374 @@
   },
   {
     "id": "49bd9760-bc0b-4111-813f-0519580a2e31",
-    "name": "PHRONESIS BUSINESS Main",
-    "raw_name": "PHRONESIS BUSINESS Main",
+    "name": "Phronesis Business Main",
+    "raw_name": "Phronesis Business Main",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Tuaira Macele",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 67
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
     "id": "9ac9bffc-8036-400a-84ff-e3eefa3caa86",
-    "name": "PHRONESIS BUSINESS A",
-    "raw_name": "PHRONESIS BUSINESS A",
+    "name": "Phronesis Business A",
+    "raw_name": "Phronesis Business A",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Laisy Nhavene",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
-  },
-  {
-    "id": "d8a9a021-630e-4361-8c83-03d0fa292e0e",
-    "name": "PHRONESIS BUSINESS WELLNESS",
-    "raw_name": "PHRONESIS BUSINESS WELLNESS",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
-  },
-  {
-    "id": "bab421f0-e77a-4802-8899-49694cd07c5a",
-    "name": "PHRONESIS BUSINESS DYNAMIC",
-    "raw_name": "PHRONESIS BUSINESS DYNAMIC",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
     "id": "d534e074-ebee-444c-8aaf-4418166a69d8",
-    "name": "PHRONESIS BUSINESS LIGHT IF LIFE",
-    "raw_name": "PHRONESIS BUSINESS LIGHT IF LIFE",
+    "name": "Phronesis Light of Life",
+    "raw_name": "Phronesis Light of Life",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Ezequiel Fenias",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
     "id": "f09a13f8-6f9d-4416-8009-6eb9c9e96167",
-    "name": "PHRONESIS BUSINESS CONQUERORS",
-    "raw_name": "PHRONESIS BUSINESS CONQUERORS",
+    "name": "Phronesis Conqurors",
+    "raw_name": "Phronesis Conqurors",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Henrique Mutemba",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
     "id": "51fe5fd7-dc26-4a53-86a4-641e42105ed8",
-    "name": "PHRONESIS BUSINESS LIGHT",
-    "raw_name": "PHRONESIS BUSINESS LIGHT",
+    "name": "Phronesis Light",
+    "raw_name": "Phronesis Light",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Sandra Solemanegy",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 2
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "fb0c698b-43ad-42cf-810f-005b42d5e94b",
-    "name": "PHRONESIS CHAMPIONS Main",
-    "raw_name": "PHRONESIS CHAMPIONS Main",
+    "id": "b2885bd1-a539-4772-ab59-2b49210cf8e4",
+    "name": "Phronesis Exploits",
+    "raw_name": "Phronesis Exploits",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Lina Brito",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 9
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "795d5ff5-30c1-417a-8feb-6b8161b069b2",
-    "name": "PHRONESIS CHAMPIONS A",
-    "raw_name": "PHRONESIS CHAMPIONS A",
+    "id": "771bc196-460f-4897-af4c-e37bf08cf709",
+    "name": "Phronesis Kairos",
+    "raw_name": "Phronesis Kairos",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Olita Ndlaze",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 11
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "b6454d99-bdcb-41df-8902-be1540f5819e",
-    "name": "PHRONESIS CHAMPIONS B",
-    "raw_name": "PHRONESIS CHAMPIONS B",
+    "id": "7699ec2b-3f59-490c-9489-9d87acda8dd3",
+    "name": "Phronesis Vision",
+    "raw_name": "Phronesis Vision",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Palmira Manhique",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 6
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "bb4c9e75-decf-4642-8474-a2bcee68f4d9",
-    "name": "PHRONESIS CHAMPIONS C",
-    "raw_name": "PHRONESIS CHAMPIONS C",
+    "id": "76237739-e3cd-4817-9ac2-de4d20175030",
+    "name": "Phronesis Excellence",
+    "raw_name": "Phronesis Excellence",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Junya Clementina",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "b628e18d-6a71-4990-86d3-eb673d8dcb1e",
-    "name": "PHRONESIS CHAMPIONS D",
-    "raw_name": "PHRONESIS CHAMPIONS D",
+    "id": "ff712783-ec94-40d6-a49a-ed7ec0e3bb51",
+    "name": "Phronesis Excellence A",
+    "raw_name": "Phronesis Excellence A",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Nomissa Nhantumbo",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "bcaad2fd-965e-4ee9-87d3-0958bf6670ed",
-    "name": "PHRONESIS CHAMPIONS E",
-    "raw_name": "PHRONESIS CHAMPIONS E",
+    "id": "406be1ca-99a9-498d-b80b-b36134289237",
+    "name": "Phronesis Excellence (Silvia)",
+    "raw_name": "Phronesis Excellence (Silvia)",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Silvia",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "b4d911c5-ba09-4728-89be-0d4a732eb4d5",
-    "name": "PHRONESIS DOERS Main",
-    "raw_name": "PHRONESIS DOERS Main",
+    "id": "c373a7f4-5b8a-47a9-ab0b-8f5fa84598f7",
+    "name": "Phronesis Prolifics",
+    "raw_name": "Phronesis Prolifics",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Stella Monjane",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 15
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "07834946-ea1b-49fe-84f1-d42b145bf169",
-    "name": "PHRONESIS DOERS A",
-    "raw_name": "PHRONESIS DOERS A",
+    "id": "9a898f4a-ae65-4182-a002-a022aef392a2",
+    "name": "Phronesis Multiplied",
+    "raw_name": "Phronesis Multiplied",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Carmina Fernando",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 12
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "136c6941-5cd0-4045-8cf2-d50b177e39cb",
-    "name": "PHRONESIS DOERS B",
-    "raw_name": "PHRONESIS DOERS B",
+    "id": "aa61948c-aba7-446a-94ec-83c282feca8e",
+    "name": "Phronesis Virtuous",
+    "raw_name": "Phronesis Virtuous",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Eliandra Figueiredo",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 3
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "f9a3a858-3c64-480d-8139-d1373283e32d",
-    "name": "PHRONESIS DOERS C",
-    "raw_name": "PHRONESIS DOERS C",
+    "id": "a62541b2-0073-4491-966b-6702132f9fc5",
+    "name": "Phronesis Precious",
+    "raw_name": "Phronesis Precious",
     "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
     "group_name": "Phronesis",
+    "leader_name": "Alódia Irís",
     "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
+    "church_name": "E.C. Maputo Central - Sede"
   },
   {
-    "id": "160d15d8-823a-4fff-8c72-bc333bc7dba2",
-    "name": "PHRONESIS DOERS D",
-    "raw_name": "PHRONESIS DOERS D",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
-  },
-  {
-    "id": "9e6e5e02-2dfd-4913-8adb-e2807e0da9bb",
-    "name": "PHRONESIS DOERS E",
-    "raw_name": "PHRONESIS DOERS E",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
-  },
-  {
-    "id": "e1e69c09-5d69-4590-83b2-d5ec4d69d08d",
-    "name": "PHRONESIS DOERS E1",
-    "raw_name": "PHRONESIS DOERS E1",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
-  },
-  {
-    "id": "d8b2c99a-2674-426b-89bb-4aa9860b57fe",
-    "name": "PHRONESIS DOERS H",
-    "raw_name": "PHRONESIS DOERS H",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
-  },
-  {
-    "id": "49dedfb2-872b-4278-85a4-84ef94c9789c",
-    "name": "PHRONESIS DOERS I",
-    "raw_name": "PHRONESIS DOERS I",
-    "group_id": "a5c43304-7278-4dcd-8081-87bb2c11fbfd",
-    "group_name": "Phronesis",
-    "church_id": "a1111111-1111-4111-8111-111111111101",
-    "church_name": "E.C. Maputo Central - Sede",
-    "member_count": 1
-  },
-  {
-    "id": "d1a00000-d1a0-4000-8000-000000000001",
+    "id": "7900ad98-1219-4887-8f1b-bd74062614ef",
     "name": "Diamantes main",
     "raw_name": "Diamantes main",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Filipe Malau",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000002",
+    "id": "0857f103-e34e-48b4-8ec7-82ba1f8fc462",
     "name": "Diamantes A",
     "raw_name": "Diamantes A",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Cristian Mtaia",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000003",
+    "id": "e799412f-5657-4c9a-a8e2-6ef7b0786957",
     "name": "Diamantes A1",
     "raw_name": "Diamantes A1",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Yuran Chamango",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000004",
+    "id": "b3e65795-2cd5-4b4f-ad78-53a56d47f1d6",
     "name": "Diamantes A1 Teens",
     "raw_name": "Diamantes A1 Teens",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Kayana Chamango",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000005",
+    "id": "284753da-633e-47d4-adac-0ce3426eb568",
     "name": "Diamantes B",
     "raw_name": "Diamantes B",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Wesley Chamango",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000006",
+    "id": "4e58fa8b-6e95-446b-bba4-f790a440d830",
     "name": "Diamantes Visionarios",
     "raw_name": "Diamantes Visionarios",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Michael Juma",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000007",
+    "id": "fe640921-a751-4dee-9287-dea276635e94",
     "name": "Diamantes Visionarios 1",
     "raw_name": "Diamantes Visionarios 1",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Tulina Manhica",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000008",
+    "id": "acb04ea5-98ee-4916-80a1-b410356870a6",
     "name": "Diamantes Visionarios 2",
     "raw_name": "Diamantes Visionarios 2",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Zeferino Janeiro",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000009",
+    "id": "f6ec7214-f3c1-47a9-9080-060b9386291c",
     "name": "Diamantes Queens",
     "raw_name": "Diamantes Queens",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Preciosa Priscila",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
   },
   {
-    "id": "d1a00000-d1a0-4000-8000-000000000010",
+    "id": "b09f3b74-5dc8-421e-afef-858a0bbb7fc8",
     "name": "Diamantes E",
     "raw_name": "Diamantes E",
-    "group_id": "d1a00000-0000-4000-8000-000000000001",
-    "group_name": "Diamantes Main",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Egidio Paia",
     "church_id": "a1111111-1111-4111-8111-111111111101",
     "church_name": "E.C. Maputo Central - Sede",
     "member_count": 0
+  },
+  {
+    "id": "fac50645-0332-4adc-8bd4-86eb940807b3",
+    "name": "Diamantes Melquizedeque",
+    "raw_name": "Diamantes Melquizedeque",
+    "group_id": "6848362c-cc01-4faa-b162-d4a347f47950",
+    "group_name": "Diamantes",
+    "leader_name": "Craveiro Alexandre",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede",
+    "member_count": 0
+  },
+  {
+    "id": "1bb4b231-1aa6-4886-8210-f00631c1853c",
+    "name": "Wealth Nation Main",
+    "raw_name": "Wealth Nation Main",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Latoya Adriano",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "cec82b24-048e-49e9-8cb0-19050977c3f2",
+    "name": "Wealth Nation Transformation",
+    "raw_name": "Wealth Nation Transformation",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Carmen Manjate",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "482acb6d-a6b0-4e00-8563-0d11e9600969",
+    "name": "Wealth Nation Transformation Graced",
+    "raw_name": "Wealth Nation Transformation Graced",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Edma Dias",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "22f56676-972f-4199-8876-f45d56f7bfa5",
+    "name": "Wealth Nation Royalty",
+    "raw_name": "Wealth Nation Royalty",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Eunice Lado",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "73ea07f0-5396-4508-8c55-20e42b680cfd",
+    "name": "Wealth Nation Royalty Chosen",
+    "raw_name": "Wealth Nation Royalty Chosen",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Luisa Juliao",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "3fe8b30e-42f2-464d-805d-1f9255ff1c08",
+    "name": "Wealth Nation Holy",
+    "raw_name": "Wealth Nation Holy",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Juatarina Samuel",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "2e875516-95c8-437e-8fd7-bf9dbe656dd8",
+    "name": "Wealth Nation Salvation",
+    "raw_name": "Wealth Nation Salvation",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Andrea Macuvel",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "b2a23686-cf57-4f94-a16e-0c03af3d04fb",
+    "name": "Wealth Nation Restoration",
+    "raw_name": "Wealth Nation Restoration",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Rosa dos Anjos Carlos",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "6d36661d-e4f2-4e2f-a3e0-04b2995379d1",
+    "name": "Wealth Nation Influence",
+    "raw_name": "Wealth Nation Influence",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Lecaste Ngulube",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
+  },
+  {
+    "id": "9a97c702-5ee4-4005-af5c-05b6e2768497",
+    "name": "Wealth Nation Purpose",
+    "raw_name": "Wealth Nation Purpose",
+    "group_id": "0689db79-05e3-439d-8664-666387c591dd",
+    "group_name": "Wealth Nation",
+    "leader_name": "Anchieta Faife",
+    "church_id": "a1111111-1111-4111-8111-111111111101",
+    "church_name": "E.C. Maputo Central - Sede"
   }
 ];
 
@@ -2083,6 +1788,8 @@
       church_name: g.church_name,
       total_cells: g.total_cells,
       total_members: g.total_members,
+      fevo_team: g.fevo_team || (/diamante/i.test(g.name || g.group_name || "") ? "Team B" : ""),
+      team: g.team || (/diamante/i.test(g.name || g.group_name || "") ? "Team B" : ""),
       status: "Activo"
     }));
 

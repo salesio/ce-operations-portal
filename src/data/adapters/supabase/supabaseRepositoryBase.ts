@@ -12,7 +12,7 @@ export type ListRowsOptions = {
   churchId?: string;
   orderBy?: string;
   ascending?: boolean;
-  filters?: Record<string, string | number | boolean | null> | ((query: any) => any);
+  filters?: Record<string, string | number | boolean | null | Array<string | number>> | ((query: any) => any);
 };
 
 function fail<T>(error: string, code = "SUPABASE_DISABLED"): SupabaseResult<T> {
@@ -106,7 +106,7 @@ export async function listRows(
     } else if (options.filters && typeof options.filters === "object") {
       for (const [key, value] of Object.entries(options.filters)) {
         if (value === undefined) continue;
-        q = q.eq(key, value);
+        q = Array.isArray(value) ? q.in(key, value) : q.eq(key, value);
       }
     }
     if (options.orderBy) q = q.order(options.orderBy, { ascending: options.ascending !== false });

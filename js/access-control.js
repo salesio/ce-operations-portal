@@ -31,6 +31,25 @@
     partnership: "partnership",
     media: "media",
     requisitions: "requisitions",
+    requisitionsLeavesRoute: "requisitions",
+    requisitionsNewRoute: "requisitions",
+    requisitionsReceivedRoute: "requisitions",
+    requisitionsReviewRoute: "requisitions",
+    requisitionsPastoralRoute: "requisitions",
+    requisitionsApprovedRoute: "requisitions",
+    requisitionsRejectedRoute: "requisitions",
+    requisitionsReleasedRoute: "requisitions",
+    requisitionsReportsRoute: "requisitions",
+    requisitionsHistoryRoute: "requisitions",
+    requisitionsNew: "requisitions",
+    requisitionsReceived: "requisitions",
+    requisitionsReview: "requisitions",
+    requisitionsPastoral: "requisitions",
+    requisitionsApproved: "requisitions",
+    requisitionsRejected: "requisitions",
+    requisitionsReleased: "requisitions",
+    requisitionsReports: "requisitions",
+    requisitionsHistory: "requisitions",
     staffHr: "staffHr",
     attendance: "attendance",
     users: "usersRoles",
@@ -39,14 +58,15 @@
     audit: "auditLogs",
     cellMinistry: "cellMinistry",
     cellReports: "cellReports",
-    alec: "alec"
+    alec: "alec",
+    alecStudentPortal: "alecStudent"
   };
 
   const CELL_ROUTE_MODULES = {
     cellAlecOverview: "alec",
     cellAlecRegistration: "alec",
     cellAlecScores: "alec",
-    cellChurchReports: "alec",
+    cellChurchReports: "churchReports",
     cellMinistryOverview: "cellMinistry",
     cellReceivedReports: "cellMinistry",
     cellEvaluationRoute: "cellMinistry",
@@ -54,6 +74,7 @@
     cellLeadersAttention: "cellMinistry",
     cellActionPlan: "cellMinistry",
     cellWeeklyReport: "cellReports",
+    cellReportsAnalytics: "cellReports",
     cellGroups: "cellReports",
     cellCellsList: "cellReports",
     cellMembers: "cellReports",
@@ -385,6 +406,27 @@
         dashboard: { ...NO_ACCESS, can_view: false, scope: "cell_group", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts", "cell_portal.export_summary"] },
         cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
         cellReports: { ...NO_ACCESS, scope: "cell_group", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
+        members: { ...NO_ACCESS, can_view: false, scope: "cell_group" },
+        notifications: { ...VIEW_ONLY, scope: "cell_group" }
+      }
+    },
+    "Cell Group Assistant": {
+      modules: {
+        dashboard: { ...NO_ACCESS, can_view: false, scope: "cell_group", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts", "cell_portal.export_summary"] },
+        cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        cellReports: { ...NO_ACCESS, scope: "cell_group", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
+        members: { ...NO_ACCESS, can_view: false, scope: "cell_group" },
+        notifications: { ...VIEW_ONLY, scope: "cell_group" }
+      }
+    },
+    "Cell Group Follow-up Director": {
+      modules: {
+        dashboard: { ...NO_ACCESS, can_view: false, scope: "cell_group", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts", "cell_portal.export_summary"] },
+        cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
+        cellReports: { ...NO_ACCESS, scope: "cell_group" },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
         members: { ...NO_ACCESS, can_view: false, scope: "cell_group" },
         notifications: { ...VIEW_ONLY, scope: "cell_group" }
       }
@@ -394,6 +436,7 @@
         dashboard: { ...NO_ACCESS, can_view: false, scope: "own", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts"] },
         cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
         cellReports: { ...NO_ACCESS, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
         members: { ...NO_ACCESS, can_view: false, scope: "own" },
         notifications: { ...VIEW_ONLY, scope: "own" }
       }
@@ -403,6 +446,7 @@
         dashboard: { ...NO_ACCESS, can_view: false, scope: "own", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts"] },
         cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
         cellReports: { ...NO_ACCESS, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
         members: { ...NO_ACCESS, can_view: false, scope: "own" },
         notifications: { ...VIEW_ONLY, scope: "own" }
       }
@@ -412,6 +456,19 @@
         dashboard: { ...NO_ACCESS, can_view: false, scope: "own", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts"] },
         cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
         cellReports: { ...NO_ACCESS, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
+        members: { ...NO_ACCESS, can_view: false, scope: "own" },
+        notifications: { ...VIEW_ONLY, scope: "own" }
+      }
+    },
+    "Cell Follow-up Head": {
+      modules: {
+        dashboard: { ...NO_ACCESS, can_view: false, scope: "own", cell_portal_permissions: ["cell_portal.view", "cell_portal.view_members", "cell_portal.view_member_profile", "cell_portal.submit_report", "cell_portal.view_finance_summary", "cell_portal.view_partnership_summary", "cell_portal.view_soul_winning", "cell_portal.view_programs", "cell_portal.view_charts"] },
+        cell: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        cellReports: { ...NO_ACCESS, scope: "own", cell_report_permissions: ["cell_reports.view_own", "cell_reports.create_own", "cell_reports.edit_own_until_validated"] },
+        fevo: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group" },
+        followUp: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "own" },
+        firstTimers: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "own" },
         members: { ...NO_ACCESS, can_view: false, scope: "own" },
         notifications: { ...VIEW_ONLY, scope: "own" }
       }
@@ -553,12 +610,41 @@
         notifications: { ...VIEW_ONLY, scope: "church" }
       }
     },
+    "Global Auditor": {
+      modules: Object.fromEntries(
+        ALL_MODULES.map((m) => [
+          m,
+          {
+            can_view: true,
+            can_create: false,
+            can_edit: false,
+            can_delete: false,
+            can_approve: false,
+            can_verify: false,
+            can_release_resources: false,
+            can_export: true,
+            scope: "all"
+          }
+        ])
+      )
+    },
     Viewer: {
-      modules: {
-        dashboard: { ...VIEW_ONLY, scope: "all" },
-        reports: { ...VIEW_ONLY, scope: "all", can_export: true },
-        finance: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "all" }
-      }
+      modules: Object.fromEntries(
+        ALL_MODULES.map((m) => [
+          m,
+          {
+            can_view: true,
+            can_create: false,
+            can_edit: false,
+            can_delete: false,
+            can_approve: false,
+            can_verify: false,
+            can_release_resources: false,
+            can_export: true,
+            scope: "all"
+          }
+        ])
+      )
     }
   };
 
@@ -607,6 +693,25 @@
     media: "media",
     mediaTeam: "media",
     requisitions: "requisitions",
+    requisitionsLeavesRoute: "requisitions",
+    requisitionsNewRoute: "requisitions",
+    requisitionsReceivedRoute: "requisitions",
+    requisitionsReviewRoute: "requisitions",
+    requisitionsPastoralRoute: "requisitions",
+    requisitionsApprovedRoute: "requisitions",
+    requisitionsRejectedRoute: "requisitions",
+    requisitionsReleasedRoute: "requisitions",
+    requisitionsReportsRoute: "requisitions",
+    requisitionsHistoryRoute: "requisitions",
+    requisitionsNew: "requisitions",
+    requisitionsReceived: "requisitions",
+    requisitionsReview: "requisitions",
+    requisitionsPastoral: "requisitions",
+    requisitionsApproved: "requisitions",
+    requisitionsRejected: "requisitions",
+    requisitionsReleased: "requisitions",
+    requisitionsReports: "requisitions",
+    requisitionsHistory: "requisitions",
     staffHr: "staffHr",
     attendance: "attendance",
     users: "usersRoles",
@@ -661,6 +766,37 @@
     const grants = user?.department_permissions || [];
     if (grants.includes("*")) return { ...FULL_ACCESS };
 
+    const rawRole = user?.role || user?.role_name || user?.metadata?.role_name || user?.metadata?.role || "";
+    const norm = normalizeRoleKey(rawRole);
+    const isSingleCellRole = ["Cell Leader", "Cell Assistant", "Assistant Cell Leader", "Cell Follow-up Head"].includes(norm) ||
+      Boolean(user?.cell_id && !["Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director", "Super Admin", "Main Pastor", "National Admin", "Church Admin", "Cell Ministry Head"].includes(norm));
+
+    if (isSingleCellRole && module === "cell") {
+      return {
+        can_view: true,
+        can_create: true,
+        can_edit: true,
+        can_delete: false,
+        can_approve: false,
+        can_verify: false,
+        can_export: false,
+        scope: "cell"
+      };
+    }
+
+    if (["Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director"].includes(norm) && module === "cell") {
+      return {
+        can_view: true,
+        can_create: true,
+        can_edit: true,
+        can_delete: true,
+        can_approve: true,
+        can_verify: true,
+        can_export: true,
+        scope: "cell_group"
+      };
+    }
+
     if (module === "cellMinistry" && (grants.includes("cellMinistry") || grants.includes("cell_ministry"))) {
       return {
         can_view: true,
@@ -683,6 +819,55 @@
         can_verify: true,
         can_export: true,
         scope: user.can_view_all_churches ? "all" : (user.assigned_department ? "department" : "church")
+      };
+    }
+    if (module === "cell" && (grants.includes("cell") || grants.includes("cellPortal") || grants.includes("cell_portal"))) {
+      const isGroupScope = ["Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director"].includes(norm) || grants.includes("cellMinistry") || grants.includes("cellReports");
+      return {
+        can_view: true,
+        can_create: true,
+        can_edit: true,
+        can_delete: isGroupScope,
+        can_approve: isGroupScope,
+        can_verify: isGroupScope,
+        can_export: isGroupScope,
+        scope: user.can_view_all_churches ? "all" : (isGroupScope ? "cell_group" : "cell")
+      };
+    }
+    if (module === "churchReports" && (grants.includes("churchReports") || grants.includes("cellChurchReports") || grants.includes("church_reports"))) {
+      return {
+        can_view: true,
+        can_create: true,
+        can_edit: true,
+        can_delete: false,
+        can_approve: true,
+        can_verify: true,
+        can_export: true,
+        scope: user.can_view_all_churches ? "all" : "church"
+      };
+    }
+    if (module === "pastorsDirectory" && (grants.includes("pastorsDirectory") || grants.includes("members"))) {
+      return {
+        can_view: true,
+        can_create: false,
+        can_edit: false,
+        can_delete: false,
+        can_approve: false,
+        can_verify: false,
+        can_export: true,
+        scope: user.can_view_all_churches ? "all" : "church"
+      };
+    }
+    if (module === "aiReports" && (grants.includes("aiReports") || grants.includes("reports"))) {
+      return {
+        can_view: true,
+        can_create: true,
+        can_edit: false,
+        can_delete: false,
+        can_approve: false,
+        can_verify: false,
+        can_export: true,
+        scope: user.can_view_all_churches ? "all" : "church"
       };
     }
     if (module === "alec" && (grants.includes("alec") || grants.includes("alecRegistration") || grants.includes("alecScores") || grants.includes("alec_manager"))) {
@@ -765,10 +950,13 @@
     pastoral_care_rector: new Set(["dashboard", "churches", "members", "fevo", "cell", "cellMinistry", "cellReports", "alec", "finance", "publicGiving", "requisitions", "venueInventory", "staffHr", "usersRoles", "accessControl", "auditLogs", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
     "Pastoral Care Rector": new Set(["dashboard", "churches", "members", "fevo", "cell", "cellMinistry", "cellReports", "alec", "finance", "publicGiving", "requisitions", "venueInventory", "staffHr", "usersRoles", "accessControl", "auditLogs", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
     "Reitor de Cuidados Pastorais": new Set(["dashboard", "churches", "members", "fevo", "cell", "cellMinistry", "cellReports", "alec", "finance", "publicGiving", "requisitions", "venueInventory", "staffHr", "usersRoles", "accessControl", "auditLogs", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
-    "Cell Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "fevo", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
-    "Cell Assistant": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "fevo", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
-    "Assistant Cell Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "fevo", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
-    "Cell Group Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "fevo", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Assistant": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Assistant Cell Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Follow-up Head": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Group Leader": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Group Assistant": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
+    "Cell Group Follow-up Director": new Set(["finance", "staffHr", "requisitions", "usersRoles", "accessControl", "auditLogs", "churches", "counseling", "foundation", "venueInventory", "sacraments", "prisonMinistry", "ministryMaterials", "programs", "partnership", "media"]),
     "Finance Head": new Set(["staffHr", "usersRoles", "accessControl"]),
     "Finance Officer": new Set(["staffHr", "usersRoles", "accessControl", "auditLogs"]),
     "HR Manager": new Set(["finance", "requisitions", "usersRoles", "accessControl", "auditLogs"]),
@@ -780,6 +968,9 @@
 
   function normalizeRoleKey(role) {
     const r = String(role || "").toLowerCase().trim();
+    if (r === "global_auditor" || r === "global auditor" || r === "auditor" || r === "auditor geral" || r === "auditor_geral" || r === "viewer" || r === "visualizador" || r === "observador") {
+      return "Global Auditor";
+    }
     if (r === "venue_manager" || r === "venue manager" || r === "gestor de património & instalações" || r === "gestor de patrimonio e instalacoes" || r === "gestor de patrimonio") {
       return "Venue Manager";
     }
@@ -793,12 +984,33 @@
     if (r === "main_pastor" || r === "main pastor") return "Main Pastor";
     if (r === "cell_leader" || r === "cell leader" || r === "líder de célula" || r === "lider de celula" || r === "lider da celula" || r === "líder da célula") return "Cell Leader";
     if (r === "cell_assistant" || r === "cell assistant" || r === "assistant cell leader" || r === "assistant_cell_leader" || r === "assistente de célula" || r === "assistente de celula") return "Cell Assistant";
+    if (r === "cell_ministry_head" || r === "cell ministry head" || r === "head of cell reports and cell ministry" || r === "chefe do ministério de células" || r === "chefe do ministerio de celulas" || r === "chefe de células" || r === "chefe de celulas" || r === "responsável de células" || r === "responsavel de celulas" || r === "coordenador de células" || r === "coordenador de celulas") return "Cell Ministry Head";
+    if (r === "cell_ministry_reviewer" || r === "cell ministry reviewer" || r === "revisor de células" || r === "revisor de celulas") return "Cell Ministry Reviewer";
+    if (r === "cell_follow_up_head" || r === "cell follow-up head" || r === "cell followup head" || r === "responsável de follow-up da célula" || r === "responsavel de follow-up da celula" || r === "responsável de follow-up" || r === "responsavel de follow-up") return "Cell Follow-up Head";
     if (r === "cell_group_leader" || r === "cell group leader" || r === "líder de grupo de células" || r === "lider de grupo de celulas" || r === "lider de grupo" || r === "líder de grupo" || r === "cell group coordinator" || r === "coordenador de grupo de células") return "Cell Group Leader";
+    if (r === "cell_group_assistant" || r === "cell group assistant" || r === "assistente de grupo de células" || r === "assistente de grupo" || r === "assistente do grupo" || r === "assistente de celulas de grupo") return "Cell Group Assistant";
+    if (r === "cell_group_followup_director" || r === "cell group followup director" || r === "cell_group_follow_up_director" || r === "cell group follow-up director" || r === "director(a) de seguimento do grupo" || r === "diretor(a) de seguimento do grupo" || r === "director de seguimento do grupo" || r === "directora de seguimento do grupo" || r === "director(a) de acompanhamento do grupo" || r === "diretor(a) de acompanhamento do grupo" || r === "director de acompanhamento do grupo" || r === "directora de acompanhamento do grupo" || r === "responsável de seguimento do grupo" || r === "responsavel de seguimento do grupo") return "Cell Group Follow-up Director";
     if (r === "counseling_head" || r === "counseling head" || r === "head de aconselhamento") return "Counseling Head";
     if (r === "counselor" || r === "conselheiro") return "Counselor";
     if (r === "follow_up_coordinator" || r === "follow-up coordinator" || r === "coordenador de acompanhamento") return "Follow-Up Coordinator";
     if (r === "attendance & time manager" || r === "attendance_time_manager" || r === "attendance manager" || r === "gestor de assiduidade & ponto" || r === "gestor de assiduidade e ponto" || r === "gestor de assiduidade") return "Attendance & Time Manager";
     if (r === "attendance officer" || r === "attendance_officer" || r === "oficial de assiduidade & ponto" || r === "oficial de assiduidade e ponto" || r === "oficial de assiduidade") return "Attendance Officer";
+    if (
+      r === "f.e.v.o coordinator" ||
+      r === "fevo coordinator" ||
+      r === "fevo_coordinator" ||
+      r === "f.e.v.o_coordinator" ||
+      r === "f.e.v.o head" ||
+      r === "fevo head" ||
+      r === "head of fevo" ||
+      r === "head of f.e.v.o" ||
+      r === "coordenador f.e.v.o" ||
+      r === "coordenadora f.e.v.o" ||
+      r === "coordenador fevo" ||
+      r === "coordenadora fevo" ||
+      r === "chefe f.e.v.o" ||
+      r === "chefe de fevo"
+    ) return "F.E.V.O Coordinator";
     return role;
   }
   const normalizeRole = normalizeRoleKey;
@@ -806,14 +1018,25 @@
   function isExplicitlyDenied(user, module) {
     if (!user || !module) return false;
     const grants = user.department_permissions || [];
+    const roleId = String(user.role_id || "").toLowerCase();
+    const normRole = normalizeRoleKey(user.role || user.role_name || user.metadata?.role_name || user.metadata?.role || "");
+    const isFollowupDirector = roleId === "fe947228-39a1-4d1a-a483-750070fb3c26" || normRole === "Cell Group Follow-up Director";
+    if (isFollowupDirector && ["staffLeaves", "pastoralCare", "firstTimers", "followUp", "foundation", "sacraments", "counseling"].includes(module)) {
+      return true;
+    }
+    // This group assignment is intentionally limited to follow-up work. Old broad
+    // grants must not restore access to cell reporting or cell-ministry reports.
+    if (isFollowupDirector && (module === "cellReports" || module === "cellMinistry")) {
+      return true;
+    }
     if (grants.includes("*")) return false;
     if (grants.includes(module)) return false;
     if (LEGACY_PERMISSION_MAP[module] && grants.includes(LEGACY_PERMISSION_MAP[module])) return false;
     for (const g of grants) {
       if (LEGACY_PERMISSION_MAP[g] === module || ROUTE_MODULE_MAP[g] === module) return false;
     }
-    if (module === "cellMinistry" && (grants.includes("cellMinistry") || grants.includes("cell_ministry") || grants.includes("cell"))) return false;
-    if (module === "cellReports" && (grants.includes("cellReports") || grants.includes("cell_reports") || grants.includes("cell"))) return false;
+    if (module === "cellMinistry" && (grants.includes("cellMinistry") || grants.includes("cell_ministry"))) return false;
+    if (module === "cellReports" && (grants.includes("cellReports") || grants.includes("cell_reports"))) return false;
     if (module === "alec" && (grants.includes("alec") || grants.includes("alecRegistration") || grants.includes("alecScores") || grants.includes("alec_manager") || grants.includes("cell"))) return false;
     if (module === "cell" && grants.includes("cell")) return false;
     if (module === "fevo" && (grants.includes("fevo") || grants.includes("fevoConfig") || grants.includes("fevoReports") || grants.includes("fevoAnalytics"))) return false;
@@ -846,8 +1069,13 @@
 
     const rNorm = String(user.role || user.role_name || "").trim().toLowerCase();
     const userEmail = String(user.email || "").trim().toLowerCase();
-    if ((user.department_permissions || []).includes("*") || user.role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin" || rNorm === "main pastor" || userEmail === "admin@embaixadadecristo.org") {
+    if ((user.department_permissions || []).includes("*") || user.role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin" || rNorm === "main pastor") {
       return { module, ...FULL_ACCESS, can_view_salary: true, can_review: true, can_forward: true, can_register_inventory: true };
+    }
+    const userNameLower = String(user.name || user.full_name || "").trim().toLowerCase();
+    const isClarissaHq = userEmail === "requisitions@embaixadadecristo.org" || userEmail === "clarissa@embaixadadecristo.org" || userEmail === "requisicoes@embaixadadecristo.org" || userEmail === "pastora.clarissa@embaixadadecristo.org" || userNameLower.includes("clarissa") || userNameLower.includes("clarrissa");
+    if (isClarissaHq && (module === "requisitions" || module === "venueInventory")) {
+      return { module, ...FULL_ACCESS, can_delete: false, can_review: true, can_forward: true, can_release_resources: true, can_register_inventory: true, scope: "department_church" };
     }
 
     if (module === "notifications") {
@@ -858,20 +1086,34 @@
       return { module, ...FULL_ACCESS, can_view: true, can_create: true, can_edit: true, can_delete: true, can_export: true, scope: "all" };
     }
 
-    const rawRole = user.role || user.role_name || "";
+    const rawRole = user.role || user.role_name || user.metadata?.role_name || user.metadata?.role || "";
     const roleKey = normalizeRoleKey(rawRole);
     const roleTemplate = ROLE_TEMPLATES[roleKey] || ROLE_TEMPLATES[rawRole];
+    const explicitDeptPerms = Array.isArray(user.department_permissions) ? user.department_permissions.filter(Boolean) : [];
+    const hasStrictExplicitPerms = explicitDeptPerms.length > 0 && !explicitDeptPerms.includes("*");
+    const isGlobalOrPastorRole = ["Super Admin", "Main Pastor", "National Admin", "Church Admin", "Church Pastor"].includes(roleKey);
+    const isUniversalModule = ["feedback", "portalPosts", "notifications", "staffLeaves"].includes(module);
+    const legacy = legacyGrant(user, module);
+    const explicit = Array.isArray(user.permissions) ? user.permissions.find((p) => p.module === module) : null;
+
     let access = base;
     if (roleTemplate?.modules?.[module]) {
-      access = mergeAccess(base, roleTemplate.modules[module]);
+      if (!hasStrictExplicitPerms || isGlobalOrPastorRole || isUniversalModule || legacy || explicit) {
+        access = mergeAccess(base, roleTemplate.modules[module]);
+      }
     }
 
-    if (Array.isArray(user.permissions)) {
-      const explicit = user.permissions.find((p) => p.module === module);
-      if (explicit) access = mergeAccess(access, explicit);
+    if (explicit) {
+      if (explicit.override) {
+        return {
+          ...mergeAccess(base, explicit),
+          module,
+          scope: user.can_view_all_churches ? "all" : (explicit.scope || "church")
+        };
+      }
+      access = mergeAccess(access, explicit);
     }
 
-    const legacy = legacyGrant(user, module);
     if (legacy) {
       access = {
         module,
@@ -883,12 +1125,18 @@
         can_verify: Boolean(access.can_verify || legacy.can_verify),
         can_release_resources: Boolean(access.can_release_resources || legacy.can_release_resources),
         can_export: Boolean(access.can_export || legacy.can_export),
-        scope: (access.scope === "all" || legacy.scope === "all" || user.can_view_all_churches) ? "all" : (legacy.scope || access.scope || "church")
+        scope: (user?.can_view_all_churches === false || user?.scope === "church")
+          ? "church"
+          : ((access.scope === "all" || legacy.scope === "all" || user.can_view_all_churches) ? "all" : (legacy.scope || access.scope || "church"))
       };
     }
 
     if (user?.can_view_all_churches) {
       access.scope = "all";
+    } else if (user?.can_view_all_churches === false || user?.scope === "church") {
+      if (access.scope === "all" || access.scope === "national") {
+        access.scope = "church";
+      }
     }
 
     if (access.can_view || access.can_create || access.can_edit) {
@@ -926,13 +1174,42 @@
     if (module === "requisitions" && requisitionApprovalTabs.has(tab)) return Boolean(access.can_approve || access.can_verify || access.can_review || access.can_forward);
     if (module === "requisitions" && requisitionFinanceTabs.has(tab)) return Boolean(access.can_release_resources || access.can_verify);
     if (module === "requisitions" && requisitionReportTabs.has(tab)) return Boolean(access.can_export || access.can_approve || access.can_verify);
+    if (module === "requisitions" && tab === "leaves") {
+      if (window.CEStaffLeaves && typeof window.CEStaffLeaves.isStaffUser === "function") {
+        return window.CEStaffLeaves.isStaffUser(user) || window.CEStaffLeaves.canDecideLeave(user);
+      }
+      return ["Super Admin", "Main Pastor", "HR Manager", "Department Head", "Staff Member"].includes(user?.role || "");
+    }
     const isPastoralRector = user?.role === "pastoral_care_rector" || user?.role === "Pastoral Care Rector" || user?.role === "Reitor de Cuidados Pastorais" || String(user?.role || "").toLowerCase().includes("reitor") || String(user?.role || "").toLowerCase().includes("rector") || (user?.department_permissions || []).includes("pastoralCare") || (user?.department_permissions || []).includes("pastoral_care");
     if (module === "foundation" && (isPastoralRector || user?.role === "Foundation Teacher" || (user?.department_permissions || []).includes("foundation_teacher") || (user?.department_permissions || []).includes("foundation"))) return foundationTeacherTabs.has(tab);
     if (module === "foundation" && (user?.role === "Foundation Assistant" || (user?.department_permissions || []).includes("foundation_assistant"))) return foundationAssistantTabs.has(tab);
     return true;
   }
 
+  function isReadOnlyUser(user) {
+    if (!user) return false;
+    const r = String(user.role || user.role_name || "").toLowerCase().trim();
+    return Boolean(
+      user.is_read_only ||
+      user.read_only ||
+      user.metadata?.is_read_only ||
+      r === "viewer" ||
+      r === "visualizador" ||
+      r === "auditor" ||
+      r === "auditor geral" ||
+      r === "auditor_geral" ||
+      r === "global auditor" ||
+      r === "global_auditor" ||
+      r === "observador" ||
+      r === "observador geral"
+    );
+  }
+
   function canPerformAction(user, module, action) {
+    if (isReadOnlyUser(user)) {
+      if (action === "view" || action === "viewSubmission" || action === "viewProfile" || action === "export") return true;
+      return false;
+    }
     const access = resolveModuleAccess(user, module);
     const map = {
       view: "can_view",
@@ -976,9 +1253,9 @@
 
   function getUserScope(user, module = "dashboard") {
     if ((user?.department_permissions || []).includes("*")) return "all";
-    if (user?.can_view_all_churches) return "national";
     const access = resolveModuleAccess(user, module);
     if (access.scope) return access.scope;
+    if (user?.can_view_all_churches) return "national";
     if (user?.assigned_department || user?.department_ids?.length) return "department";
     return "church";
   }
@@ -1003,7 +1280,16 @@
   function recordMatchesScope(record, user, module = "dashboard") {
     const scope = getUserScope(user, module);
     if (!record || !user) return false;
-    if (["all", "national"].includes(scope) || user.can_view_all_churches || user.role === "Super Admin" || (user.department_permissions || []).includes("*")) return true;
+    const rawUserRole = user.role || user.role_name || user.metadata?.role_name || user.metadata?.role || "";
+    const normalizedRole = normalizeRoleKey(rawUserRole);
+    const userEmail = String(user.email || "").toLowerCase();
+    const isEduarda = userEmail === "eduardapaula.jm@gmail.com" || userEmail.includes("eduarda") || String(user.name || user.full_name || "").toLowerCase().includes("eduarda");
+    const isCellMinistryHead = normalizedRole === "Cell Ministry Head" || isEduarda || (user.department_permissions || []).includes("cellMinistryHead");
+    const isFevoHead = normalizedRole === "F.E.V.O Coordinator" || userEmail === "fevo@embaixadadecristo.org" || user.id === "2679bb79-f73b-4bbc-99e2-5f0e88942846";
+    const isNationalAlecHead = (normalizedRole === "alec_manager" || userEmail === "alec@embaixadadecristo.org" || user.id === "bd91b99f-362f-4eb1-8e5c-c4b125065c8b") && (user.can_view_all_churches === true || user.scope === "all" || userEmail === "alec@embaixadadecristo.org");
+
+    if (["all", "national"].includes(scope) || user.can_view_all_churches || isNationalAlecHead || user.role === "Super Admin" || (user.department_permissions || []).includes("*") || (isCellMinistryHead && user.can_view_all_churches !== false && user.scope !== "church" && ["cell", "cellMinistry", "cellReports", "cellGroups", "cellCellsList", "reports", "members"].includes(module)) || (isFevoHead && user.can_view_all_churches !== false && user.scope !== "church" && ["fevo", "reports"].includes(module))) return true;
+
     if (module === "foundation") {
       const userChurch = user.church_id || user.churchId;
       const canonUserChurch = CANONICAL_CHURCH_MAP[userChurch] || userChurch;
@@ -1012,29 +1298,69 @@
       const canonRecordChurch = CANONICAL_CHURCH_MAP[recordChurch] || recordChurch;
       return recordChurch === userChurch || canonRecordChurch === canonUserChurch;
     }
-    const normalizedRole = normalizeRoleKey(user.role);
-    const isCellLeader = ["Cell Leader", "Cell Assistant", "Assistant Cell Leader"].includes(normalizedRole);
-    const isCellGroupLeader = normalizedRole === "Cell Group Leader";
-    const hasCellDeptGrant = !isCellLeader && !isCellGroupLeader && (user.department_permissions || []).some((p) => ["cellMinistry", "cell_ministry", "cell", "alec", "*"].includes(p));
+
+    const isCellLeader = !isCellMinistryHead && !isNationalAlecHead && (["Cell Leader", "Cell Assistant", "Assistant Cell Leader", "Cell Follow-up Head"].includes(normalizedRole) ||
+      Boolean(user.cell_id && !["Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director", "Super Admin", "Main Pastor", "National Admin", "Church Admin", "Cell Ministry Head", "ALEC Manager", "alec_manager"].includes(normalizedRole)));
+    const isCellGroupLeader = !isCellLeader && ["Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director"].includes(normalizedRole);
+    const hasCellDeptGrant = isCellMinistryHead || (!isCellLeader && !isCellGroupLeader && (user.department_permissions || []).some((p) => ["cellMinistry", "cell_ministry", "cellMinistryHead", "cellReports", "alec", "*"].includes(p)));
+    if (isCellLeader && (module === "members" || module === "cell" || module === "cellReports" || scope === "cell" || scope === "own")) {
+      const authorizedCells = new Set([
+        ...(user.assigned_cells || []),
+        user.cell_id,
+        user.cellId
+      ].filter(Boolean).map((v) => String(v).trim().toLowerCase()));
+      const userCellName = String(user.cell_name || user.metadata?.cell_name || "").trim().toLowerCase();
+      if (userCellName) authorizedCells.add(userCellName);
+      if (!authorizedCells.size) return false;
+      const recordCellId = String(record.cell_id || record.cellId || record.celula_id || record.id || "").trim().toLowerCase();
+      const recordCellName = String(record.cell_name || record.celula || record.name || record.nome || "").trim().toLowerCase();
+      return (recordCellId && authorizedCells.has(recordCellId)) || (recordCellName && authorizedCells.has(recordCellName));
+    }
     if (!hasCellDeptGrant && (scope === "cell" || (isCellLeader && (module === "members" || module === "cell")))) {
       const authorizedCells = new Set([
         ...(user.assigned_cells || []),
         user.cell_id,
         user.cellId
-      ].filter(Boolean));
-      const recordCellId = record.cell_id || record.cellId || record.celula_id;
+      ].filter(Boolean).map((v) => String(v).trim().toLowerCase()));
+      const recordCellId = String(record.cell_id || record.cellId || record.celula_id || "").trim().toLowerCase();
+      const recordCellName = String(record.cell_name || record.celula || record.name || record.nome || "").trim().toLowerCase();
       if (!authorizedCells.size) return false;
-      return authorizedCells.has(recordCellId);
+      return (recordCellId && authorizedCells.has(recordCellId)) || (recordCellName && authorizedCells.has(recordCellName));
     }
-    if (!hasCellDeptGrant && (scope === "cell_group" || (isCellGroupLeader && (module === "members" || module === "cell")))) {
-      const authorizedGroups = new Set([
-        ...(user.assigned_cell_groups || []),
-        user.cell_group_id,
-        user.cellGroupId
-      ].filter(Boolean));
-      const recordGroupId = record.cell_group_id || record.cellGroupId || record.grupo_id;
-      if (!authorizedGroups.size) return false;
-      return authorizedGroups.has(recordGroupId);
+    if (!hasCellDeptGrant && (scope === "cell_group" || ((isCellGroupLeader || isCellLeader) && module === "fevo") || (isCellGroupLeader && (module === "members" || module === "cell")))) {
+      const isFevoWeeklyConfig = module === "fevo" && record && !record.group_id && !record.cell_group_id && !record.group_name && !record.cell_group_name && !record.activity_type && (record.team_a_activity !== undefined || record.semana_inicio !== undefined);
+      if (!isFevoWeeklyConfig) {
+        const authorizedGroups = new Set([
+          ...(user.assigned_cell_groups || []),
+          ...(user.metadata?.assigned_cell_groups || []),
+          user.cell_group_id,
+          user.cellGroupId,
+          user.metadata?.cell_group_id
+        ].filter(Boolean).map((v) => String(v).trim().toLowerCase()));
+        const userGroupName = String(user.cell_group_name || user.group_name || user.metadata?.cell_group_name || "").trim().toLowerCase();
+        if (userGroupName) authorizedGroups.add(userGroupName);
+        if (!authorizedGroups.size && user.cell_id && typeof window !== "undefined" && Array.isArray(window.state?.cells)) {
+          const uc = window.state.cells.find((c) => c && String(c.id) === String(user.cell_id));
+          if (uc?.cell_group_id || uc?.group_id) authorizedGroups.add(String(uc.cell_group_id || uc.group_id).trim().toLowerCase());
+          if (uc?.cell_group_name || uc?.group_name) authorizedGroups.add(String(uc.cell_group_name || uc.group_name).trim().toLowerCase());
+        }
+        if (authorizedGroups.has("6848362c-cc01-4faa-b162-d4a347f47950") || authorizedGroups.has("diamantes")) {
+          authorizedGroups.add("6848362c-cc01-4faa-b162-d4a347f47950");
+          authorizedGroups.add("d1a00000-0000-4000-8000-000000000001");
+          authorizedGroups.add("diamantes");
+          authorizedGroups.add("diamantes main");
+        }
+        if (authorizedGroups.has("ca09a22f-c4c0-48e7-b6d5-7240db57cfed") || authorizedGroups.has("121ae827-dc37-480c-8737-4733de33b7b9") || authorizedGroups.has("royal sisters") || authorizedGroups.has("royal sister")) {
+          authorizedGroups.add("ca09a22f-c4c0-48e7-b6d5-7240db57cfed");
+          authorizedGroups.add("121ae827-dc37-480c-8737-4733de33b7b9");
+          authorizedGroups.add("royal sisters");
+          authorizedGroups.add("royal sister");
+        }
+        const recordGroupId = String(record.cell_group_id || record.cellGroupId || record.group_id || record.grupo_id || "").trim().toLowerCase();
+        const recordGroupName = String(record.cell_group_name || record.group_name || "").trim().toLowerCase();
+        if (!authorizedGroups.size) return false;
+        return (recordGroupId && authorizedGroups.has(recordGroupId)) || (recordGroupName && authorizedGroups.has(recordGroupName));
+      }
     }
     if (scope === "own") {
       const staffName = user.assigned_staff_name || user.name;
@@ -1058,8 +1384,25 @@
     }
     const userChurch = user.church_id || user.churchId;
     const canonUserChurch = CANONICAL_CHURCH_MAP[userChurch] || userChurch;
-    const recordChurch = record.church_id || record.igreja_id || record.recipient_church_id || record.igreja || record.church;
-    if (!recordChurch) return true;
+    let recordChurch = record.church_id || record.igreja_id || record.recipient_church_id || record.igreja || record.church;
+    if (!recordChurch && typeof window !== "undefined" && window.state) {
+      const gid = record.cell_group_id || record.cellGroupId || record.grupo_id;
+      const cid = record.cell_id || record.cellId || record.celula_id;
+      if (gid && Array.isArray(window.state.cellGroups)) {
+        const g = window.state.cellGroups.find((item) => item && String(item.id) === String(gid));
+        if (g?.church_id || g?.igreja_id) recordChurch = g.church_id || g.igreja_id;
+      }
+      if (!recordChurch && cid && Array.isArray(window.state.cells)) {
+        const c = window.state.cells.find((item) => item && String(item.id) === String(cid));
+        if (c?.church_id || c?.igreja_id) recordChurch = c.church_id || c.igreja_id;
+      }
+    }
+    if (!recordChurch) {
+      if ((user.can_view_all_churches === false || scope === "church") && ["cell", "cellMinistry", "cellReports", "members", "alec"].includes(module)) {
+        return false;
+      }
+      return true;
+    }
     const canonRecordChurch = CANONICAL_CHURCH_MAP[recordChurch] || recordChurch;
     return recordChurch === userChurch || canonRecordChurch === canonUserChurch;
   }
@@ -1074,6 +1417,16 @@
   }
 
   function getNavItemState(user, route) {
+    if (route === "feedback" || route === "portalPosts") {
+      return {
+        route,
+        module: route,
+        visible: true,
+        locked: false,
+        access: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false },
+        sensitive: false
+      };
+    }
     const module = routeToModule(route);
     const access = resolveModuleAccess(user, module);
     const sensitive = isSensitiveModule(module);
@@ -1145,6 +1498,7 @@
     canViewModule,
     canAccessTab,
     canPerformAction,
+    isReadOnlyUser,
     getUserScope,
     getCurrentScope,
     filterDataByScope,

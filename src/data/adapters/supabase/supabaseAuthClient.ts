@@ -162,7 +162,7 @@ export async function resetPassword(email: string): Promise<AuthClientResult<tru
   }
   try {
     const redirectTo =
-      typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+      typeof window !== "undefined" ? `${window.location.origin}/?recovery=1` : undefined;
     const { error } = await client.auth.resetPasswordForEmail(String(email || "").trim(), {
       redirectTo,
     });

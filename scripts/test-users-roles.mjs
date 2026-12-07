@@ -58,15 +58,15 @@ check("modules outside cell scope are omitted from Cell Leader template (default
 );
 
 check("renderUsers table displays Auth Link status and Cell/Group assignment",
-  /Auth Ligado/.test(dashboard) &&
-  /Pendente Auth/.test(dashboard) &&
+  /data-users-filter="auth_status"/.test(dashboard) &&
+  /u\.auth_user_id/.test(dashboard) &&
   /Linked/.test(dashboard) &&
-  /Pending Setup/.test(dashboard) &&
+  /Pending/.test(dashboard) &&
   (/Célula/.test(dashboard) || /cellGroup/.test(dashboard))
 );
 
 check("formSchemas.user contains role selector with standard roles",
-  /user:\s*\[[\s\S]{0,400}Church Admin[\s\S]{0,300}Assistant Cell Leader/.test(dashboard)
+  /user:\s*\[[\s\S]*?\["role",\s*"Role",\s*"select",\s*\[[\s\S]*?"Church Admin"[\s\S]*?"Assistant Cell Leader"/.test(dashboard)
 );
 
 check("documentation exists",

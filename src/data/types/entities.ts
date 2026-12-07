@@ -39,6 +39,7 @@ export interface User {
   role?: string | null;
   role_id?: EntityId | null;
   role_name?: string | null;
+  secondary_roles?: string[] | null;
 
   churchId?: EntityId | null;
   church_id?: EntityId | null;

@@ -34,8 +34,11 @@
     URL.revokeObjectURL(url);
   }
 
-  function exportPrint(html, title) {
-    if (typeof exportFinancePrint === "function") {
+  function exportPrint(html, title, options = {}) {
+    // Custom print layouts must use this module's window so their page size,
+    // columns and page breaks are preserved instead of being rebuilt by the
+    // legacy finance printer.
+    if (!options.styles && typeof exportFinancePrint === "function") {
       exportFinancePrint(html, title);
       return;
     }
@@ -44,7 +47,7 @@
       win = window.open("", "_blank", "width=980,height=720");
     } catch (_) {}
     const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
-<style>body{font-family:Segoe UI,Arial,sans-serif;padding:1.5rem;color:#122}h1{font-size:1.35rem}p.meta{color:#556;font-size:.85rem}table{width:100%;border-collapse:collapse;margin-top:1rem;font-size:.82rem}th,td{border:1px solid #ccd;padding:.45rem}th{background:#0b1f3f;color:#fff}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.65rem;margin:1rem 0}.card{border:1px solid #dde;border-radius:.5rem;padding:.65rem}.card span{display:block;color:#667;font-size:.68rem;text-transform:uppercase}.card strong{font-size:1rem;color:#0b1f3f}</style></head><body>${html}</body></html>`;
+<style>body{font-family:Segoe UI,Arial,sans-serif;padding:1.5rem;color:#122}h1{font-size:1.35rem}p.meta{color:#556;font-size:.85rem}table{width:100%;border-collapse:collapse;margin-top:1rem;font-size:.82rem}th,td{border:1px solid #ccd;padding:.45rem}th{background:#0b1f3f;color:#fff}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.65rem;margin:1rem 0}.card{border:1px solid #dde;border-radius:.5rem;padding:.65rem}.card span{display:block;color:#667;font-size:.68rem;text-transform:uppercase}.card strong{font-size:1rem;color:#0b1f3f}</style>${options.styles ? `<style>${options.styles}</style>` : ""}</head><body>${html}</body></html>`;
     if (win && win.document) {
       try {
         win.document.open();
@@ -90,6 +93,16 @@
       <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${tableRows}</tbody></table>`;
   }
 
+  function buildFilterMeta(filters = {}, labelFn = (k) => k) {
+    if (!filters || typeof filters !== "object") return "";
+    const parts = [];
+    if (filters.period) parts.push(`${labelFn("period") || "Período"}: ${filters.period}`);
+    if (filters.dateFrom || filters.dateTo) parts.push(`${filters.dateFrom || "..."} → ${filters.dateTo || "..."}`);
+    if (filters.status) parts.push(`${labelFn("status") || "Estado"}: ${filters.status}`);
+    if (filters.search) parts.push(`${labelFn("search") || "Pesquisa"}: "${filters.search}"`);
+    return parts.join(" · ");
+  }
+
   function exportDomain(adapter, list, stats, format, ctx = {}) {
     if (!adapter) return;
     const labelFn = ctx.labelFn || ((k) => k);
@@ -99,14 +112,22 @@
     const title = adapter.titleKey ? labelFn(adapter.titleKey) : adapter.id;
     const stamp = new Date().toISOString().slice(0, 10);
     const filename = `${adapter.id}-report-${stamp}`;
-    if (format === "excel") exportExcel(list, headers, rowFn, `${filename}.xls`, title);
+    const filterSummary = buildFilterMeta(ctx.filters, labelFn);
+    const excelTitle = filterSummary ? `${title} (${list.length}) — ${filterSummary}` : `${title} (${list.length})`;
+    if (format === "excel") exportExcel(list, headers, rowFn, `${filename}.xls`, excelTitle);
     else if (format === "csv") exportCsv(list, headers, rowFn, `${filename}.csv`);
     else if (format === "print" || format === "pdf") {
       const summaryCards = adapter.printSummaryCards
         ? adapter.printSummaryCards(stats, labelFn, moneyFn)
         : [];
       const rows = list.map((r) => rowFn(r));
-      const meta = `${new Date().toLocaleString()}${ctx.user ? ` · ${ctx.user.name} (${ctx.user.role})` : ""}`;
+      const metaParts = [
+        new Date().toLocaleString(),
+        ctx.user ? `${ctx.user.name} (${ctx.user.role})` : "",
+        filterSummary,
+        `Total: ${list.length}`
+      ].filter(Boolean);
+      const meta = metaParts.join(" · ");
       exportPrint(buildPrintHtml({ title, meta, summaryCards, headers, rows, emptyLabel: labelFn("noResultsFound") }), title);
     }
   }

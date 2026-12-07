@@ -30,21 +30,21 @@
     function getSupabase() {
     try {
       if (typeof window !== "undefined") {
-        if (window.supabaseClient) return window.supabaseClient;
-        if (typeof window.CESupabase?.getSupabaseClient === "function") {
-          var c = window.CESupabase.getSupabaseClient();
-          if (c) {
-            window.supabaseClient = c;
-            return c;
-          }
+        var canonical =
+          (typeof window.CESupabase?.getSupabaseFoundationClient === "function" && window.CESupabase.getSupabaseFoundationClient()) ||
+          (typeof window.CESupabase?.getSupabaseAuthClient === "function" && window.CESupabase.getSupabaseAuthClient()) ||
+          (typeof window.CESupabase?.getSupabaseClient === "function" && window.CESupabase.getSupabaseClient()) ||
+          window.CESupabase?.client ||
+          window.supabaseClient;
+        if (canonical) {
+          window.supabaseClient = canonical;
+          return canonical;
         }
-        if (window.CESupabase?.client) return window.CESupabase.client;
         if (window.supabase && typeof window.supabase.createClient === "function") {
           var env = window.__CE_ENV__ || {};
           var url = env.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
           var key = env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          var cl = window.supabase.createClient(url, key);
-          window.supabaseClient = cl;
+          var cl = window.supabase.createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
           return cl;
         }
       }
@@ -371,7 +371,82 @@
     return Promise.resolve(value);
   }
 
+  function isUuidStr(val) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || "").trim());
+  }
+
   function call(method, args) {
+    // Direct Supabase path for createNotification & listNotifications so CESupabase MAX_RETRIES never drops notifications
+    if (method === "createNotification" && args && args[0]) {
+      var sbInsert = getSupabase();
+      if (sbInsert && typeof sbInsert.from === "function") {
+        var payload = args[0];
+        var inferredScope = payload.scope || (
+          payload.recipient_user_id ? "user" :
+          payload.recipient_role ? "role" :
+          payload.recipient_department_id ? "department" :
+          payload.recipient_church_id ? "church" : "national"
+        );
+        var dbRow = {
+          title: String(payload.title || "Notificação").slice(0, 240),
+          message: String(payload.message || payload.body || ""),
+          type: payload.priority === "urgent" || payload.type === "urgent" ? "urgent" : (payload.type || "info"),
+          module: payload.module || "system",
+          entity_type: payload.entity_type || "",
+          entity_id: String(payload.entity_id || ""),
+          priority: payload.priority || "normal",
+          recipient_user_id: isUuidStr(payload.recipient_user_id) ? String(payload.recipient_user_id).trim() : null,
+          recipient_role: payload.recipient_role || null,
+          recipient_department_id: isUuidStr(payload.recipient_department_id) ? String(payload.recipient_department_id).trim() : null,
+          recipient_church_id: isUuidStr(payload.recipient_church_id) ? String(payload.recipient_church_id).trim() : null,
+          scope: inferredScope,
+          action_url: payload.action_url || "",
+          action_label: payload.action_label || "",
+          is_read: false,
+          read_at: null,
+          expires_at: payload.expires_at ? payload.expires_at : null,
+          metadata: payload.metadata || {}
+        };
+        return sbInsert.from("notifications").insert([dbRow]).select()
+          .then(function (res) {
+            if (res && !res.error && Array.isArray(res.data) && res.data[0]) {
+              var createdRow = res.data[0];
+              var s = store("notifications");
+              s.rows.unshift(createdRow);
+              if (s.persist) save(KEYS.notifications, s.rows);
+              return ok(createdRow);
+            }
+            return wrapPromise(pure().createNotification(payload));
+          })
+          .catch(function (err) {
+            console.warn("[CE Notifications] remote create failed, using fallback", err);
+            return wrapPromise(pure().createNotification(payload));
+          });
+      }
+    }
+
+    if (method === "listNotifications") {
+      var sbList = getSupabase();
+      if (sbList && typeof sbList.from === "function") {
+        return sbList.from("notifications").select("*").order("created_at", { ascending: false }).limit(100)
+          .then(function (res) {
+            if (res && !res.error && Array.isArray(res.data)) {
+              var s = store("notifications");
+              var remoteIds = new Set(res.data.map(function (r) { return String(r.id); }));
+              var localOnly = (s.rows || []).filter(function (r) { return !remoteIds.has(String(r.id)); });
+              s.rows = res.data.concat(localOnly);
+              if (s.persist) save(KEYS.notifications, s.rows);
+              return ok(s.rows);
+            }
+            return wrapPromise(pure().listNotifications());
+          })
+          .catch(function (e) {
+            console.warn("[CE Notifications] remote list failed, using fallback", e);
+            return wrapPromise(pure().listNotifications());
+          });
+      }
+    }
+
     var resolved = resolveApi();
     var apiFn = null;
     if (resolved.api) {

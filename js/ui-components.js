@@ -96,23 +96,34 @@ function FilterToolbar(options = {}) {
     variant = "light"
   } = options;
   const scope = options.filterScope || "generic";
-  const selectedChurch = options.churchValue || "";
-  const selectedStatus = options.statusValue || "";
+  const selectedChurch = String(options.churchValue || "").trim();
+  const selectedStatus = String(options.statusValue || "").trim();
+  const hasActiveFilters = Boolean(options.hasActiveFilters);
+  const clearBtn = hasActiveFilters
+    ? `<button type="button" class="btn btn-outline-secondary btn-touch" data-filter-clear="${scope}" title="${uiT("clearFilters", "Limpar Filtros")}"><i class="bi bi-x-circle me-1"></i>${uiT("clearFilters", "Limpar Filtros")}</button>`
+    : "";
   return `
-    <div class="filter-toolbar filter-bar ${surfaceClass(variant)} ${className}">
-      ${search ? `<div class="filter-toolbar-field filter-toolbar-search"><i class="bi bi-search"></i><input class="form-control" type="search" data-filter-search="${scope}" value="${options.searchValue || ""}" placeholder="${uiT("search", "Pesquisar")}" aria-label="${uiT("search", "Pesquisar")}"></div>` : ""}
-      ${church ? `<select class="form-select" data-filter-church="${scope}" aria-label="${uiT("filterChurch", "Filtrar por Igreja")}"><option value="">${uiT("filterChurch", "Filtrar por Igreja")}</option>${(options.churches || []).map((c) => `<option value="${c.id || c}" ${selectedChurch === (c.id || c) ? "selected" : ""}>${c.church_name || c}</option>`).join("")}</select>` : ""}
-      ${month ? `<input class="form-control" type="month" data-filter-month="${scope}" value="${options.monthValue || ""}" aria-label="${uiT("filterMonth", "Filtrar por Mes")}">` : ""}
+    <div class="filter-toolbar filter-bar ${surfaceClass(variant)} ${className}" data-filter-scope="${scope}">
+      ${search ? `<div class="filter-toolbar-field filter-toolbar-search"><i class="bi bi-search"></i><input class="form-control" type="search" data-filter-search="${scope}" value="${typeof escapeAttr === "function" ? escapeAttr(options.searchValue || "") : (options.searchValue || "")}" placeholder="${uiT("search", "Pesquisar")}" aria-label="${uiT("search", "Pesquisar")}"></div>` : ""}
+      ${church ? `<select class="form-select" data-filter-church="${scope}" aria-label="${uiT("filterChurch", "Filtrar por Igreja")}"><option value="">${uiT("filterChurch", "Filtrar por Igreja")}</option>${(options.churches || []).map((c) => {
+        const cVal = String(c.id || c);
+        const cName = c.church_name || c;
+        const isSel = selectedChurch && (selectedChurch.toLowerCase() === cVal.toLowerCase() || selectedChurch.toLowerCase() === String(cName).toLowerCase());
+        return `<option value="${cVal}" ${isSel ? "selected" : ""}>${cName}</option>`;
+      }).join("")}</select>` : ""}
+      ${month ? `<input class="form-control" type="month" data-filter-month="${scope}" value="${typeof escapeAttr === "function" ? escapeAttr(options.monthValue || "") : (options.monthValue || "")}" aria-label="${uiT("filterMonth", "Filtrar por Mes")}">` : ""}
       ${status ? `<select class="form-select" data-filter-status="${scope}" aria-label="${uiT("filterStatus", "Filtrar por Estado")}"><option value="">${uiT("filterStatus", "Filtrar por Estado")}</option>${(options.statusOptions || []).map((item) => {
-        const value = typeof item === "object" ? item.value : item;
+        const value = String(typeof item === "object" ? item.value : item);
         const label = typeof item === "object" ? item.label : item;
-        return `<option value="${value}" ${selectedStatus === value ? "selected" : ""}>${label}</option>`;
+        const isSel = selectedStatus && (selectedStatus.toLowerCase() === value.toLowerCase() || selectedStatus.toLowerCase() === String(label).toLowerCase());
+        return `<option value="${typeof escapeAttr === "function" ? escapeAttr(value) : value}" ${isSel ? "selected" : ""}>${label}</option>`;
       }).join("")}</select>` : ""}
       ${extraFields}
       ${viewToggle}
       <div class="filter-toolbar-actions">
         ${applyBtn ? `<button type="button" class="btn btn-ce-gold btn-touch" data-filter-apply="${scope}"><i class="bi bi-search me-1"></i>${uiT("search", "Pesquisar")}</button>` : ""}
-        ${exportBtn ? `<button type="button" class="btn btn-outline-cyan btn-touch action-secondary"><i class="bi bi-download me-1"></i>${uiT("export", "Exportar")}</button>` : ""}
+        ${clearBtn}
+        ${exportBtn ? `<button type="button" class="btn btn-outline-cyan btn-touch action-secondary" data-filter-export="${scope}"><i class="bi bi-download me-1"></i>${uiT("export", "Exportar")}</button>` : ""}
         ${addBtn}
       </div>
     </div>`;
@@ -143,7 +154,7 @@ function ViewToggle(activeView = "table", labels = {}) {
     </div>`;
 }
 
-function DataCard({ title, subtitle = "", badges = [], meta = [], pills = [], actions = "", className = "", variant = "light" } = {}) {
+function DataCard({ title, subtitle = "", badges = [], meta = [], pills = [], actions = "", className = "", variant = "light", extraHtml = "" } = {}) {
   const badgesHtml = badges.length ? `<div class="data-card-badges">${badges.join("")}</div>` : "";
   const metaHtml = meta.length
     ? `<div class="data-card-meta">${meta.map(([label, value, icon]) => `<div class="data-card-meta-row"><span class="chart-label">${icon ? `<i class="bi ${icon}"></i>` : ""}${label}</span><strong>${value ?? "-"}</strong></div>`).join("")}</div>`
@@ -159,6 +170,7 @@ function DataCard({ title, subtitle = "", badges = [], meta = [], pills = [], ac
         ${badgesHtml}
       </div>
       ${metaHtml}
+      ${extraHtml || ""}
       ${pillsHtml}
       ${actions ? `<footer class="data-card-foot">${actions}</footer>` : ""}
     </article>`;

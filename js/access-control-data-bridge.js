@@ -269,6 +269,12 @@
           date: (p && p.date) || new Date().toISOString().slice(0, 10),
           created_at: (p && p.created_at) || new Date().toISOString(),
           actor: (p && (p.actor || p.user_name)) || "",
+          church_id: (p && p.church_id) || "",
+          church_name: (p && p.church_name) || "",
+          cell_group_id: (p && p.cell_group_id) || "",
+          cell_group_name: (p && p.cell_group_name) || "",
+          cell_id: (p && p.cell_id) || "",
+          cell_name: (p && p.cell_name) || "",
         }));
       },
       searchAuditLogs: function (query) {

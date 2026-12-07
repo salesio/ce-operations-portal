@@ -140,7 +140,7 @@
     });
   }
 
-  function persistArmsState(arms) {
+  function persistArmsState(arms, options = {}) {
     try {
       if (typeof state !== "undefined") {
         state.partnershipArms = arms;
@@ -148,7 +148,7 @@
         localStorage.setItem(primaryKey, JSON.stringify(state));
       }
       localStorage.setItem("ce_partnership_arms_backup", JSON.stringify(arms));
-      if (typeof saveState === "function") {
+      if (!options.silent && typeof saveState === "function") {
         saveState("Updated partnership arms");
       }
     } catch (err) {
@@ -226,7 +226,7 @@
         }
 
         const merged = Array.from(mergedMap.values());
-        persistArmsState(merged);
+        persistArmsState(merged, { silent: true });
 
         if (typeof activeRoute !== "undefined" && activeRoute === "partnership") {
           renderPartnerships();
@@ -243,7 +243,7 @@
           updated_at: new Date().toISOString()
         }));
         await client.from("partnership_arms").upsert(toSeed);
-        persistArmsState(toSeed);
+        persistArmsState(toSeed, { silent: true });
       }
     } catch (err) {
       console.warn("[Partnerships] Hydration from Supabase skipped:", err);

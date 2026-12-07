@@ -45,6 +45,10 @@ ok(
   "dashboard dual-write fevo",
   /dualWriteFevoRecord|hydrateFevoFromRepository/.test(read("js/dashboard.js")),
 );
+const dashboardCode = read("js/dashboard.js");
+ok("FEVO report edit footer says Save", /isEditingFevoReport[\s\S]*?const isSubmitModal = !isEditingFevoReport/.test(dashboardCode));
+ok("FEVO edit waits for persistence", /modalType === "fevoReport"\s*\?\s*await dualWriteFevoRecord\(modalType, "update", collection\[index\]\)/.test(dashboardCode));
+ok("FEVO edit rolls back on persistence failure", /fevoSaveResult\?\.ok === false[\s\S]*?collection\[index\] = previousRecord/.test(dashboardCode));
 ok(
   "localStorage key fevo-weekly-configs",
   /fevo-weekly-configs/.test(read("src/data/adapters/localStorageProvider.ts")),
@@ -167,6 +171,13 @@ if (api?.listFevoWeeklyConfigs) {
       status: "Draft",
     });
     ok("createFevoReport ok", !!report?.ok, report?.error || "");
+    if (report?.ok && api.updateFevoReport) {
+      const savedEdit = await api.updateFevoReport(report.data.id, { group_name: "Smoke Group Saved", souls_contacted: 11 });
+      ok("updateFevoReport saves an edit", !!savedEdit?.ok, savedEdit?.error || "");
+      const listed = await api.listFevoReports?.();
+      const savedRow = listed?.data?.find((row) => row.id === report.data.id);
+      ok("updated FEVO report remains in the collection", savedRow?.group_name === "Smoke Group Saved" && Number(savedRow?.souls_contacted) === 11, savedRow?.group_name || "not found");
+    }
     if (report?.ok && api.submitFevoReport) {
       const sub = await api.submitFevoReport(report.data.id, { submitted_by: "Smoke" });
       ok("submitFevoReport ok", !!sub?.ok, sub?.error || "");

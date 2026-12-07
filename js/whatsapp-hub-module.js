@@ -602,17 +602,18 @@
 
     updateButtonMode();
 
+    const isPt = (typeof window !== "undefined" ? window.lang : "pt") === "pt";
     // Setup Actions
     const doCopy = () => {
       const textToCopy = messageEl.value || "";
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(textToCopy).then(() => {
-          if (typeof window.showToast === "function") window.showToast("Texto copiado para a área de transferência!");
+          if (typeof window.showToast === "function") window.showToast(isPt ? "Texto copiado para a área de transferência!" : "Text copied to clipboard!");
         });
       } else {
         messageEl.select();
         document.execCommand("copy");
-        if (typeof window.showToast === "function") window.showToast("Texto copiado para a área de transferência!");
+        if (typeof window.showToast === "function") window.showToast(isPt ? "Texto copiado para a área de transferência!" : "Text copied to clipboard!");
       }
     };
 
@@ -641,7 +642,7 @@
       if (isGrp && grpLnk) {
         doCopy();
         if (typeof window.showToast === "function") {
-          window.showToast("Texto copiado! A abrir o Grupo do WhatsApp para colar a mensagem...", "info");
+          window.showToast(isPt ? "Texto copiado! A abrir o Grupo do WhatsApp para colar a mensagem..." : "Text copied! Opening the WhatsApp Group to paste the message...", "info");
         }
         window.open(grpLnk, "_blank", "noopener,noreferrer");
         return;
@@ -649,7 +650,7 @@
 
       if (!currentPhone) {
         if (typeof window.showToast === "function") {
-          window.showToast("Por favor, seleccione um destinatário ou digite um número de telefone.", "warning");
+          window.showToast(isPt ? "Por favor, seleccione um destinatário ou digite um número de telefone." : "Please select a recipient or enter a phone number.", "warning");
         }
         if (phoneEl) phoneEl.focus();
         return;
@@ -658,14 +659,14 @@
       // Envio direto em segundo plano via Gateway Corporativo (+258864232917)
       const originalHtml = sendBtn.innerHTML;
       sendBtn.disabled = true;
-      sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> A enviar...';
+      sendBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> ${isPt ? "A enviar..." : "Sending..."}`;
 
       try {
         const res = await sendDirectWhatsAppMessage(currentPhone, currentMsg);
         if (res && res.ok) {
-          sendBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Enviado com Sucesso!';
+          sendBtn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${isPt ? "Enviado com Sucesso!" : "Sent Successfully!"}`;
           if (typeof window.showToast === "function") {
-            window.showToast(`Mensagem enviada com sucesso direto pelo Portal para ${currentPhone}!`, "success");
+            window.showToast(isPt ? `Mensagem enviada com sucesso direto pelo Portal para ${currentPhone}!` : `Message sent successfully via Portal to ${currentPhone}!`, "success");
           }
           setTimeout(() => {
             const bsModal = window.bootstrap?.Modal?.getInstance(modalEl);
@@ -675,16 +676,18 @@
           }, 1400);
         } else {
           sendBtn.disabled = false;
-          sendBtn.innerHTML = '<i class="bi bi-send-fill me-1"></i> Tentar Enviar Novamente';
+          sendBtn.innerHTML = `<i class="bi bi-send-fill me-1"></i> ${isPt ? "Tentar Enviar Novamente" : "Try Sending Again"}`;
           if (typeof window.showToast === "function") {
-            window.showToast(`Não foi possível enviar direto (${res?.error || "Verifique o Gateway"}). Pode usar a opção "Abrir no App".`, "warning");
+            window.showToast(isPt
+              ? `Não foi possível enviar direto (${res?.error || "Verifique o Gateway"}). Pode usar a opção "Abrir no App".`
+              : `Could not send directly (${res?.error || "Check the Gateway"}). You can use "Open in App".`, "warning");
           }
         }
       } catch (err) {
         sendBtn.disabled = false;
         sendBtn.innerHTML = originalHtml;
         if (typeof window.showToast === "function") {
-          window.showToast("Erro ao comunicar com o servidor para envio direto.", "error");
+          window.showToast(isPt ? "Erro ao comunicar com o servidor para envio direto." : "Error communicating with server for direct sending.", "error");
         }
       }
     };
@@ -699,7 +702,7 @@
 
         if (!currentPhone && !isGrp) {
           if (typeof window.showToast === "function") {
-            window.showToast("Por favor, seleccione um destinatário ou grupo para enviar o PDF.", "warning");
+            window.showToast(isPt ? "Por favor, seleccione um destinatário ou grupo para enviar o PDF." : "Please select a recipient or group to send the PDF.", "warning");
           }
           if (phoneEl) phoneEl.focus();
           return;
@@ -707,7 +710,7 @@
 
         const originalBtnHtml = pdfActionBtn.innerHTML;
         pdfActionBtn.disabled = true;
-        pdfActionBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> A processar PDF...';
+        pdfActionBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> ${isPt ? "A processar PDF..." : "Processing PDF..."}`;
 
         try {
           const activeFileName = pdfFileName || `Documento_${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -734,9 +737,9 @@
             });
 
             if (res && res.ok) {
-              pdfActionBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> PDF Enviado!';
+              pdfActionBtn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${isPt ? "PDF Enviado!" : "PDF Sent!"}`;
               if (typeof window.showToast === "function") {
-                window.showToast(`PDF "${activeFileName}" enviado com sucesso direto para ${currentPhone}!`, "success");
+                window.showToast(isPt ? `PDF "${activeFileName}" enviado com sucesso direto para ${currentPhone}!` : `PDF "${activeFileName}" sent directly to ${currentPhone}!`, "success");
               }
               setTimeout(() => {
                 const bsModal = window.bootstrap?.Modal?.getInstance(modalEl);
@@ -759,9 +762,9 @@
                 title: activeFileName,
                 text: `📄 ${activeFileName}`
               });
-              pdfActionBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> PDF Partilhado!';
+              pdfActionBtn.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${isPt ? "PDF Partilhado!" : "PDF Shared!"}`;
               if (typeof window.showToast === "function") {
-                window.showToast(`PDF "${activeFileName}" pronto no WhatsApp!`, "success");
+                window.showToast(isPt ? `PDF "${activeFileName}" pronto no WhatsApp!` : `PDF "${activeFileName}" ready in WhatsApp!`, "success");
               }
               setTimeout(() => {
                 const bsModal = window.bootstrap?.Modal?.getInstance(modalEl);
@@ -787,7 +790,7 @@
           setTimeout(() => URL.revokeObjectURL(downloadUrl), 3000);
 
           if (typeof window.showToast === "function") {
-            window.showToast(`PDF "${activeFileName}" baixado! No WhatsApp, anexe o ficheiro PDF baixado.`, "info");
+            window.showToast(isPt ? `PDF "${activeFileName}" baixado! No WhatsApp, anexe o ficheiro PDF baixado.` : `PDF "${activeFileName}" downloaded! Attach the downloaded PDF in WhatsApp.`, "info");
           }
 
           setTimeout(() => {
@@ -809,7 +812,7 @@
           pdfActionBtn.disabled = false;
           pdfActionBtn.innerHTML = originalBtnHtml;
           if (typeof window.showToast === "function") {
-            window.showToast("Erro ao processar o PDF para envio.", "error");
+            window.showToast(isPt ? "Erro ao processar o PDF para envio." : "Error processing PDF for sending.", "error");
           }
         }
       };
@@ -836,7 +839,7 @@
             setTimeout(() => URL.revokeObjectURL(downloadUrl), 3000);
 
             if (typeof window.showToast === "function") {
-              window.showToast(`PDF "${activeFileName}" descarregado com sucesso!`, "success");
+              window.showToast(isPt ? `PDF "${activeFileName}" descarregado com sucesso!` : `PDF "${activeFileName}" downloaded successfully!`, "success");
             }
           } catch (e) {
             console.error("[WhatsApp Hub] Error generating download PDF:", e);
@@ -868,7 +871,7 @@
     const notifs = st.notifications || [];
     const notif = notifs.find((n) => String(n.id) === String(notificationId));
     if (!notif) {
-      if (typeof window.showToast === "function") window.showToast("Notificação não encontrada.", "error");
+      if (typeof window.showToast === "function") window.showToast(window.lang === "pt" ? "Notificação não encontrada." : "Notification not found.", "error");
       return;
     }
 
@@ -898,7 +901,7 @@
     const churches = st.churches || [];
     const church = churches.find((c) => String(c.id) === String(churchId) || String(c.church_id) === String(churchId));
     if (!church) {
-      if (typeof window.showToast === "function") window.showToast("Igreja não encontrada.", "error");
+      if (typeof window.showToast === "function") window.showToast(window.lang === "pt" ? "Igreja não encontrada." : "Church not found.", "error");
       return;
     }
 
@@ -918,7 +921,7 @@
     const posts = getPortalPosts();
     const post = posts.find((p) => String(p.id) === String(postId));
     if (!post) {
-      if (typeof window.showToast === "function") window.showToast("Publicação não encontrada.", "error");
+      if (typeof window.showToast === "function") window.showToast(window.lang === "pt" ? "Publicação não encontrada." : "Post not found.", "error");
       return;
     }
 
@@ -1100,7 +1103,7 @@
       }
 
       if (typeof window.showToast === "function") {
-        window.showToast("Publicação efectuada com sucesso!", "success");
+        window.showToast(window.lang === "pt" ? "Publicação efectuada com sucesso!" : "Post published successfully!", "success");
       }
 
       // Re-render mural if currently on portalPosts route
@@ -1325,6 +1328,19 @@
 
   // --- Admin WhatsApp Real-Time Notification Engine ---
 
+  function isPortalSuperAdmin(user = (typeof window !== "undefined" && window.activeUser) || {}) {
+    if (!user) return false;
+    const r = String(user.role || user.role_name || user.metadata?.role_name || "").toLowerCase().trim();
+    const roles = Array.isArray(user.roles) ? user.roles.map((x) => String(x).toLowerCase().trim()) : [];
+    return (
+      r === "super admin" ||
+      r === "super_admin" ||
+      roles.includes("superadmin") ||
+      roles.includes("super admin") ||
+      roles.includes("super_admin")
+    );
+  }
+
   function getAdminWhatsAppConfig() {
     let enabled = true;
     let phone = DEFAULT_ADMIN_WHATSAPP_PHONE;
@@ -1381,6 +1397,7 @@
   }
 
   function saveAdminWhatsAppConfig(cfg) {
+    if (!isPortalSuperAdmin()) return false;
     if (!cfg || typeof localStorage === "undefined") return false;
     try {
       if (cfg.enabled !== undefined) localStorage.setItem("ce-admin-whatsapp-enabled", String(cfg.enabled));
@@ -1421,6 +1438,10 @@
     }
   }
 
+  const CLIENT_DEDUP_WINDOW_MS = 15_000;
+  const recentClientWaDispatches = new Map();
+  const inFlightClientWaDispatches = new Map();
+
   async function sendDirectWhatsAppMessage(phone, formattedText, docOptionsOrNotification) {
     const config = getAdminWhatsAppConfig();
     const cleaned = cleanPhone(phone || config.phone || DEFAULT_ADMIN_WHATSAPP_PHONE);
@@ -1430,16 +1451,36 @@
 
     const docBase64 = docOptionsOrNotification?.documentBase64 || docOptionsOrNotification?.pdfBase64 || null;
     const docFileName = docOptionsOrNotification?.fileName || docOptionsOrNotification?.pdfFileName || null;
+    const allowDuplicate = Boolean(docOptionsOrNotification?.allowDuplicate);
+    const dedupKey = `${cleaned}::${String(formattedText || "").trim()}::${docFileName || ""}`;
+
+    if (!allowDuplicate) {
+      const cached = recentClientWaDispatches.get(dedupKey);
+      if (cached && (Date.now() - cached.ts) < CLIENT_DEDUP_WINDOW_MS) {
+        return { ...cached.result, deduplicated: true };
+      }
+      const inFlight = inFlightClientWaDispatches.get(dedupKey);
+      if (inFlight) {
+        const res = await inFlight;
+        return { ...res, deduplicated: true };
+      }
+    }
+
+    const doSend = (async () => {
     const docMimetype = docOptionsOrNotification?.mimetype || "application/pdf";
     const docCaption = docOptionsOrNotification?.caption || (docFileName ? `📄 ${docFileName}` : "");
     const isPdfRequest = Boolean(docBase64 || docOptionsOrNotification?.isPdf);
     const notif = isPdfRequest ? null : docOptionsOrNotification;
 
-    // 1. Try Portal Server Endpoint (/api/whatsapp/send) first (uses Corporate Baileys Gateway -> Cloud API -> CallMeBot -> Webhook)
+    let serverDisconnectInfo = null;
+    // 1. Try Portal Server Endpoint (/api/whatsapp/send) first with 10s AbortController timeout so UI never hangs
     try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const abortTimer = controller ? setTimeout(() => controller.abort(), 10000) : null;
       const serverRes = await fetch("/api/whatsapp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller?.signal,
         body: JSON.stringify({
           to: cleaned,
           phone: `+${cleaned}`,
@@ -1456,21 +1497,28 @@
           isPdf: isPdfRequest
         })
       });
+      if (abortTimer) clearTimeout(abortTimer);
       const contentType = serverRes.headers?.get?.("content-type") || "";
       if (contentType.includes("application/json")) {
         const data = await serverRes.json();
-        if (data.ok) {
+        if (data.ok && !data.disconnected) {
           try {
-            if (data.provider === "baileys_corporate_gateway") {
+            if (data.provider === "baileys_corporate_gateway" && !data.queued) {
               localStorage.setItem("ce-admin-whatsapp-gateway-connected", "true");
             }
           } catch (_) {}
           return data;
         }
+        if (data.disconnected || data.needsReconnect) {
+          try {
+            localStorage.setItem("ce-admin-whatsapp-gateway-connected", "false");
+          } catch (_) {}
+          serverDisconnectInfo = data;
+        }
         if (isPdfRequest) {
           return { ok: false, error: data.error || data.message || "Erro no envio do documento PDF" };
         }
-        if (data.needsSetup) {
+        if (data.needsSetup && !data.disconnected) {
           return data;
         }
       }
@@ -1535,10 +1583,41 @@
       }
     }
 
-    return { ok: false, needsSetup: true };
+    return serverDisconnectInfo || { ok: false, needsSetup: true };
+    })();
+
+    if (!allowDuplicate) {
+      inFlightClientWaDispatches.set(dedupKey, doSend);
+    }
+    try {
+      const result = await doSend;
+      if (!allowDuplicate && result && result.ok) {
+        recentClientWaDispatches.set(dedupKey, { ts: Date.now(), result });
+        if (recentClientWaDispatches.size > 200) {
+          const cutoff = Date.now() - CLIENT_DEDUP_WINDOW_MS;
+          for (const [k, v] of recentClientWaDispatches.entries()) {
+            if (v.ts < cutoff) recentClientWaDispatches.delete(k);
+          }
+        }
+      }
+      return result;
+    } finally {
+      inFlightClientWaDispatches.delete(dedupKey);
+    }
   }
 
   function openDirectWhatsAppSetupModal() {
+    if (!isPortalSuperAdmin()) {
+      if (typeof window !== "undefined" && typeof window.showToast === "function") {
+        window.showToast(
+          getLang() === "pt"
+            ? "Apenas o Super Admin pode configurar ou reconectar o Gateway WhatsApp do portal."
+            : "Only the Super Admin can configure or reconnect the portal WhatsApp Gateway.",
+          "warning"
+        );
+      }
+      return;
+    }
     if (typeof document === "undefined" || !document.body) return;
     let existing = document.getElementById("ceDirectWhatsAppSetupModal");
     if (existing) existing.remove();
@@ -1910,6 +1989,8 @@
     const mod = String(notification.module || "system").toUpperCase();
     const isSchedule = notification.entity_type === "media_schedule" || notification.module === "media";
     const nowStr = new Date(notification.created_at || Date.now()).toLocaleString("pt-MZ");
+    const eventType = String(notification.metadata?.event_type || "").toLowerCase();
+    const entityType = String(notification.entity_type || "").toLowerCase();
 
     let text = `👑 *CHRIST EMBASSY MOZAMBIQUE*\n`;
     text += `🔔 *ALERTA OPERACIONAL — WHATSAPP ADMIN*\n`;
@@ -1934,6 +2015,31 @@
           });
         }
       }
+    } else if (entityType === "churchreport" || /church_report|church_attendance|presencas/i.test(eventType)) {
+      text += `⛪ *PRESENÇAS NO CULTO — RELATÓRIO CONSOLIDADO*\n`;
+      text += `📌 *${notification.title}*\n`;
+      text += `----------------------------------------\n`;
+      text += `${notification.message}\n`;
+    } else if (entityType === "cellreport" || /cell_report/i.test(eventType)) {
+      text += `🌱 *MINISTÉRIO DE CÉLULAS — NOVO RELATÓRIO*\n`;
+      text += `📌 *${notification.title}*\n`;
+      text += `----------------------------------------\n`;
+      text += `${notification.message}\n`;
+    } else if (entityType === "member_registration_candidate" || /member_candidate|candidato/i.test(eventType)) {
+      text += `👤 *SECRETARIA & MEMBROS — APROVAÇÃO NECESSÁRIA*\n`;
+      text += `📌 *${notification.title}*\n`;
+      text += `----------------------------------------\n`;
+      text += `${notification.message}\n`;
+    } else if (mod.includes("FEVO") || /fevo/i.test(eventType) || entityType === "fevoreport") {
+      text += `🔥 *DEPARTAMENTO F.E.V.O — RELATÓRIO SUBMETIDO*\n`;
+      text += `📌 *${notification.title}*\n`;
+      text += `----------------------------------------\n`;
+      text += `${notification.message}\n`;
+    } else if (entityType === "staff_leave" || /staff_leave|licenca|licença|leave/i.test(eventType)) {
+      text += `📋 *GABINETE PASTORAL — LICENÇA DE STAFF*\n`;
+      text += `📌 *${notification.title}*\n`;
+      text += `----------------------------------------\n`;
+      text += `${notification.message}\n`;
     } else {
       let deptEmoji = "📁";
       if (mod.includes("FINANCE") || mod.includes("FINAN")) deptEmoji = "💰";
@@ -1959,7 +2065,7 @@
     } else {
       text += `🔗 *Portal:* https://portal.embaixadadecristo.org\n`;
     }
-    text += `\n_Notificação administrativa em tempo real — CE Portal Operations_`;
+    text += `\n_Notificação operacional em tempo real — CE Portal Operations_`;
     return text;
   }
 
@@ -2044,6 +2150,10 @@
         if (res && res.ok) {
           statusBadge.textContent = `✅ ENVIADO DIRETO P/ ${targetPhone}`;
           statusNote.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i><strong>Entregue diretamente do Portal</strong> para o WhatsApp <strong>${escapeHtml(targetPhone)}</strong> (via ${escapeHtml(res.provider || "API Direta")})!`;
+        } else if (res && (res.disconnected || res.needsReconnect)) {
+          statusBadge.className = "badge bg-warning text-dark fw-bold";
+          statusBadge.textContent = `⚠️ GATEWAY WHATSAPP DESCONECTADO`;
+          statusNote.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i><strong>Não enviado no WhatsApp:</strong> ${escapeHtml(res.error || "Sessão desconectada.")} Clique em <strong>Configurar Gateway Direto</strong> para reconectar (QR / Código).`;
         } else if (res && !res.needsSetup) {
           statusBadge.textContent = `⚠️ ERRO NA CHAVE API (${targetPhone})`;
           statusNote.innerHTML = `<i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Verifique a sua API Key / Webhook em <strong>Configurar Gateway Direto</strong>. ${escapeHtml(res.detail || res.error || "")}`;
@@ -2068,8 +2178,8 @@
 
     // Check if active user is Admin / Super Admin or phone is present
     const user = (typeof window !== "undefined" && window.activeUser) || {};
-    const isAdmin = user.role === "Super Admin" || user.role === "Admin" || (user.roles || []).includes("superadmin") || (user.department_permissions || []).includes("*");
-    if (!isAdmin && !config.phone) return;
+    const isSuperAdmin = isPortalSuperAdmin(user);
+    if (!isSuperAdmin && !config.phone) return;
 
     // Skip private personal notifications intended for other non-admin users
     const adminUserIds = ["9691d45a-e613-4fa3-8cb5-43955f39aa66", "f8d9954c-a17b-4870-98f6-a7d6f2576391", user && user.id].filter(Boolean);
@@ -2097,7 +2207,7 @@
     // 2. CRITICAL: NEVER show WhatsApp banner to regular users (Cell Leaders, Members, Staff)!
     // Regular users must only see standard clean in-app toasts.
     // The banner is only displayed for explicit manual tests or when options.showBanner is explicitly requested by an Admin.
-    if (typeof options !== "undefined" && options && options.showBanner && isAdmin) {
+    if (typeof options !== "undefined" && options && options.showBanner && isSuperAdmin) {
       showAdminWhatsAppBanner(notification, phone, formattedText, deliveryPromise);
     }
 
@@ -2138,6 +2248,172 @@
     return sampleNotif;
   }
 
+  let _gwAlertDismissedInSession = false;
+  async function checkAndSyncGatewayStatusBanner(options = {}) {
+    if (typeof fetch !== "function" || typeof document === "undefined" || !document.body) return null;
+    const user = (typeof window !== "undefined" && window.activeUser) || {};
+    if (!isPortalSuperAdmin(user)) return null;
+
+    try {
+      const res = await fetch("/api/whatsapp/status");
+      if (!res.ok) return null;
+      const data = await res.json();
+      try {
+        localStorage.setItem("ce-admin-whatsapp-gateway-connected", data.connected ? "true" : "false");
+      } catch (_) {}
+
+      const existingAlert = document.getElementById("ceWhatsAppDisconnectBanner");
+      if (data.connected) {
+        if (existingAlert) existingAlert.remove();
+        return data;
+      }
+
+      const cfg = getAdminWhatsAppConfig();
+      const hasFallback = Boolean(cfg.apiKey || cfg.webhook || (cfg.cloudToken && cfg.cloudPhoneId));
+      if (!cfg.enabled || hasFallback) return data;
+      if (_gwAlertDismissedInSession && !options.force) return data;
+      if (existingAlert) return data;
+
+      const alertEl = document.createElement("div");
+      alertEl.id = "ceWhatsAppDisconnectBanner";
+      alertEl.style.cssText = "position: fixed; bottom: 20px; left: 20px; z-index: 1055; max-width: 420px; width: calc(100% - 40px); background: linear-gradient(135deg, #1b1610, #121827); border: 1px solid #f59e0b; border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,0.65); color: #fff; padding: 14px 16px;";
+      const pendingCount = Number(data.pendingQueueCount || 0);
+      alertEl.innerHTML = `
+        <div class="d-flex align-items-start gap-2">
+          <i class="bi bi-whatsapp text-warning fs-4 flex-shrink-0 mt-1"></i>
+          <div class="flex-grow-1 min-w-0">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+              <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.7rem;">GATEWAY WHATSAPP DESCONECTADO</span>
+              <button type="button" class="btn-close btn-close-white btn-sm" id="btnDismissWaDisconnectBanner" aria-label="Fechar" style="font-size: 0.7rem;"></button>
+            </div>
+            <div class="small text-light mb-2" style="line-height: 1.35;">
+              ${escapeHtml(data.lastError || "A sessão WhatsApp do Portal não está conectada. As notificações estão a sair apenas por email.")}
+              ${pendingCount > 0 ? `<br><span class="text-warning fw-semibold">${pendingCount} mensagem(ns) em fila aguardando reconexão.</span>` : ""}
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-success fw-bold" id="btnOpenWaReconnectFromBanner" style="background: #25D366; border-color: #25D366; color: #000;">
+                <i class="bi bi-qr-code-scan me-1"></i>Reconectar WhatsApp Agora
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(alertEl);
+      const dismissBtn = alertEl.querySelector("#btnDismissWaDisconnectBanner");
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          _gwAlertDismissedInSession = true;
+          alertEl.remove();
+        };
+      }
+      const reconnectBtn = alertEl.querySelector("#btnOpenWaReconnectFromBanner");
+      if (reconnectBtn) {
+        reconnectBtn.onclick = () => {
+          alertEl.remove();
+          openDirectWhatsAppSetupModal();
+        };
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function parseWhatsAppHref(href) {
+    try {
+      const url = new URL(href, window.location.origin);
+      const host = url.hostname.toLowerCase();
+      let phone = "";
+      let message = url.searchParams.get("text") || "";
+      if (host === "wa.me" || host.endsWith(".wa.me")) {
+        phone = cleanPhone(url.pathname.replace(/^\/+/, ""));
+      } else if (host.includes("whatsapp.com")) {
+        phone = cleanPhone(url.searchParams.get("phone") || "");
+      }
+      return { phone, message };
+    } catch (_) {
+      return { phone: "", message: "" };
+    }
+  }
+
+  async function sendOrOpenDirect({ phone = "", message = "", title = "", subtitle = "", buttonEl = null, forceModal = false } = {}) {
+    const cleaned = cleanPhone(phone);
+    const msg = String(message || "").trim();
+    const isPt = getLang() === "pt";
+
+    if (!forceModal && cleaned && msg) {
+      const origHtml = buttonEl ? buttonEl.innerHTML : "";
+      if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${isPt ? "A enviar..." : "Sending..."}`;
+      }
+      try {
+        const res = await sendDirectWhatsAppMessage(cleaned, msg);
+        if (res && res.ok) {
+          if (typeof window.showToast === "function") {
+            window.showToast(
+              res.queued
+                ? (isPt ? `Mensagem colocada na fila para +${cleaned} (será enviada assim que o gateway reconectar).` : `Message queued for +${cleaned}.`)
+                : (isPt ? `WhatsApp enviado directamente para +${cleaned}!` : `WhatsApp sent directly to +${cleaned}!`),
+              "success"
+            );
+          }
+          if (buttonEl) {
+            buttonEl.disabled = false;
+            buttonEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i>${isPt ? "Enviado!" : "Sent!"}`;
+            setTimeout(() => { if (buttonEl) buttonEl.innerHTML = origHtml; }, 2000);
+          }
+          return res;
+        }
+        if (typeof window.showToast === "function") {
+          window.showToast(res?.error || (isPt ? "Não foi possível enviar directamente. A abrir painel do portal..." : "Could not send directly. Opening portal dispatch modal..."), "warning");
+        }
+      } catch (err) {
+        if (typeof window.showToast === "function") {
+          window.showToast(err?.message || (isPt ? "Erro ao enviar WhatsApp directo." : "Direct WhatsApp error."), "warning");
+        }
+      } finally {
+        if (buttonEl && buttonEl.disabled) {
+          buttonEl.disabled = false;
+          buttonEl.innerHTML = origHtml;
+        }
+      }
+    }
+
+    openWhatsAppDispatchModal({
+      title: title || (isPt ? "Enviar WhatsApp Directo" : "Send Direct WhatsApp"),
+      subtitle: subtitle || (isPt ? "Envio directo pelo Gateway WhatsApp do Portal" : "Direct dispatch via Portal WhatsApp Gateway"),
+      message: msg,
+      phone: cleaned,
+    });
+    return { ok: false, openedModal: true };
+  }
+
+  function initGlobalWhatsAppLinkInterceptor() {
+    if (typeof document === "undefined" || window.__ceGlobalWaInterceptorBound) return;
+    window.__ceGlobalWaInterceptorBound = true;
+    document.addEventListener("click", (event) => {
+      const anchor = event.target?.closest?.("a[href]");
+      if (!anchor) return;
+      if (anchor.hasAttribute("data-wa-allow-external")) return;
+      const href = String(anchor.getAttribute("href") || "");
+      if (!/(?:^https?:\/\/)?(?:wa\.me\/|api\.whatsapp\.com\/send)/i.test(href)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      const { phone, message } = parseWhatsAppHref(href);
+      const isDirect = anchor.getAttribute("data-wa-direct") === "true";
+      const label = (anchor.getAttribute("title") || anchor.textContent || "").trim();
+      void sendOrOpenDirect({
+        phone,
+        message,
+        title: label || (getLang() === "pt" ? "Enviar WhatsApp Directo" : "Send Direct WhatsApp"),
+        buttonEl: isDirect ? anchor : null,
+        forceModal: !isDirect,
+      });
+    }, true);
+  }
+
   // Expose module globally
   window.CEWhatsAppHub = {
     DEFAULT_ADMIN_WHATSAPP_PHONE,
@@ -2149,6 +2425,7 @@
     formatPortalPostForWhatsApp,
     resolveContactsForTarget,
     openWhatsAppDispatchModal,
+    sendOrOpenDirect,
     dispatchNotificationToWhatsApp,
     dispatchChurchScheduleToWhatsApp,
     dispatchPostToWhatsApp,
@@ -2157,10 +2434,12 @@
     openCreatePostModal,
     renderPortalPosts,
     // Admin WhatsApp Real-Time Notification Engine
+    isPortalSuperAdmin,
     getAdminWhatsAppConfig,
     saveAdminWhatsAppConfig,
     sendDirectWhatsAppMessage,
     openDirectWhatsAppSetupModal,
+    checkAndSyncGatewayStatusBanner,
     formatNotificationForAdminWhatsApp,
     showAdminWhatsAppBanner,
     dispatchAdminWhatsAppNotification,
@@ -2170,9 +2449,15 @@
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initEventDelegation);
+    document.addEventListener("DOMContentLoaded", () => {
+      initEventDelegation();
+      initGlobalWhatsAppLinkInterceptor();
+      setTimeout(() => { void checkAndSyncGatewayStatusBanner(); }, 2500);
+    });
   } else {
     initEventDelegation();
+    initGlobalWhatsAppLinkInterceptor();
+    setTimeout(() => { void checkAndSyncGatewayStatusBanner(); }, 2500);
   }
 
   if (typeof window !== "undefined") {
@@ -2180,6 +2465,9 @@
       if (window.activeRoute === "portalPosts" && typeof renderPortalPosts === "function") {
         renderPortalPosts();
       }
+    });
+    window.addEventListener("hashchange", function () {
+      setTimeout(() => { void checkAndSyncGatewayStatusBanner(); }, 600);
     });
   }
 })();
