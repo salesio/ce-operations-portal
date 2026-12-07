@@ -156,11 +156,11 @@
     }
     if (reportType === "attendance") {
       return {
-        headers: isPt ? ["Célula", "Data", "Culto", "Presentes", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Present", "Online", "FT", "NC"],
+        headers: isPt ? ["Célula", "Data", "Culto", "Presentes", "Online", "FT", "NC", "Total"] : ["Cell", "Date", "Service", "Present", "Online", "FT", "NC", "Total"],
         title: isPt ? "Relatórios de Presenças no Culto" : "Church Service Attendance Reports",
         sheetTitle: isPt ? "RELATÓRIOS DE PRESENÇAS NO CULTO" : "CHURCH SERVICE ATTENDANCE REPORTS",
-        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", "", ""],
-        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }]
+        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.presentAttendance, row.onlineAttendance, row.firstTimers, row.newConverts, Number(row.presentAttendance || 0) + Number(row.onlineAttendance || 0) + Number(row.firstTimers || 0) + Number(row.newConverts || 0)] : ["", "", "", "", "", "", "", ""],
+        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 10 }]
       };
     }
     return {
@@ -203,6 +203,7 @@
     const totalOnline = subRows.reduce((s, r) => s + Number(r.onlineAttendance || 0), 0);
     const totalFt = subRows.reduce((s, r) => s + Number(r.firstTimers || 0), 0);
     const totalNc = subRows.reduce((s, r) => s + Number(r.newConverts || 0), 0);
+    const totalPeopleAndOutcomes = subRows.reduce((s, r) => s + Number(r.presentAttendance || 0) + Number(r.onlineAttendance || 0) + Number(r.firstTimers || 0) + Number(r.newConverts || 0), 0);
     const dirLabel = group.contactRole === "leader"
       ? (isPt ? "Líder de Grupo" : "Cell Group Leader")
       : (isPt ? "Director(a) de Follow-up" : "Group Follow-up Director");
@@ -219,7 +220,10 @@
     const totalPaid = subRows.reduce((s, r) => s + Number(r.offering || 0), 0);
     const metricsSummary = reportType === "alec"
       ? `${isPt ? "Inscritos" : "Enrolled"}: ${totalAtt}  |  ${isPt ? "Graduados" : "Graduated"}: ${totalGrad}  |  ${isPt ? "Pagos" : "Paid"}: ${totalPaid}`
-      : `ATT: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
+      : reportType === "attendance"
+        ? `${isPt ? "Presentes" : "Present"}: ${subRows.reduce((s, r) => s + Number(r.presentAttendance || 0), 0)}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}  |  ${isPt ? "Total" : "Total"}: ${totalPeopleAndOutcomes}`
+        : `ATT: ${totalAtt}  |  Online: ${totalOnline}  |  FT: ${totalFt}  |  NC: ${totalNc}`;
+    const tableWidth = Math.max(7, cfg.headers.length);
     const kpiSummary = `${isPt ? "Período" : "Period"}: ${group.periodLabel || "—"}  |  ${subPct}% ${subShort} (${subRows.length}/${totalCells})  |  ${metricsSummary}`;
     const rows = [
       [isPt ? "IGREJA" : "CHURCH", churchName, "", "", "", "", "", "", dirValue],
@@ -228,7 +232,7 @@
       [kpiSummary],
       [],
       [submittedTitle, "", "", "", "", "", "", "", missingTitle],
-      [...cfg.headers, ...Array(Math.max(0, 7 - cfg.headers.length)).fill(""), "", ...cfg.headers, ...Array(Math.max(0, 7 - cfg.headers.length)).fill("")],
+      [...cfg.headers, ...Array(Math.max(0, tableWidth - cfg.headers.length)).fill(""), "", ...cfg.headers, ...Array(Math.max(0, tableWidth - cfg.headers.length)).fill("")],
     ];
     for (let index = 0; index < maxRows; index++) {
       const left = subRows[index];
@@ -237,16 +241,18 @@
       const rightCells = cfg.toCells(right);
       rows.push([
         ...leftCells,
-        ...Array(Math.max(0, 7 - leftCells.length)).fill(""),
+        ...Array(Math.max(0, tableWidth - leftCells.length)).fill(""),
         "",
         ...rightCells,
-        ...Array(Math.max(0, 7 - rightCells.length)).fill("")
+        ...Array(Math.max(0, tableWidth - rightCells.length)).fill("")
       ]);
     }
     return rows;
   }
 
-  function applyStyledComparisonWorksheet(XLSX, worksheet, maxRows) {
+  function applyStyledComparisonWorksheet(XLSX, worksheet, maxRows, tableWidth = 7, hasServiceColumn = false) {
+    const rightStart = tableWidth + 1;
+    const lastCol = rightStart + tableWidth - 1;
     const borderThin = {
       top: { style: "thin", color: { rgb: "CBD5E1" } },
       bottom: { style: "thin", color: { rgb: "CBD5E1" } },
@@ -260,15 +266,15 @@
     };
 
     // Row 0: CE Navy top bar with Gold text
-    for (let c = 0; c <= 14; c++) {
+    for (let c = 0; c <= lastCol; c++) {
       setStyle(0, c, {
         fill: { fgColor: { rgb: "081121" } },
-        font: { name: "Calibri", sz: 11, bold: true, color: { rgb: c === 0 || c >= 8 ? "F5C451" : "FFFFFF" } },
-        alignment: { vertical: "center", horizontal: c >= 8 ? "right" : "left" },
+        font: { name: "Calibri", sz: 11, bold: true, color: { rgb: c === 0 || c >= rightStart ? "F5C451" : "FFFFFF" } },
+        alignment: { vertical: "center", horizontal: c >= rightStart ? "right" : "left" },
       });
     }
     // Row 1: Report title bar
-    for (let c = 0; c <= 14; c++) {
+    for (let c = 0; c <= lastCol; c++) {
       setStyle(1, c, {
         fill: { fgColor: { rgb: "0F213D" } },
         font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "CBD5E1" } },
@@ -276,7 +282,7 @@
       });
     }
     // Row 2: Group Name banner
-    for (let c = 0; c <= 14; c++) {
+    for (let c = 0; c <= lastCol; c++) {
       setStyle(2, c, {
         fill: { fgColor: { rgb: "FEF9C3" } },
         font: { name: "Calibri", sz: 15, bold: true, color: { rgb: "081121" } },
@@ -285,7 +291,7 @@
       });
     }
     // Row 3: KPI & Period summary bar
-    for (let c = 0; c <= 14; c++) {
+    for (let c = 0; c <= lastCol; c++) {
       setStyle(3, c, {
         fill: { fgColor: { rgb: "F1F5F9" } },
         font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "334155" } },
@@ -293,7 +299,7 @@
       });
     }
     // Row 5: Submitted (Green) & Did Not Submit (Amber) section headers
-    for (let c = 0; c <= 6; c++) {
+    for (let c = 0; c < tableWidth; c++) {
       setStyle(5, c, {
         fill: { fgColor: { rgb: "D1FAE5" } },
         font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "065F46" } },
@@ -301,7 +307,7 @@
         border: { top: { style: "thin", color: { rgb: "10B981" } }, bottom: { style: "medium", color: { rgb: "10B981" } } },
       });
     }
-    for (let c = 8; c <= 14; c++) {
+    for (let c = rightStart; c <= lastCol; c++) {
       setStyle(5, c, {
         fill: { fgColor: { rgb: "FEF3C7" } },
         font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "92400E" } },
@@ -310,9 +316,10 @@
       });
     }
     // Row 6: Column headers
-    for (let c = 0; c <= 14; c++) {
-      if (c === 7) continue;
-      const isNumCol = (c >= 3 && c <= 6) || (c >= 11 && c <= 14);
+    for (let c = 0; c <= lastCol; c++) {
+      if (c === tableWidth) continue;
+      const localCol = c < tableWidth ? c : c - rightStart;
+      const isNumCol = localCol > (hasServiceColumn ? 2 : 1);
       setStyle(6, c, {
         fill: { fgColor: { rgb: "E2E8F0" } },
         font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "1E293B" } },
@@ -324,11 +331,12 @@
     for (let idx = 0; idx < maxRows; idx++) {
       const r = 7 + idx;
       const zebra = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
-      for (let c = 0; c <= 14; c++) {
-        if (c === 7) continue;
-        const isNameCol = c === 0 || c === 8;
-        const isNumCol = (c >= 3 && c <= 6) || (c >= 11 && c <= 14);
-        const isAttLeft = c === 3;
+      for (let c = 0; c <= lastCol; c++) {
+        if (c === tableWidth) continue;
+        const localCol = c < tableWidth ? c : c - rightStart;
+        const isNameCol = localCol === 0;
+        const isNumCol = localCol > (hasServiceColumn ? 2 : 1);
+        const isAttLeft = c === (hasServiceColumn ? 3 : 2);
         setStyle(r, c, {
           fill: { fgColor: { rgb: isAttLeft ? "ECFEFF" : zebra } },
           font: { name: "Calibri", sz: 10, bold: isNameCol || isAttLeft, color: { rgb: isAttLeft ? "0369A1" : "0F172A" } },
@@ -367,19 +375,22 @@
       const worksheet = XLSX.utils.aoa_to_sheet(rows);
       const maxRows = Math.max((group.submitted || []).length, (group.missing || []).length);
       worksheet["!cols"] = cfg.cols;
+      const tableWidth = Math.max(7, cfg.headers.length);
+      const rightStart = tableWidth + 1;
+      const lastCol = rightStart + tableWidth - 1;
       worksheet["!merges"] = [
-        { s: { r: 0, c: 1 }, e: { r: 0, c: 6 } },
-        { s: { r: 0, c: 8 }, e: { r: 0, c: 14 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 14 } },
-        { s: { r: 2, c: 0 }, e: { r: 2, c: 14 } },
-        { s: { r: 3, c: 0 }, e: { r: 3, c: 14 } },
-        { s: { r: 5, c: 0 }, e: { r: 5, c: 6 } },
-        { s: { r: 5, c: 8 }, e: { r: 5, c: 14 } },
+        { s: { r: 0, c: 1 }, e: { r: 0, c: tableWidth - 1 } },
+        { s: { r: 0, c: rightStart }, e: { r: 0, c: lastCol } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: lastCol } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: lastCol } },
+        { s: { r: 3, c: 0 }, e: { r: 3, c: lastCol } },
+        { s: { r: 5, c: 0 }, e: { r: 5, c: tableWidth - 1 } },
+        { s: { r: 5, c: rightStart }, e: { r: 5, c: lastCol } },
       ];
       worksheet["!sheetPr"] = { pageSetUpPr: { fitToPage: true, autoPageBreaks: false } };
       worksheet["!pageSetup"] = { orientation: "landscape", paperSize: 9, fitToWidth: 1, fitToHeight: 1 };
       worksheet["!rows"] = [{ hpt: 24 }, { hpt: 18 }, { hpt: 28 }, { hpt: 20 }, { hpt: 8 }, { hpt: 24 }, { hpt: 20 }];
-      applyStyledComparisonWorksheet(XLSX, worksheet, maxRows);
+      applyStyledComparisonWorksheet(XLSX, worksheet, maxRows, tableWidth, reportType === "attendance");
       XLSX.utils.book_append_sheet(workbook, worksheet, sheetName(group.name, index, usedNames));
     });
     XLSX.writeFile(workbook, fileName, { compression: true });
