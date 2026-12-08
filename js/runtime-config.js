@@ -1,10 +1,3 @@
-/*
- * Safe browser-runtime defaults.
- *
- * The GitHub Pages deployment workflow replaces this file in its published
- * artifact when the public Supabase secrets are configured in GitHub. Do not
- * add a service-role key, DATABASE_URL, or any other backend credential here.
- */
 window.__CE_ENV__ = Object.assign(window.__CE_ENV__ || {}, {
   VITE_DATA_SOURCE: "supabase",
   VITE_ENABLE_SUPABASE: "true",

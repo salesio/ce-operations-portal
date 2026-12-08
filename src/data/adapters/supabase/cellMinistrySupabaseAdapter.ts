@@ -372,21 +372,25 @@ async function list(t: Table, filters: Record<string, string | number | boolean 
   for (const [k, v] of Object.entries(filters)) {
     if (v !== undefined && v !== null && v !== "") filterParams[k] = v;
   }
-  if (t === "cellReports") {
+  if (t === "cellReports" || t === "churchReports") {
     // Supabase/PostgREST caps an un-ranged response (commonly at 1,000 rows).
-    // Page reports explicitly so recent weekly submissions remain visible when
-    // the historical table grows beyond that limit.
+    // Page report tables newest-first so recent Wednesday/Sunday submissions
+    // always arrive on the first page, and preserve earlier pages if a later
+    // page fails.
     const pageSize = 1000;
     const rows: SupabaseRow[] = [];
     for (let offset = 0; ; offset += pageSize) {
       const page = await listRows(TABLES[t], {
         filters: Object.keys(filterParams).length ? filterParams : undefined,
         orderBy,
-        ascending: true,
+        ascending: false,
         limit: pageSize,
         offset,
       });
-      if (!page.ok) return cast<CellMinistryRecord[]>(page);
+      if (!page.ok) {
+        if (rows.length > 0) break;
+        return cast<CellMinistryRecord[]>(page);
+      }
       const batch = page.data || [];
       rows.push(...batch);
       if (batch.length < pageSize) break;

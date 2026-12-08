@@ -4713,9 +4713,39 @@ if (Array.isArray(state.churches)) {
   }
 }
 
+function isAngelicaAlecAccount(user = {}) {
+  if (!user || typeof user !== "object") return false;
+  const email = String(user.email || "").toLowerCase().trim();
+  const ids = [user.id, user.auth_user_id].filter(Boolean).map((id) => String(id).toLowerCase());
+  const name = String(user.name || user.full_name || user.fullName || user.nome_completo || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/^(irma|sister)\s+/, "").replace(/\s+/g, " ").trim();
+  return email === "alec@embaixadadecristo.org" ||
+    ids.includes("bd91b99f-362f-4eb1-8e5c-c4b125065c8b") ||
+    name === "angelica amilcar macuacua";
+}
+
 function upgradeUserSessionIfCellMinistryHead(u) {
   if (!u || typeof u !== "object") return u;
   const email = String(u.email || "").toLowerCase().trim();
+  const isAngelicaAlecIdentity = isAngelicaAlecAccount(u);
+  // This account leads ALEC and Church Reports. Older role labels can contain
+  // "Cell Ministry Head" and must not downgrade its ALEC Manager role.
+  if (isAngelicaAlecIdentity) {
+    if (u.role !== "Super Admin" && u.role !== "Main Pastor") u.role = "ALEC Manager";
+    // Keep this account scoped to its assigned church. The churchReports view
+    // has a dedicated exception in scoped(), while database RLS limits the
+    // returned attendance rows to this church.
+    u.can_view_all_churches = false;
+    u.scope = "church";
+    u.default_scope = "church";
+    u.is_national = false;
+    const permissions = new Set(Array.isArray(u.department_permissions) ? u.department_permissions : []);
+    permissions.add("alec");
+    permissions.add("churchReports");
+    u.department_permissions = [...permissions];
+    return u;
+  }
   if (email === "hermenegildochissico@gmail.com" || u.id === "1bb10d14-cd77-4554-96d4-5af3178177d4" || u.auth_user_id === "1bb10d14-cd77-4554-96d4-5af3178177d4") {
     u.role = "Cell Ministry Head";
     u.role_name = "Responsável do Ministério de Células & Relatórios (E.C. Matola)";
@@ -7624,15 +7654,23 @@ function scoped(records, module = (typeof activeRoute !== "undefined" && activeR
     String(activeUser.role || "").toLowerCase() === "cell_ministry_head" ||
     (activeUser.department_permissions || []).some((p) => ["cellMinistryHead", "cellMinistry", "cellReports"].includes(p)) ||
     isEduarda;
-  const isSingleCellScoped = !isCellHead && (["Cell Leader", "Cell Assistant", "Assistant Cell Leader", "Cell Follow-up Head"].includes(normRole) ||
+  const hasNationalDataScope = activeUser.can_view_all_churches === true || ["all", "national"].includes(String(activeUser.scope || "").toLowerCase());
+  const isSingleCellScoped = !isCellHead && !hasNationalDataScope && (["Cell Leader", "Cell Assistant", "Assistant Cell Leader", "Cell Follow-up Head"].includes(normRole) ||
     Boolean(activeUser.cell_id && !["Cell Group Leader", "Super Admin", "Main Pastor", "National Admin", "Church Admin", "Cell Ministry Head"].includes(normRole)));
+  // Church Reports combines attendance submissions stored on cells. Angelica's
+  // ALEC/Church Reports access is national, even when an older cached session
+  // still carries a cell-only scope; keep this exception limited to this view.
+  const isAngelicaChurchReportsView =
+    typeof isAngelicaAlecAccount === "function" &&
+    isAngelicaAlecAccount(activeUser) &&
+    ["churchReports", "church_reports"].includes(String(module || ""));
   const isFevoHead = normRole === "F.E.V.O Coordinator" ||
     userEmail === "fevo@embaixadadecristo.org" ||
     activeUser.id === "2679bb79-f73b-4bbc-99e2-5f0e88942846" ||
     activeUser.auth_user_id === "2679bb79-f73b-4bbc-99e2-5f0e88942846";
   const isNationalFevoHead = Boolean(isFevoHead && activeUser.can_view_all_churches !== false && activeUser.scope !== "church");
   const isNationalCellHead = Boolean(isCellHead && activeUser.can_view_all_churches !== false && activeUser.scope !== "church");
-  if (!isSingleCellScoped && (isSuperAdmin || activeUser.can_view_all_churches || activeUser.scope === "all" || activeUser.scope === "national" || (isNationalFevoHead && ["fevo", "reports"].includes(module)) || (isNationalCellHead && ["cell", "cellMinistry", "cellReports", "cellGroups", "cellCellsList", "dashboard", "reports", "members", "cellPortal"].includes(module)))) {
+  if (isAngelicaChurchReportsView || (!isSingleCellScoped && (isSuperAdmin || activeUser.can_view_all_churches || activeUser.scope === "all" || activeUser.scope === "national" || (isNationalFevoHead && ["fevo", "reports"].includes(module)) || (isNationalCellHead && ["cell", "cellMinistry", "cellReports", "cellGroups", "cellCellsList", "dashboard", "reports", "members", "cellPortal"].includes(module))))) {
     return list;
   }
   // Defer to CEAccessControl.filterDataByScope for full scoping logic (including local pastors with departmental duties)
@@ -16816,6 +16854,13 @@ function isReadOnlyUser(user = activeUser) {
 }
 window.isReadOnlyUser = isReadOnlyUser;
 
+function isCellReportSubmitterOnlyUser(user = activeUser) {
+  if (!user) return false;
+  const role = window.CEAccessControl?.normalizeRoleKey?.(user.role || user.role_name || user.metadata?.role_name || user.metadata?.role || "") || String(user.role || user.role_name || "").trim();
+  return ["Cell Leader", "Cell Assistant", "Cell Follow-up Head", "Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director"].includes(role) ||
+    String(user.role_id || "").toLowerCase() === "fe947228-39a1-4d1a-a483-750070fb3c26";
+}
+
 function roleWorkspaceRoutes(user = activeUser) {
   if (!user) return null;
   if (isReadOnlyUser(user)) return null;
@@ -17155,6 +17200,9 @@ function roleWorkspaceRoutes(user = activeUser) {
       routes.push(...Array.from(REQUISITIONS_TAB_ROUTES));
     }
     let uniqueRoutes = Array.from(new Set(routes));
+    if (isCellReportSubmitterOnlyUser(user)) {
+      uniqueRoutes = uniqueRoutes.filter((route) => !["cellReceivedReports", "cellWeeklyReport"].includes(route));
+    }
     if (isCellGroupFollowupDirectorUser(user)) {
       const unrelatedAccessRoutes = new Set([
         "staffLeaves", "firstTimers", "followUp", "foundation", ...Array.from(FOUNDATION_TAB_ROUTES),
@@ -17181,6 +17229,7 @@ function roleWorkspaceRoutes(user = activeUser) {
 }
 
 function isRouteInRoleWorkspace(route, user = activeUser) {
+  if (["cellReceivedReports", "cellWeeklyReport"].includes(route) && isCellReportSubmitterOnlyUser(user)) return false;
   if (route === "dashboard" && (isDopUser(user) || isFevoUser(user))) return false;
   const allowedRoutes = roleWorkspaceRoutes(user);
   if (!allowedRoutes) return true;
@@ -17210,6 +17259,7 @@ function isRouteInRoleWorkspace(route, user = activeUser) {
 
 function roleWorkspaceDefaultRoute(user = activeUser) {
   if (!user) return "dashboard";
+  if (isAngelicaAlecAccount(user)) return "cellAlecOverview";
   if (window.CEAlecPublicForms?.isAlecStudentOnly?.(user)) {
     return "alecStudentPortal";
   }
@@ -17258,6 +17308,9 @@ function fallbackRouteAccess(route) {
 }
 
 function resolveRouteAccess(route, user = activeUser) {
+  if (["cellReceivedReports", "cellWeeklyReport"].includes(route) && isCellReportSubmitterOnlyUser(user)) {
+    return { route, module: "cellMinistry", visible: false, locked: true, access: { can_view: false } };
+  }
   const cellGroupReportRoutes = new Set([
     "cellReceivedReports", "cellWeeklyReport", "cellReports", "cellReportsAnalytics", "cellFinalValidation", "cellConsolidation",
     "cellMinistry", "cellMinistryOverview", "cellEvaluationRoute", "cellPerformance", "cellLeadersAttention", "cellActionPlan"
@@ -17296,6 +17349,7 @@ function canAccessNavRoute(route) {
 }
 
 function canEnterRoute(route) {
+  if (["cellReceivedReports", "cellWeeklyReport"].includes(route) && isCellReportSubmitterOnlyUser(activeUser)) return false;
   if (route === "alecStudentPortal") {
     return Boolean(
       isUserAuthenticated &&
@@ -18459,6 +18513,41 @@ function renderShell() {
     return;
   }
 
+  if (isAngelicaAlecAccount(activeUser)) {
+    const workspaceRoutes = roleWorkspaceRoutes(activeUser) || [];
+    const alecRoutes = [
+      ["cellAlecOverview", "bi-grid-1x2", "cellAlecOverview"],
+      ["cellAlecRegistration", "bi-person-plus", "alecRegistration"],
+      ["cellAlecScores", "bi-card-checklist", "alecScores"],
+      ["cellAlecReports", "bi-bar-chart-line", "cellAlecReports"],
+      ["cellChurchReports", "bi-building-check", "churchReports"]
+    ].filter(([route]) => workspaceRoutes.includes(route) && resolveRouteAccess(route).visible && !resolveRouteAccess(route).locked);
+    const alecExpanded = sidebarGroupState?.angelicaAlecGroup === undefined
+      ? true
+      : Boolean(sidebarGroupState.angelicaAlecGroup);
+    byId("sidebarNav").innerHTML = `
+      ${renderCellPortalSidebarSubnav()}
+      <div class="nav-group ${alecExpanded ? "is-expanded" : ""}" data-nav-group="angelicaAlecGroup">
+        <button type="button" class="nav-group-toggle" aria-expanded="${alecExpanded}" aria-label="${L("navGroupToggle")}: ALEC">
+          <span>ALEC</span><i class="bi bi-chevron-down nav-group-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="nav-group-body"><div class="nav-group-body-inner">
+          ${alecRoutes.map(([route, icon, label]) => `<button type="button" class="nav-item-btn ${activeRoute === route ? "active" : ""}" data-route="${route}" title="${L(label)}"><i class="bi ${icon}"></i><span>${L(label)}</span></button>`).join("")}
+        </div></div>
+      </div>
+      ${resolveRouteAccess("feedback").visible ? `<button type="button" class="nav-item-btn nav-item-btn--standalone ${activeRoute === "feedback" ? "active" : ""}" data-route="feedback"><i class="bi bi-chat-heart"></i><span>${L("feedbackTab")}</span></button>` : ""}
+    `;
+    byId("activeUserName").textContent = userHonorific.sidebarTitleAndName;
+    if (typeof syncAllUserAvatars === "function") syncAllUserAvatars(activeUser);
+    byId("activeUserRole").textContent = lang === "pt" ? "Gestora ALEC" : "ALEC Manager";
+    cleanRenderedText(byId("sidebarNav"));
+    cleanRenderedText(document.querySelector(".ops-sidebar"));
+    applySidebarCollapse();
+    updateNotificationCenter();
+    updateCollapseAllButtonState();
+    return;
+  }
+
   const hasExtraDeptPerms = (Array.isArray(activeUser?.department_permissions) ? activeUser.department_permissions : [])
     .some((p) => !["cellReports", "cell_reports", "cellPortal", "cell_portal"].includes(String(p || "").trim()));
   const isStaffMemberForSidebar = Boolean(window.CEStaffLeaves?.isStaffUser?.(activeUser) || window.CEStaffLeaves?.canDecideLeave?.(activeUser));
@@ -19490,6 +19579,10 @@ function requestRouteSync(route) {
 }
 
 function setRoute(route) {
+  if (isAngelicaAlecAccount(activeUser) &&
+      (!route || route === "dashboard" || route === "login" || !isRouteInRoleWorkspace(route, activeUser))) {
+    route = "cellAlecOverview";
+  }
   const isCellHeadDefault = typeof isCellMinistryHeadUser === "function" && isCellMinistryHeadUser(activeUser);
   if (isLocalPastorUser(activeUser) && (!route || route === "dashboard" || route === "login")) {
     route = "pastorPortal";
@@ -19700,7 +19793,11 @@ function setRoute(route) {
   };
   const isPastoralUser = typeof isLocalPastorUser === "function" && isLocalPastorUser(typeof activeUser !== "undefined" ? activeUser : null);
   byId("pageTitle").textContent = activeRoute === "cellPortal" ? (lang === "pt" ? "Portal do Líder de Célula" : "Cell Leader Portal") : found ? L(found.item[2]) : isCellRoute(activeRoute) ? cellRouteLabel(activeRoute) : childRoutes[activeRoute] ? L(childRoutes[activeRoute][1]) : L("dashboard");
-  byId("sectionLabel").textContent = isPastoralUser && (activeRoute === "requisitions" || activeRoute.startsWith("requisitions") || (typeof REQUISITIONS_TAB_ROUTES !== "undefined" && REQUISITIONS_TAB_ROUTES.has(activeRoute))) ? (lang === "pt" ? "Despacho & Decisões" : "Pastoral Dispatch") : found ? L(found.group.key) : isCellRoute(activeRoute) ? L("departments") : childRoutes[activeRoute] ? L(childRoutes[activeRoute][0]) : L("main");
+  byId("sectionLabel").textContent = isAngelicaAlecAccount(activeUser)
+    ? (activeRoute === "cellPortal" ? (lang === "pt" ? "MINHA CÉLULA" : "MY CELL") : (lang === "pt" ? "ALEC" : "ALEC"))
+    : isPastoralUser && (activeRoute === "requisitions" || activeRoute.startsWith("requisitions") || (typeof REQUISITIONS_TAB_ROUTES !== "undefined" && REQUISITIONS_TAB_ROUTES.has(activeRoute)))
+      ? (lang === "pt" ? "Despacho & Decisões" : "Pastoral Dispatch")
+      : found ? L(found.group.key) : isCellRoute(activeRoute) ? L("departments") : childRoutes[activeRoute] ? L(childRoutes[activeRoute][0]) : L("main");
   if (typeof updateTopbarBreadcrumbs === "function") {
     updateTopbarBreadcrumbs(activeRoute);
   }
@@ -46853,11 +46950,12 @@ async function hydrateCellMinistryFromRepository() {
     const user = activeUser || {};
     const roleName = String(user.role || user.role_name || "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
     const userDepartmentPermissions = Array.isArray(user.department_permissions) ? user.department_permissions : [];
-    const hasChurchReportsAccess = userDepartmentPermissions.some((permission) =>
+    const isAngelicaAlecAccountUser = isAngelicaAlecAccount(user);
+    const hasChurchReportsAccess = isAngelicaAlecAccountUser || userDepartmentPermissions.some((permission) =>
       ["churchReports", "cellChurchReports", "church_reports", "*"].includes(String(permission))
-    );
+    ) || Boolean(window.CEAccessControl?.resolveModuleAccess?.(user, "churchReports")?.can_view);
     const isElevatedCellUser = ["super admin", "main pastor", "group pastor", "national admin", "church pastor", "cell ministry head"].includes(roleName) ||
-      Boolean(user.can_view_all_churches) || userDepartmentPermissions.includes("*");
+      Boolean(user.can_view_all_churches) || userDepartmentPermissions.includes("*") || isAngelicaAlecAccountUser;
     const isScopedCellUser = !isElevatedCellUser && (
       (typeof isCellGroupLeaderUser === "function" && isCellGroupLeaderUser(user)) ||
       (typeof isCellLeaderOrAssistant === "function" && isCellLeaderOrAssistant(user))
@@ -46940,6 +47038,9 @@ async function hydrateCellMinistryFromRepository() {
     ]);
 
     // 1. Church Reports from Supabase
+    if (churchReportsRes.status === "fulfilled" && churchReportsRes.value && churchReportsRes.value.ok === false) {
+      console.warn("[CE ChurchReports] Supabase load failed:", churchReportsRes.value.error || churchReportsRes.value.code);
+    }
     if (churchReportsRes.status === "fulfilled" && churchReportsRes.value?.ok && Array.isArray(churchReportsRes.value.data)) {
       const data = churchReportsRes.value.data;
       state.cellLeadership = state.cellLeadership || {};
@@ -47167,11 +47268,24 @@ async function hydrateCellMinistryFromRepository() {
     }
 
     // 7. Cell Reports
+    if (typeof window !== "undefined") {
+      window.__ceCellReportsHydratedOk = Boolean(cellReportsRes.status === "fulfilled" && cellReportsRes.value?.ok);
+    }
+    if (cellReportsRes.status === "fulfilled" && cellReportsRes.value && cellReportsRes.value.ok === false) {
+      console.warn("[CE CellReports] Supabase load failed:", cellReportsRes.value.error || cellReportsRes.value.code);
+    }
     if (cellReportsRes.status === "fulfilled" && cellReportsRes.value?.ok && Array.isArray(cellReportsRes.value.data) && (cellReportsRes.value.data.length || usingSupabase)) {
       state.cellLeadership = state.cellLeadership || {};
       const prev = new Map((state.cellLeadership.cellReports || []).map((r) => [r.id, r]));
       const byId = new Map();
-      cellReportsRes.value.data.forEach((row) => {
+      cellReportsRes.value.data.forEach((rawRow) => {
+        let parsedMeta = rawRow.metadata;
+        if (typeof parsedMeta === "string") {
+          try { parsedMeta = JSON.parse(parsedMeta); } catch (_) { parsedMeta = {}; }
+        }
+        const row = (parsedMeta && typeof parsedMeta === "object" && parsedMeta !== rawRow.metadata)
+          ? { ...rawRow, metadata: parsedMeta }
+          : rawRow;
         const previous = prev.get(row.id) || {};
         const merged = {
           ...previous,
@@ -48243,28 +48357,49 @@ function getUnsubmittedCellReportRows(allReports = [], filters = {}) {
 
 function isChurchServiceAttendanceReport(r) {
   if (!r) return false;
-  const rt = String(r.report_type || r.metadata?.report_type || "").toLowerCase();
-  if (rt === "church_service_attendance") return true;
+  let meta = r.metadata;
+  if (typeof meta === "string") {
+    try { meta = JSON.parse(meta); } catch (_) { meta = null; }
+  }
+  const rt = String(r.report_type || meta?.report_type || "").toLowerCase().trim();
+  if (rt === "church_service_attendance" || rt === "church_service") return true;
   if (rt === "weekly_cell_meeting") return false;
   // Explicitly exclude weekly cell meeting reports by source/fields before any legacy fallback
-  const src = String(r.submission_source || r.submitted_from || r.metadata?.submitted_from || "").toLowerCase();
+  const src = String(r.submission_source || r.submitted_from || meta?.submitted_from || "").toLowerCase();
   const subBy = String(r.submitted_by_type || r.submetido_por || "").toLowerCase();
-  const culto = String(r.culto || r.meeting_type || "").toLowerCase();
+  const culto = String(r.culto || meta?.culto || r.meeting_type || "").toLowerCase().trim();
   if (
-    src === "cell_leader_portal" ||
-    src === "login_public_button" ||
-    src === "legacy_public_demo" ||
-    /public form|cell leader public/.test(subBy) ||
     culto.includes("reunião de célula") ||
+    culto.includes("reuniao de celula") ||
     culto === "presencial" ||
     culto === "online" ||
     culto === "híbrido" ||
+    culto === "hibrido" ||
     Boolean(r.topic || r.lesson_shared)
   ) {
     return false;
   }
   const obs = String(r.observacoes || "").toLowerCase();
-  if (obs.includes("presença no culto") || obs.includes("presenca no culto") || src.includes("attendance") || src.includes("presencas")) return true;
+  if (
+    culto.includes("domingo") ||
+    culto.includes("quarta") ||
+    culto.includes("masterclass") ||
+    culto.includes("comunh") ||
+    obs.includes("presença no culto") ||
+    obs.includes("presenca no culto") ||
+    src.includes("attendance") ||
+    src.includes("presencas")
+  ) {
+    return true;
+  }
+  if (
+    src === "cell_leader_portal" ||
+    src === "login_public_button" ||
+    src === "legacy_public_demo" ||
+    /public form|cell leader public/.test(subBy)
+  ) {
+    return false;
+  }
   return false;
 }
 
@@ -50493,18 +50628,20 @@ function autoConsolidateAllChurchReports() {
     }
   });
 
-  // 3. Remove orphaned cell-consolidation reports that no longer have contributing cell reports
-  state.cellLeadership.churchReports = state.cellLeadership.churchReports.filter((chr) => {
-    if (!chr) return false;
-    const isFromCells = chr.origem === "Portal do Líder de Célula" ||
-                        chr.origem === "Consolidação Automática (Células)" ||
-                        chr.submetido_por === "Portal de Células" ||
-                        chr.submetido_por === "Consolidação Automática (Células)";
-    if (isFromCells && !keptChurchReportIds.has(chr.id)) {
-      return false; // Prune orphaned consolidation
-    }
-    return true;
-  });
+  // 3. Remove orphaned cell-consolidation reports only when cell attendance reports actually loaded
+  if (serviceGroups.size > 0 && (typeof window === "undefined" || window.__ceCellReportsHydratedOk !== false)) {
+    state.cellLeadership.churchReports = state.cellLeadership.churchReports.filter((chr) => {
+      if (!chr) return false;
+      const isFromCells = chr.origem === "Portal do Líder de Célula" ||
+                          chr.origem === "Consolidação Automática (Células)" ||
+                          chr.submetido_por === "Portal de Células" ||
+                          chr.submetido_por === "Consolidação Automática (Células)";
+      if (isFromCells && !keptChurchReportIds.has(chr.id)) {
+        return false; // Prune orphaned consolidation
+      }
+      return true;
+    });
+  }
 
   // 4. Sort newest first
   state.cellLeadership.churchReports.sort((a, b) => {
@@ -54615,8 +54752,13 @@ function renderChurchReportsAnalyticalView() {
         </div>
       </div>
 
+      <!-- Data Table or Card Grid: show report rows before the charts so they are immediately visible -->
+      <div class="panel glass-panel">
+        ${dataGridHtml}
+      </div>
+
       <!-- Two Analytical Charts: Submitted % vs Did Not Submit % (Donut & Stacked Group Bars) -->
-      <div id="churchReportsChartsRow" class="row g-4 mb-4">
+      <div id="churchReportsChartsRow" class="row g-4 mb-4 mt-1">
         <div class="col-xl-5">
           <article class="chart-card glass-panel light-surface h-100 p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -54636,17 +54778,12 @@ function renderChurchReportsAnalyticalView() {
           </article>
         </div>
       </div>
-
-      <!-- Data Table or Card Grid -->
-      <div class="panel glass-panel">
-        ${dataGridHtml}
-      </div>
     </section>
   `;
 }
 
 const weeklyCellReportPageState = {
-  level: "cell", // "church" | "group" | "cell"
+  level: "cell", // "church" | "church_groups" | "group" | "cell"
   period: "month", // "week" | "month" | "quarter" | "semester" | "year" | "custom"
   dateFrom: "",
   dateTo: "",
@@ -54654,6 +54791,7 @@ const weeklyCellReportPageState = {
   cellGroupId: "",
   cellId: "",
   submissionStatus: "", // "" | "submitted" | "not_submitted"
+  groupOrderBy: "name_asc",
   search: "",
   view: localStorage.getItem("ce_weekly_cell_reports_view_mode") || "card"
 };
@@ -54726,8 +54864,10 @@ function computeWeeklyCellComplianceData(st = weeklyCellReportPageState) {
       const cName = String(r.celula || r.cell_name || "").toLowerCase();
       const lName = String(r.nome_do_lider || r.submetido_por || "").toLowerCase();
       const gName = String(r.cell_group_name || r.grupo || "").toLowerCase();
+      const reportGroup = groups.find((g) => String(g.id) === String(r.cell_group_id || r.group_id || ""));
+      const churchLabel = churchName(r.church_id || r.igreja || reportGroup?.church_id || reportGroup?.igreja || "").toLowerCase();
       const sem = String(r.semana || "").toLowerCase();
-      return cName.includes(q) || lName.includes(q) || gName.includes(q) || sem.includes(q);
+      return cName.includes(q) || lName.includes(q) || gName.includes(q) || churchLabel.includes(q) || sem.includes(q);
     });
   }
   filteredCells.sort((a, b) => new Date(b.meeting_date || b.data_do_culto || b.data_inicio || b.created_at || 0) - new Date(a.meeting_date || a.data_do_culto || a.data_inicio || a.created_at || 0));
@@ -54746,7 +54886,7 @@ function computeWeeklyCellComplianceData(st = weeklyCellReportPageState) {
         const gObj = groups.find((g) => String(g.id) === String(c.cell_group_id || c.group_id || c.group_cell_id || ""));
         const gName = String(c.cell_group_name || gObj?.group_name || gObj?.name || "").toLowerCase();
         const lName = String(c.leader_name || c.cell_leader || c.leader || "").toLowerCase();
-        const chName = churchName(c.church_id || c.igreja || "").toLowerCase();
+        const chName = churchName(c.church_id || c.igreja || gObj?.church_id || gObj?.igreja || "").toLowerCase();
         if (!cname.toLowerCase().includes(q) && !gName.includes(q) && !lName.includes(q) && !chName.includes(q)) return false;
       }
       return true;
@@ -54891,10 +55031,24 @@ function computeWeeklyCellComplianceData(st = weeklyCellReportPageState) {
     return true;
   });
   const visibleGroupRows = groupRowsAll.filter((g) => {
+    if (st.level === "church_groups" && !st.churchId) return false;
+    if (st.level === "church_groups") return true;
     if (statusFilter === "submitted") return g.hasSubmitted;
     if (statusFilter === "not_submitted") return !g.hasSubmitted || g.missingCellsCount > 0;
     return true;
   });
+  if (st.level === "church_groups") {
+    const sortBy = st.groupOrderBy || "name_asc";
+    const metric = (g) => ({
+      cells_desc: Number(g.totalCellsInGroup || 0),
+      submitted_desc: Number(g.submittedCellsCount || 0),
+      missing_desc: Number(g.missingCellsCount || 0),
+      ft_desc: Number(g.ft || 0) + Number(g.nc || 0)
+    }[sortBy] || 0);
+    visibleGroupRows.sort((a, b) => sortBy === "name_asc"
+      ? String(a.gname || "").localeCompare(String(b.gname || ""), lang === "pt" ? "pt" : "en", { sensitivity: "base" })
+      : metric(b) - metric(a) || String(a.gname || "").localeCompare(String(b.gname || ""), lang === "pt" ? "pt" : "en", { sensitivity: "base" }));
+  }
   const visibleSubmittedCells = statusFilter === "not_submitted" ? [] : filteredCells;
   const visibleMissingCells = statusFilter === "submitted" ? [] : missingCells;
 
@@ -54913,7 +55067,7 @@ function computeWeeklyCellComplianceData(st = weeklyCellReportPageState) {
 
 function renderWeeklyCellReportsAnalyticalView() {
   const st = weeklyCellReportPageState;
-  const isCardView = st.view === "card" || st.view === "cards" || !st.view;
+  const isCardView = st.level !== "church_groups" && (st.view === "card" || st.view === "cards" || !st.view);
   const {
     churchesList,
     availableGroups,
@@ -54936,11 +55090,17 @@ function renderWeeklyCellReportsAnalyticalView() {
     : (st.level === "group" ? (lang === "pt" ? "Grupos" : "Groups") : (lang === "pt" ? "Células" : "Cells"));
   const complianceSubCount = st.level === "church"
     ? visibleChurchRows.filter((c) => c.hasSubmitted).length
-    : (st.level === "group" ? visibleGroupRows.filter((g) => g.hasSubmitted).length : visibleSubmittedCells.length);
+    : (st.level === "church_groups"
+      ? visibleGroupRows.reduce((sum, g) => sum + Number(g.submittedCellsCount || 0), 0)
+      : (st.level === "group" ? visibleGroupRows.filter((g) => g.hasSubmitted).length : visibleSubmittedCells.length));
   const complianceMissCount = st.level === "church"
     ? visibleChurchRows.filter((c) => !c.hasSubmitted).length
-    : (st.level === "group" ? visibleGroupRows.filter((g) => !g.hasSubmitted).length : visibleMissingCells.length);
-  const complianceTotalCount = complianceSubCount + complianceMissCount;
+    : (st.level === "church_groups"
+      ? visibleGroupRows.reduce((sum, g) => sum + Number(g.missingCellsCount || 0), 0)
+      : (st.level === "group" ? visibleGroupRows.filter((g) => !g.hasSubmitted).length : visibleMissingCells.length));
+  const complianceTotalCount = st.level === "church_groups"
+    ? visibleGroupRows.reduce((sum, g) => sum + Number(g.totalCellsInGroup || 0), 0)
+    : complianceSubCount + complianceMissCount;
   const complianceSubPct = complianceTotalCount > 0 ? Math.round((complianceSubCount / complianceTotalCount) * 1000) / 10 : 0;
   const complianceMissPct = complianceTotalCount > 0 ? Math.round((100 - complianceSubPct) * 10) / 10 : 0;
 
@@ -55038,6 +55198,26 @@ function renderWeeklyCellReportsAnalyticalView() {
             renderSubmissionStatusBadge(ch.hasSubmitted, ch.missingCellsCount)
           ]))
         : EmptyState({ compact: true, title: lang === "pt" ? "Sem dados" : "No data", description: lang === "pt" ? "Nenhum registo encontrado." : "No records found." });
+    } else if (st.level === "church_groups") {
+      if (!st.churchId) {
+        dataGridHtml = `<div class="p-4 text-center text-secondary"><i class="bi bi-building d-block fs-3 mb-2 text-warning"></i>${lang === "pt" ? "Seleccione uma igreja para ver os grupos e a submissão dos relatórios semanais." : "Select a church to view its groups and weekly report submissions."}</div>`;
+      } else if (!visibleGroupRows.length) {
+        dataGridHtml = EmptyState({ compact: true, title: lang === "pt" ? "Sem grupos para esta igreja" : "No groups for this church", description: lang === "pt" ? "Não foram encontrados grupos de células para a igreja seleccionada." : "No cell groups were found for the selected church." });
+      } else {
+        const totalGroupCells = visibleGroupRows.reduce((sum, g) => sum + Number(g.totalCellsInGroup || 0), 0);
+        const totalSubmitted = visibleGroupRows.reduce((sum, g) => sum + Number(g.submittedCellsCount || 0), 0);
+        const totalMissing = visibleGroupRows.reduce((sum, g) => sum + Number(g.missingCellsCount || 0), 0);
+        const totalFirstTimers = visibleGroupRows.reduce((sum, g) => sum + Number(g.ft || 0) + Number(g.nc || 0), 0);
+        dataGridHtml = `<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap px-3 pt-3">
+          <div class="fw-semibold">${lang === "pt" ? "Resumo de Relatórios Semanais por Grupo" : "Weekly Reports Summary by Group"} — ${escapeAttr(churchName(st.churchId))}</div>
+          <button type="button" class="btn btn-sm btn-outline-warning" data-weekly-cell-group-summary-visualize><i class="bi bi-eye me-1"></i>${lang === "pt" ? "Visualizar" : "Visualize"}</button>
+        </div><div class="table-responsive"><table class="table table-sm table-striped align-middle mb-0">
+          <caption class="visually-hidden">${lang === "pt" ? "Resumo de Relatórios Semanais por Grupo" : "Weekly Reports Summary by Group"} — ${escapeAttr(churchName(st.churchId))}</caption>
+          <thead><tr><th>${lang === "pt" ? "Grupo de Células" : "Cell Group"}</th><th class="text-center">${lang === "pt" ? "Total de Células" : "Total Cells"}</th><th class="text-center">${lang === "pt" ? "Submeteram" : "Submitted"}</th><th class="text-center">${lang === "pt" ? "Não Submeteram" : "Did Not Submit"}</th><th class="text-center">FT</th></tr></thead>
+          <tbody>${visibleGroupRows.map((g) => `<tr><td class="fw-semibold">${escapeAttr(g.gname)}</td><td class="text-center">${Number(g.totalCellsInGroup || 0)}</td><td class="text-center text-success fw-semibold">${Number(g.submittedCellsCount || 0)}</td><td class="text-center ${Number(g.missingCellsCount || 0) ? "text-danger fw-semibold" : ""}">${Number(g.missingCellsCount || 0)}</td><td class="text-center">${Number(g.ft || 0) + Number(g.nc || 0)}</td></tr>`).join("")}</tbody>
+          <tfoot><tr class="fw-bold"><th>${lang === "pt" ? "Total" : "Total"}</th><th class="text-center">${totalGroupCells}</th><th class="text-center text-success">${totalSubmitted}</th><th class="text-center text-danger">${totalMissing}</th><th class="text-center">${totalFirstTimers}</th></tr></tfoot>
+        </table></div>`;
+      }
     } else if (st.level === "group") {
       dataGridHtml = visibleGroupRows.length
         ? dataTable([lang === "pt" ? "Grupo de Célula" : "Cell Group", lang === "pt" ? "Data" : "Date", lang === "pt" ? "Células" : "Cells", "ATT", "FT", "NC", lang === "pt" ? "Oferta" : "Offering", lang === "pt" ? "Estado" : "Status", lang === "pt" ? "Acções" : "Actions"], visibleGroupRows.map((g) => [
@@ -55124,6 +55304,7 @@ function renderWeeklyCellReportsAnalyticalView() {
       <!-- Level Selector Tabs -->
       <div class="btn-group w-100 mb-3" role="group" aria-label="${lang === "pt" ? "Nível de Relatório" : "Report Level"}">
         <button type="button" class="btn ${st.level === "church" ? "btn-primary" : "btn-outline-primary"}" data-weekly-cell-report-level="church"><i class="bi bi-building me-1"></i>${lang === "pt" ? "Por Igreja" : "By Church"}</button>
+        <button type="button" class="btn ${st.level === "church_groups" ? "btn-primary" : "btn-outline-primary"}" data-weekly-cell-report-level="church_groups"><i class="bi bi-list-columns-reverse me-1"></i>${lang === "pt" ? "Resumo por Igreja" : "Church Summary"}</button>
         <button type="button" class="btn ${st.level === "group" ? "btn-primary" : "btn-outline-primary"}" data-weekly-cell-report-level="group"><i class="bi bi-collection me-1"></i>${lang === "pt" ? "Por Grupo de Célula" : "By Cell Group"}</button>
         <button type="button" class="btn ${st.level === "cell" ? "btn-primary" : "btn-outline-primary"}" data-weekly-cell-report-level="cell"><i class="bi bi-diagram-3 me-1"></i>${lang === "pt" ? "Por Célula Individual" : "By Individual Cell"}</button>
       </div>
@@ -55149,7 +55330,15 @@ function renderWeeklyCellReportsAnalyticalView() {
           <input type="date" class="form-control" name="dateTo" value="${st.dateTo || ""}" data-weekly-cell-filter-field title="${lang === "pt" ? "Data Fim" : "End Date"}">
         ` : ""}
 
-        ${st.level !== "church" ? `
+        ${st.level === "church_groups" ? `<select class="form-select" name="groupOrderBy" data-weekly-cell-filter-field aria-label="${lang === "pt" ? "Ordenar por" : "Order by"}">
+          <option value="name_asc" ${st.groupOrderBy === "name_asc" ? "selected" : ""}>${lang === "pt" ? "Ordenar: Grupo (A–Z)" : "Order by: Group (A–Z)"}</option>
+          <option value="cells_desc" ${st.groupOrderBy === "cells_desc" ? "selected" : ""}>${lang === "pt" ? "Mais células" : "Most cells"}</option>
+          <option value="submitted_desc" ${st.groupOrderBy === "submitted_desc" ? "selected" : ""}>${lang === "pt" ? "Mais submissões" : "Most submitted"}</option>
+          <option value="missing_desc" ${st.groupOrderBy === "missing_desc" ? "selected" : ""}>${lang === "pt" ? "Mais em falta" : "Most missing"}</option>
+          <option value="ft_desc" ${st.groupOrderBy === "ft_desc" ? "selected" : ""}>${lang === "pt" ? "Mais FT + NC" : "Most FT + NC"}</option>
+        </select>` : ""}
+
+        ${st.level !== "church" && st.level !== "church_groups" ? `
           <select class="form-select" name="cellGroupId" data-weekly-cell-filter-field>
             <option value="">${lang === "pt" ? "Todos os Grupos" : "All Groups"}</option>
             ${availableGroups.map((g) => `<option value="${g.id}" ${String(st.cellGroupId) === String(g.id) ? "selected" : ""}>${g.group_name || g.name || (lang === "pt" ? "Grupo" : "Group")}</option>`).join("")}
@@ -55163,11 +55352,11 @@ function renderWeeklyCellReportsAnalyticalView() {
           </select>
         ` : ""}
 
-        <select class="form-select" name="submissionStatus" data-weekly-cell-filter-field>
+        ${st.level !== "church_groups" ? `<select class="form-select" name="submissionStatus" data-weekly-cell-filter-field>
           <option value="">${lang === "pt" ? "Todos os Estados" : "All Statuses"}</option>
           <option value="submitted" ${st.submissionStatus === "submitted" ? "selected" : ""}>${lang === "pt" ? "Submetido" : "Submitted"}</option>
           <option value="not_submitted" ${st.submissionStatus === "not_submitted" ? "selected" : ""}>${lang === "pt" ? "Não Submeteu" : "Did Not Submit"}</option>
-        </select>
+        </select>` : ""}
 
         <input type="text" class="form-control" name="search" placeholder="${lang === "pt" ? "Pesquisar..." : "Search..."}" value="${st.search || ""}" data-weekly-cell-filter-field>
         <button type="button" class="btn btn-outline-cyan btn-touch" data-weekly-cell-filter-reset><i class="bi bi-arrow-counterclockwise me-1"></i>${lang === "pt" ? "Limpar" : "Clear"}</button>
@@ -55191,22 +55380,22 @@ function renderWeeklyCellReportsAnalyticalView() {
         </div>
         <div class="col">
           <div class="kpi-card glass-panel text-center p-3">
-            <span class="text-secondary small d-block mb-1"><i class="bi bi-people me-1"></i>${lang === "pt" ? "Presença Total" : "Total Attendance"}</span>
-            <h3 class="mb-0 text-info font-weight-bold">${totalAtt}</h3>
-            <small class="text-secondary d-block">${filteredCells.length} ${lang === "pt" ? "relatório(s)" : "report(s)"}</small>
+            <span class="text-secondary small d-block mb-1"><i class="bi bi-people me-1"></i>${st.level === "church_groups" ? (lang === "pt" ? "Total de Células" : "Total Cells") : (lang === "pt" ? "Presença Total" : "Total Attendance")}</span>
+            <h3 class="mb-0 text-info font-weight-bold">${st.level === "church_groups" ? complianceTotalCount : totalAtt}</h3>
+            <small class="text-secondary d-block">${st.level === "church_groups" ? escapeAttr(churchName(st.churchId) || (lang === "pt" ? "Seleccione uma igreja" : "Select a church")) : `${filteredCells.length} ${lang === "pt" ? "relatório(s)" : "report(s)"}`}</small>
           </div>
         </div>
         <div class="col">
           <div class="kpi-card glass-panel text-center p-3">
-            <span class="text-secondary small d-block mb-1"><i class="bi bi-person-heart me-1"></i>${lang === "pt" ? "Primeira Vez (FT)" : "First Timers (FT)"}</span>
-            <h3 class="mb-0 text-warning font-weight-bold">${totalFt}</h3>
+            <span class="text-secondary small d-block mb-1"><i class="bi bi-person-heart me-1"></i>${st.level === "church_groups" ? "FT" : (lang === "pt" ? "Primeira Vez (FT)" : "First Timers (FT)")}</span>
+            <h3 class="mb-0 text-warning font-weight-bold">${st.level === "church_groups" ? visibleGroupRows.reduce((sum, g) => sum + Number(g.ft || 0) + Number(g.nc || 0), 0) : totalFt}</h3>
             <small class="text-secondary d-block">${lang === "pt" ? "Oferta" : "Offering"}: ${fmtMoney(totalOffering)}</small>
           </div>
         </div>
         <div class="col">
           <div class="kpi-card glass-panel text-center p-3">
-            <span class="text-secondary small d-block mb-1"><i class="bi bi-stars me-1"></i>${lang === "pt" ? "Novos Convertidos (NC)" : "New Converts (NC)"}</span>
-            <h3 class="mb-0 text-success font-weight-bold">${totalNc}</h3>
+            <span class="text-secondary small d-block mb-1"><i class="bi bi-stars me-1"></i>${st.level === "church_groups" ? (lang === "pt" ? "Grupos Listados" : "Groups Listed") : (lang === "pt" ? "Novos Convertidos (NC)" : "New Converts (NC)")}</span>
+            <h3 class="mb-0 text-success font-weight-bold">${st.level === "church_groups" ? visibleGroupRows.length : totalNc}</h3>
           </div>
         </div>
       </div>
@@ -76969,6 +77158,78 @@ document.addEventListener("click", async (event) => {
     });
     return;
   }
+  if (event.target.closest("[data-weekly-cell-group-summary-visualize]")) {
+    const isPt = lang === "pt";
+    const st = weeklyCellReportPageState;
+    if (!st.churchId) {
+      showToast(isPt ? "Seleccione uma igreja para visualizar o resumo." : "Select a church to visualize the summary.", "warning");
+      return;
+    }
+    if (!window.CEReportVisualizer) {
+      showToast(isPt ? "O visualizador de relatórios não está disponível." : "The report visualizer is unavailable.", "danger");
+      return;
+    }
+    const data = computeWeeklyCellComplianceData(st);
+    const headers = isPt
+      ? ["Grupo de Células", "Total de Células", "Submeteram", "Não Submeteram", "FT"]
+      : ["Cell Group", "Total Cells", "Submitted", "Did Not Submit", "FT"];
+    const rows = data.visibleGroupRows.map((g) => [
+      g.gname,
+      Number(g.totalCellsInGroup || 0),
+      Number(g.submittedCellsCount || 0),
+      Number(g.missingCellsCount || 0),
+      Number(g.ft || 0) + Number(g.nc || 0)
+    ]);
+    rows.push([
+      isPt ? "Total" : "Total",
+      rows.reduce((sum, row) => sum + Number(row[1] || 0), 0),
+      rows.reduce((sum, row) => sum + Number(row[2] || 0), 0),
+      rows.reduce((sum, row) => sum + Number(row[3] || 0), 0),
+      rows.reduce((sum, row) => sum + Number(row[4] || 0), 0)
+    ]);
+    const periodLabel = ({ week: isPt ? "Esta semana" : "This week", month: isPt ? "Este mês" : "This month", quarter: isPt ? "Este trimestre" : "This quarter", semester: isPt ? "Este semestre" : "This semester", year: isPt ? "Este ano" : "This year", custom: `${st.dateFrom || "—"} – ${st.dateTo || "—"}` })[st.period] || st.period;
+    const title = isPt ? "Resumo Semanal por Grupo" : "Weekly Summary by Group";
+    const subtitle = `${churchName(st.churchId)} · ${periodLabel}`;
+    const pagesHtml = window.CEReportVisualizer.buildTableReportPages({
+      title,
+      subtitle,
+      kicker: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
+      summaryCards: [
+        { label: isPt ? "Total de Células" : "Total Cells", value: rows[rows.length - 1][1] },
+        { label: isPt ? "Submeteram" : "Submitted", value: rows[rows.length - 1][2] },
+        { label: isPt ? "Não Submeteram" : "Did Not Submit", value: rows[rows.length - 1][3] },
+        { label: "FT", value: rows[rows.length - 1][4] }
+      ],
+      headers,
+      rows,
+      isPt
+    });
+    window.CEReportVisualizer.open({
+      title,
+      subtitle,
+      pagesHtml,
+      onExportPdf: () => true,
+      onExportExcel: async () => {
+        try {
+          const xlsx = window.XLSX || await window.CELazyVendor?.ensureXlsx?.();
+          if (!xlsx?.utils?.aoa_to_sheet || !xlsx?.writeFile) throw new Error("Excel export library unavailable");
+          const worksheet = xlsx.utils.aoa_to_sheet([[title], [subtitle], [], headers, ...rows]);
+          worksheet["!cols"] = [
+            { wch: 36 }, { wch: 18 }, { wch: 14 }, { wch: 18 }, { wch: 10 }
+          ];
+          const workbook = xlsx.utils.book_new();
+          xlsx.utils.book_append_sheet(workbook, worksheet, isPt ? "Resumo por Grupo" : "Group Summary");
+          const safeChurch = String(churchName(st.churchId) || "church").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+          xlsx.writeFile(workbook, `weekly-cell-summary-${safeChurch}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+        } catch (error) {
+          console.error("[Weekly cell summary] Excel export failed", error);
+          showToast(isPt ? "Não foi possível gerar o ficheiro Excel." : "Could not generate the Excel file.", "danger");
+        }
+      },
+      isPt
+    });
+    return;
+  }
   const churchSoulsScopeBtn = event.target.closest("[data-church-souls-scope]");
   if (churchSoulsScopeBtn) {
     churchReportPageState.soulsScope = churchSoulsScopeBtn.dataset.churchSoulsScope || "group";
@@ -78776,7 +79037,8 @@ function mapAccountToDashboardUser(account) {
   }
 
   const isSuperAdmin = role === "Super Admin" || role === "Main Pastor" || role === "Group Pastor";
-  const isAngelicaAlec = email === "alec@embaixadadecristo.org" || account.id === "bd91b99f-362f-4eb1-8e5c-c4b125065c8b";
+  const isAngelicaAlec = isAngelicaAlecAccount({ ...fromState, ...account });
+  const isChurchScopedAngelica = isAngelicaAlec && role !== "Super Admin" && role !== "Main Pastor";
   if (isAngelicaAlec && role !== "Super Admin" && role !== "Main Pastor") {
     role = "ALEC Manager";
   }
@@ -78786,10 +79048,9 @@ function mapAccountToDashboardUser(account) {
     !isEduardaAccount &&
     fromState?.can_view_all_churches !== true
   );
-  const isNational = isChurchScopedCellHead
+  const isNational = (isChurchScopedCellHead || isChurchScopedAngelica)
     ? false
     : Boolean(
-        isAngelicaAlec ||
         account.can_view_all_churches === true ||
         account.metadata?.can_view_all_churches === true ||
         fromState?.can_view_all_churches === true ||
@@ -78829,8 +79090,8 @@ function mapAccountToDashboardUser(account) {
     is_church_pastor: Boolean(account.is_church_pastor ?? fromState?.is_church_pastor ?? (role === "Church Pastor")),
     is_local_church_head: Boolean(account.is_local_church_head ?? fromState?.is_local_church_head ?? (role === "Church Pastor")),
     can_view_all_churches: isNational,
-    scope: isChurchScopedCellHead ? "church" : ((isCellHead || isAngelicaAlec || isNational) ? "all" : (account.scope || account.metadata?.scope || fromState?.scope)),
-    default_scope: isChurchScopedCellHead ? "church" : ((isCellHead || isAngelicaAlec || isNational) ? "all" : (account.default_scope || fromState?.default_scope)),
+    scope: isChurchScopedCellHead || isChurchScopedAngelica ? "church" : ((isCellHead || isNational) ? "all" : (account.scope || account.metadata?.scope || fromState?.scope)),
+    default_scope: isChurchScopedCellHead || isChurchScopedAngelica ? "church" : ((isCellHead || isNational) ? "all" : (account.default_scope || fromState?.default_scope)),
     staff_id: account.staff_id || fromState?.staff_id,
     auth_user_id: account.auth_user_id || null,
     permissions: isChurchScopedCellHead && Array.isArray(fromState?.permissions) && fromState.permissions.length
@@ -88173,6 +88434,11 @@ document.addEventListener("click", (event) => {
   const weeklyLevelBtn = event.target.closest("[data-weekly-cell-report-level]");
   if (weeklyLevelBtn) {
     weeklyCellReportPageState.level = weeklyLevelBtn.dataset.weeklyCellReportLevel;
+    if (weeklyCellReportPageState.level === "church_groups") {
+      weeklyCellReportPageState.cellGroupId = "";
+      weeklyCellReportPageState.cellId = "";
+      weeklyCellReportPageState.submissionStatus = "";
+    }
     if (activeRoute === "cellReceivedReports" || activeRoute === "cellWeeklyReport") renderCellMinistry("receivedReports");
     return;
   }
@@ -88220,6 +88486,14 @@ document.addEventListener("click", (event) => {
       if (st.level === "church") {
         headers = [isPtExp ? "Igreja" : "Church", isPtExp ? "Células Submetidas" : "Cells Submitted", isPtExp ? "Em Falta" : "Missing", isPtExp ? "Estado" : "Status", "ATT", "FT", "NC", isPtExp ? "Oferta" : "Offering"];
         rows = compliance.visibleChurchRows.map((c) => [c.churchName, `${c.submittedCellsCount}/${c.totalCellsCount || c.submittedCellsCount}`, c.missingCellsCount, c.hasSubmitted ? submittedLabel : missingLabel, c.att, c.ft, c.nc, c.offering]);
+      } else if (st.level === "church_groups") {
+        if (!st.churchId) {
+          showToast(isPtExp ? "Seleccione uma igreja antes de exportar este resumo." : "Select a church before exporting this summary.", "warning");
+          return;
+        }
+        headers = [isPtExp ? "Grupo de Células" : "Cell Group", isPtExp ? "Total de Células" : "Total Cells", isPtExp ? "Submeteram" : "Submitted", isPtExp ? "Não Submeteram" : "Did Not Submit", "FT"];
+        rows = compliance.visibleGroupRows.map((g) => [g.gname, g.totalCellsInGroup, g.submittedCellsCount, g.missingCellsCount, Number(g.ft || 0) + Number(g.nc || 0)]);
+        rows.push([isPtExp ? "Total" : "Total", rows.reduce((sum, r) => sum + Number(r[1] || 0), 0), rows.reduce((sum, r) => sum + Number(r[2] || 0), 0), rows.reduce((sum, r) => sum + Number(r[3] || 0), 0), rows.reduce((sum, r) => sum + Number(r[4] || 0), 0)]);
       } else if (st.level === "group") {
         headers = [isPtExp ? "Grupo de Célula" : "Cell Group", isPtExp ? "Data" : "Date", isPtExp ? "Células Submetidas" : "Cells Submitted", isPtExp ? "Em Falta" : "Missing", isPtExp ? "Estado" : "Status", "ATT", "FT", "NC", isPtExp ? "Oferta" : "Offering"];
         rows = compliance.visibleGroupRows.map((g) => [g.gname, g.data || "—", `${g.submittedCellsCount}/${g.totalCellsInGroup || g.submittedCellsCount}`, g.missingCellsCount, g.hasSubmitted ? submittedLabel : missingLabel, g.att, g.ft, g.nc, g.offering]);
@@ -88264,6 +88538,10 @@ document.addEventListener("click", (event) => {
       const compliance = computeWeeklyCellComplianceData(st);
       const submittedLabel = isPtPdf ? "Submetido" : "Submitted";
       const missingLabel = isPtPdf ? "Não Submeteu" : "Did Not Submit";
+      if (st.level === "church_groups" && !st.churchId) {
+        showToast(isPtPdf ? "Seleccione uma igreja antes de imprimir este resumo." : "Select a church before printing this summary.", "warning");
+        return;
+      }
       const chartsRowEl = document.getElementById("weeklyCellReportsChartsRow");
       const chartCardsHtml = chartsRowEl
         ? Array.from(chartsRowEl.querySelectorAll(".chart-card")).map((card) => {
@@ -88272,13 +88550,21 @@ document.addEventListener("click", (event) => {
             return `<div class="pdf-chart-box"><div class="pdf-chart-title">${escapeHtml(title)}</div><div class="pdf-chart-svg">${svgEl ? svgEl.outerHTML : ""}</div></div>`;
           }).join("")
         : "";
-      const rowsHtml = [
-        ...compliance.visibleSubmittedCells.map((r) => `<tr><td>${escapeHtml(String(r.meeting_date || r.data_do_culto || r.created_at || "").slice(0, 10) || "—")}</td><td class="bold">${escapeHtml(r.celula || r.cell_name || "—")}</td><td>${escapeHtml(r.cell_group_name || "—")}</td><td>${escapeHtml(r.nome_do_lider || r.submetido_por || "—")}</td><td>${escapeHtml(submittedLabel)}</td><td class="num">${Number(r.att || 0)}</td><td class="num">${Number(r.ft || 0)}</td><td class="num">${Number(r.nc || 0)}</td></tr>`),
-        ...compliance.visibleMissingCells.map((m) => `<tr><td>—</td><td class="bold">${escapeHtml(m.celula)}</td><td>${escapeHtml(m.cell_group_name || "—")}</td><td>${escapeHtml(m.nome_do_lider || "—")}</td><td>${escapeHtml(missingLabel)}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>`)
-      ].join("");
+      const weeklyHeaders = st.level === "church_groups"
+        ? [isPtPdf ? "Grupo de Células" : "Cell Group", isPtPdf ? "Total de Células" : "Total Cells", isPtPdf ? "Submeteram" : "Submitted", isPtPdf ? "Não Submeteram" : "Did Not Submit", "FT"]
+        : [isPtPdf ? "Data" : "Date", isPtPdf ? "Célula" : "Cell", isPtPdf ? "Grupo" : "Group", isPtPdf ? "Líder" : "Leader", isPtPdf ? "Estado" : "Status", "ATT", "FT", "NC"];
+      const weeklyRows = st.level === "church_groups"
+        ? compliance.visibleGroupRows.map((g) => [g.gname, Number(g.totalCellsInGroup || 0), Number(g.submittedCellsCount || 0), Number(g.missingCellsCount || 0), Number(g.ft || 0) + Number(g.nc || 0)])
+        : [
+            ...compliance.visibleSubmittedCells.map((r) => [String(r.meeting_date || r.data_do_culto || r.created_at || "").slice(0, 10) || "—", r.celula || r.cell_name || "—", r.cell_group_name || "—", r.nome_do_lider || r.submetido_por || "—", submittedLabel, Number(r.att || 0), Number(r.ft || 0), Number(r.nc || 0)]),
+            ...compliance.visibleMissingCells.map((m) => ["—", m.celula, m.cell_group_name || "—", m.nome_do_lider || "—", missingLabel, 0, 0, 0])
+          ];
+      if (st.level === "church_groups") weeklyRows.push([isPtPdf ? "Total" : "Total", weeklyRows.reduce((s, r) => s + r[1], 0), weeklyRows.reduce((s, r) => s + r[2], 0), weeklyRows.reduce((s, r) => s + r[3], 0), weeklyRows.reduce((s, r) => s + r[4], 0)]);
+      const rowsHtml = weeklyRows.map((row) => `<tr>${row.map((cell, index) => `<td${index > 0 ? ' class="num"' : ""}>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("");
+      const weeklyTitle = st.level === "church_groups" ? `${isPtPdf ? "Resumo Semanal por Grupo" : "Weekly Summary by Group"} — ${churchName(st.churchId)}` : (isPtPdf ? "Relatórios Semanais de Células" : "Weekly Cell Reports");
       const win = window.open("", "_blank");
       if (win) {
-        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${isPtPdf ? "Relatórios Semanais de Células" : "Weekly Cell Reports"} — PDF</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;font-size:11px}h1{color:#0b1f3f;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#0b1f3f;color:#facc15;padding:6px;text-align:left}td{padding:5px 6px;border-bottom:1px solid #e2e8f0}.num{text-align:right}.bold{font-weight:700}.charts{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;margin:12px 0}.pdf-chart-box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.pdf-chart-title{font-weight:700;margin-bottom:6px}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Christ Embassy Mozambique — ${isPtPdf ? "Relatórios Semanais de Células" : "Weekly Cell Reports"}</h1><div class="charts">${chartCardsHtml}</div><table><thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Célula" : "Cell"}</th><th>${isPtPdf ? "Grupo" : "Group"}</th><th>${isPtPdf ? "Líder" : "Leader"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">ATT</th><th class="num">FT</th><th class="num">NC</th></tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=()=>window.print();</script></body></html>`);
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(weeklyTitle)} — PDF</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;font-size:11px}h1{color:#0b1f3f;margin:0 0 8px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#0b1f3f;color:#facc15;padding:6px;text-align:left}td{padding:5px 6px;border-bottom:1px solid #e2e8f0}.num{text-align:right}.bold{font-weight:700}.charts{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;margin:12px 0}.pdf-chart-box{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.pdf-chart-title{font-weight:700;margin-bottom:6px}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Christ Embassy Mozambique — ${escapeHtml(weeklyTitle)}</h1>${st.level === "church_groups" ? "" : `<div class="charts">${chartCardsHtml}</div>`}<table><thead><tr>${weeklyHeaders.map((header, index) => `<th${index > 0 ? ' class="num"' : ""}>${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table><script>window.onload=()=>window.print();</script></body></html>`);
         win.document.close();
       }
     } finally {
@@ -89455,6 +89741,7 @@ document.addEventListener("change", (event) => {
     weeklyCellReportPageState.cellGroupId = form.querySelector('[name="cellGroupId"]')?.value || "";
     weeklyCellReportPageState.cellId = form.querySelector('[name="cellId"]')?.value || "";
     weeklyCellReportPageState.submissionStatus = form.querySelector('[name="submissionStatus"]')?.value || "";
+    weeklyCellReportPageState.groupOrderBy = form.querySelector('[name="groupOrderBy"]')?.value || "name_asc";
     if (activeRoute === "cellReceivedReports" || activeRoute === "cellWeeklyReport") renderCellMinistry("receivedReports");
     return;
   }

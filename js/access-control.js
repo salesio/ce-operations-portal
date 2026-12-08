@@ -1148,8 +1148,16 @@
   }
 
   function canViewRoute(user, route) {
+    if (["cellReceivedReports", "cellWeeklyReport"].includes(route) && isCellReportSubmitterRole(user)) return false;
     const module = routeToModule(route);
     return resolveModuleAccess(user, module).can_view;
+  }
+
+  function isCellReportSubmitterRole(user) {
+    if (!user) return false;
+    const role = normalizeRoleKey(user.role || user.role_name || user.metadata?.role_name || user.metadata?.role || "");
+    return ["Cell Leader", "Cell Assistant", "Cell Follow-up Head", "Cell Group Leader", "Cell Group Assistant", "Cell Group Follow-up Director"].includes(role) ||
+      String(user.role_id || "").toLowerCase() === "fe947228-39a1-4d1a-a483-750070fb3c26";
   }
 
   function canViewModule(user, module) {
@@ -1426,6 +1434,9 @@
         access: { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false },
         sensitive: false
       };
+    }
+    if (["cellReceivedReports", "cellWeeklyReport"].includes(route) && isCellReportSubmitterRole(user)) {
+      return { route, module: routeToModule(route), visible: false, locked: true, access: emptyAccess(), sensitive: false };
     }
     const module = routeToModule(route);
     const access = resolveModuleAccess(user, module);
