@@ -3492,7 +3492,8 @@ const CELL_NAV = {
         ["cellAlecOverview", "cellAlecOverview"],
         ["cellAlecRegistration", "alecRegistration"],
         ["cellAlecScores", "alecScores"],
-        ["cellAlecReports", "cellAlecReports"]
+        ["cellAlecReports", "cellAlecReports"],
+        ["cellChurchReports", "churchReports"]
       ]
     },
     {
@@ -3517,7 +3518,6 @@ const CELL_NAV = {
         ["cellCellsList", "cellCellsList"],
         ["cellMembers", "members"],
         ["cellLeadersRoute", "cellLeaders"],
-        ["cellChurchReports", "churchReports"],
         ["cellFinalValidation", "finalValidation"],
         ["cellConsolidation", "consolidation"]
       ]
@@ -18500,6 +18500,7 @@ function renderShell() {
     if (isClarissaDual) ensurePastoraClarissaChurchScope(activeUser);
     const hqDutiesExpanded = isSidebarGroupExpanded("pastoralHqDutiesGroup") !== false;
     const cellMinistryExpanded = isSidebarGroupExpanded("pastoralCellMinistryGroup");
+    const alecExpanded = isSidebarGroupExpanded("pastoralAlecGroup");
     const ministryExpanded = isSidebarGroupExpanded("pastoralMinistryGroup");
     const financeExpanded = isSidebarGroupExpanded("pastoralFinanceGroup");
     const dispatchExpanded = isSidebarGroupExpanded("pastoralDispatchGroup");
@@ -18549,6 +18550,20 @@ function renderShell() {
             <button type="button" class="nav-item-btn ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports" title="${isPt ? "Relatórios de Células" : "Cell Reports"}">
               <i class="bi bi-journal-check"></i><span>${isPt ? "Relatórios de Células" : "Cell Reports"}</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-group ${alecExpanded ? "is-expanded" : ""}" data-nav-group="pastoralAlecGroup">
+        <button type="button" class="nav-group-toggle" aria-expanded="${alecExpanded}" aria-label="${L("navGroupToggle")}: ALEC">
+          <span>ALEC</span>
+          <i class="bi bi-chevron-down nav-group-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="nav-group-body">
+          <div class="nav-group-body-inner">
+            <button type="button" class="nav-item-btn ${activeRoute === "cellAlecReports" ? "active" : ""}" data-route="cellAlecReports" title="${isPt ? "ALEC — Formação de Líderes" : "ALEC Leadership"}">
+              <i class="bi bi-award"></i><span>${isPt ? "ALEC" : "ALEC Reports"}</span>
+            </button>
             <button type="button" class="nav-item-btn ${activeRoute === "cellChurchReports" ? "active" : ""}" data-route="cellChurchReports" title="${isPt ? "Relatórios de Culto" : "Church Reports"}">
               <i class="bi bi-building-check"></i><span>${isPt ? "Relatórios de Culto" : "Church Reports"}</span>
             </button>
@@ -18568,9 +18583,6 @@ function renderShell() {
             </button>
             <button type="button" class="nav-item-btn ${activeRoute === "foundation" ? "active" : ""}" data-route="foundation" title="${isPt ? "Escola de Fundação" : "Foundation School"}">
               <i class="bi bi-mortarboard"></i><span>${isPt ? "Escola de Fundação" : "Foundation School"}</span>
-            </button>
-            <button type="button" class="nav-item-btn ${activeRoute === "cellAlecReports" ? "active" : ""}" data-route="cellAlecReports" title="${isPt ? "ALEC — Formação de Líderes" : "ALEC Leadership"}">
-              <i class="bi bi-award"></i><span>ALEC</span>
             </button>
             <button type="button" class="nav-item-btn ${activeRoute === "fevo" || activeRoute.startsWith("fevo") ? "active" : ""}" data-route="fevo" title="${isPt ? "F.E.V.O — Evangelismo & Visitação" : "F.E.V.O Teams"}">
               <i class="bi bi-fire"></i><span>F.E.V.O</span>
