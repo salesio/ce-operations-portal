@@ -666,6 +666,9 @@
 
   function openPastorAgendaForm(id) {
     var item = id ? itemById(id) : null;
+    var existingDays = String((item && item.recurrence_rule) || "")
+      .match(/BYDAY=([^;]+)/);
+    existingDays = existingDays ? existingDays[1].split(",") : [];
     var members = (window.state && window.state.members) || [];
     var cells = (window.state && window.state.cells) || [];
     var groups = (window.state && window.state.cellGroups) || [];
@@ -679,8 +682,8 @@
       })
       .join("");
     var modal =
-      '<div class="pa-modal-backdrop" id="paFormModal">' +
-        '<div class="pa-modal">' +
+      '<div class="pa-modal-backdrop" id="paFormModal" onclick="window.closePastorAgendaForm(event)">' +
+        '<div class="pa-modal" onclick="event.stopPropagation()">' +
           '<div class="pa-modal-head"><h2>' + (item ? t("Editar compromisso", "Edit item") : t("Novo compromisso", "New item")) + "</h2>" +
             '<button type="button" class="pa-close" onclick="window.closePastorAgendaForm()"><i class="bi bi-x-lg"></i></button></div>' +
           '<form id="paForm" onsubmit="window.submitPastorAgendaForm(event)">' +
@@ -732,10 +735,12 @@
                 [["", t("Não repete", "Does not repeat")], ["weekly", t("Todas as semanas", "Every week")], ["daily", t("Todos os dias", "Every day")]]
                   .map(function (r) { return '<option value="' + r[0] + '"' + (item && /WEEKLY/i.test(item.recurrence_rule || "") && r[0] === "weekly" ? " selected" : "") + ">" + r[1] + "</option>"; })
                   .join("") + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Dias da semana", "Weekdays") + '</span><select id="pa-weekdays" multiple size="4">' +
+              '<div class="pa-field"><span>' + t("Dias da semana", "Weekdays") + '</span><div class="pa-weekdays">' +
                 [["MO", t("Seg", "Mon")], ["TU", t("Ter", "Tue")], ["WE", t("Qua", "Wed")], ["TH", t("Qui", "Thu")], ["FR", t("Sex", "Fri")], ["SA", t("Sáb", "Sat")], ["SU", t("Dom", "Sun")]]
-                  .map(function (d) { return '<option value="' + d[0] + '">' + d[1] + "</option>"; })
-                  .join("") + "</select></label>" +
+                  .map(function (d) {
+                    return '<label class="pa-weekday"><input type="checkbox" name="pa-weekday" value="' + d[0] + '"' + (existingDays.indexOf(d[0]) >= 0 ? " checked" : "") + "><span>" + d[1] + "</span></label>";
+                  })
+                  .join("") + "</div></div>" +
               '<label class="pa-field"><span>' + t("Repetir até", "Repeat until") + '</span><input type="date" id="pa-until" value="' + escapeAttr(item && item.recurrence_until ? item.recurrence_until : "") + '"></label>' +
               '<label class="pa-field pa-span-2"><span>' + t("Descrição", "Description") + '</span><textarea id="pa-description" rows="3" maxlength="1000">' + escapeHtml(item ? item.description || "" : "") + "</textarea></label>" +
               '<label class="pa-field pa-span-2"><span>' + t("Notas", "Notes") + '</span><textarea id="pa-notes" rows="2" maxlength="1000">' + escapeHtml(item ? item.notes || "" : "") + "</textarea></label>" +
@@ -749,7 +754,8 @@
     document.body.insertAdjacentHTML("beforeend", modal);
   }
 
-  function closePastorAgendaForm() {
+  function closePastorAgendaForm(event) {
+    if (event && event.target !== event.currentTarget) return;
     var el = document.getElementById("paFormModal");
     if (el) el.remove();
   }
@@ -785,7 +791,7 @@
     var programId = (document.getElementById("pa-program") || {}).value || "";
     var repeat = (document.getElementById("pa-repeat") || {}).value || "";
     var weekdays = Array.prototype.slice
-      .call((document.getElementById("pa-weekdays") || {}).selectedOptions || [])
+      .call(document.querySelectorAll('input[name="pa-weekday"]:checked'))
       .map(function (option) { return option.value; });
     var until = (document.getElementById("pa-until") || {}).value || "";
     var recurrence = "";
@@ -864,8 +870,8 @@
     var existing = document.getElementById("paDialog");
     if (existing) existing.remove();
     var html =
-      '<div class="pa-modal-backdrop" id="paDialog">' +
-        '<div class="pa-modal pa-modal-sm">' +
+      '<div class="pa-modal-backdrop" id="paDialog" onclick="if(event.target===this)this.remove()">' +
+        '<div class="pa-modal pa-modal-sm" onclick="event.stopPropagation()">' +
           '<div class="pa-modal-head"><h2>' + escapeHtml(options.title) + "</h2>" +
             '<button type="button" class="pa-close" onclick="document.getElementById(\'paDialog\').remove()"><i class="bi bi-x-lg"></i></button></div>' +
           '<div class="pa-dialog-body">' +
@@ -909,6 +915,13 @@
     var el = document.getElementById("paDialog");
     if (el) el.remove();
   }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    closePastorAgendaForm();
+    closePastorAgendaDrawer();
+    closeDialog();
+  });
 
   function actorPayload() {
     return { decided_by: userId(), decided_by_name: userName(), last_changed_by: userId(), last_changed_by_name: userName() };
@@ -1113,7 +1126,7 @@
       ".pa-loading,.pa-error{padding:14px;border-radius:10px}.pa-error{background:#fde4e4;color:#a11f1f}.pa-loading{color:var(--pa-muted)}" +
       ".pa-flag{font-size:.7rem;background:#f0e6ff;color:#5b2ea6;border-radius:999px;padding:1px 7px;margin-left:4px}" +
       ".pa-drawer-backdrop,.pa-modal-backdrop{position:fixed;inset:0;background:rgba(15,20,30,.45);z-index:1350;display:flex;justify-content:flex-end}" +
-      ".pa-drawer{width:min(520px,100%);height:100%;overflow:auto;background:#fff;padding:20px;box-shadow:-8px 0 30px rgba(0,0,0,.15)}" +
+      ".pa-drawer{width:min(520px,100%);height:100%;overflow:auto;background:#fff;color:#1f2430;padding:20px;box-shadow:-8px 0 30px rgba(0,0,0,.15)}" +
       ".pa-drawer-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}" +
       ".pa-drawer-kicker{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--pa-muted)}" +
       ".pa-drawer-title{font-size:1.3rem;font-weight:700;margin:2px 0 0}" +
@@ -1129,18 +1142,23 @@
       ".pa-timeline-dot{width:9px;height:9px;border-radius:50%;background:var(--pa-gold);margin-top:6px;flex:none}" +
       ".pa-drawer-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;padding-top:14px;border-top:1px solid var(--pa-line)}" +
       ".pa-modal-backdrop{align-items:center;justify-content:center;padding:16px}" +
-      ".pa-modal{background:#fff;border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}" +
+      ".pa-modal{background:#fff;color:#1f2430;color-scheme:light;border-radius:14px;width:min(760px,100%);max-height:92vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}" +
       ".pa-modal-sm{width:min(460px,100%)}" +
       ".pa-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}" +
       ".pa-modal-head h2{font-size:1.15rem;font-weight:700;margin:0}" +
       ".pa-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}" +
       ".pa-field{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600;color:var(--pa-muted)}" +
-      ".pa-field input,.pa-field select,.pa-field textarea{border:1px solid var(--pa-line);border-radius:8px;padding:8px 10px;font-weight:400;color:var(--pa-ink);background:#fff}" +
+      ".pa-field input,.pa-field select,.pa-field textarea{border:1px solid var(--pa-line);border-radius:8px;padding:8px 10px;font-weight:400;color:#1f2430 !important;background:#fff !important;color-scheme:light}" +
+      ".pa-field input::placeholder,.pa-field textarea::placeholder{color:#9ca3af}" +
+      ".pa-field select option{color:#1f2430;background:#fff}" +
       ".pa-field.pa-check{flex-direction:row;align-items:center;gap:8px}" +
       ".pa-span-2{grid-column:span 2}" +
       ".pa-dialog-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}" +
       ".pa-dialog-body .pa-field:only-child,.pa-dialog-body .pa-span-2{grid-column:span 2}" +
-      ".pa-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}" +
+      ".pa-modal-actions{position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;gap:8px;margin-top:16px;padding:12px 0;background:#fff;border-top:1px solid var(--pa-line);box-shadow:0 -10px 14px rgba(255,255,255,.95)}" +
+      ".pa-weekdays{display:flex;flex-wrap:wrap;gap:6px}" +
+      ".pa-weekday{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--pa-line);border-radius:999px;padding:4px 10px;font-size:.8rem;font-weight:600;color:#374151;background:#fff;cursor:pointer}" +
+      ".pa-weekday input{accent-color:#c9a227;margin:0}" +
       ".pa-conflict{background:#fff4d6;color:#8a5c00;border-radius:8px;padding:10px;margin-top:12px;font-size:.85rem}" +
       ".pa-muted{color:var(--pa-muted)}" +
       ".pa-month{background:#fff;border:1px solid var(--pa-line);border-radius:12px;padding:12px}" +
