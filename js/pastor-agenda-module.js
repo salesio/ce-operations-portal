@@ -1174,8 +1174,8 @@
       "@media(max-width:720px){.pa-form-grid,.pa-dialog-body{grid-template-columns:1fr}.pa-span-2{grid-column:span 1}.pa-card{flex-direction:column;gap:6px}.pa-card-time{flex-direction:row;gap:8px}.pa-detail-list div{grid-template-columns:1fr}}" +
       // Theme layer: the app switches data-theme on <html> (dark by default).
       // Dialogs are appended to <body>, outside .pa-module, so tokens live here.
-      ":root{--pa-surface:#fff;--pa-surface-2:#f6f7f9;--pa-text:#202124;--pa-text-muted:#5f6368;--pa-border:#dadce0;--pa-hover:#f1f3f4;--pa-accent:#c9a227;--pa-accent-soft:#fdf6e3;--pa-accent-text:#7a5d00;--pa-accent-contrast:#101828;--pa-input:#fff;--pa-danger:#b3261e;--pa-danger-soft:#fce8e6}" +
-      "html[data-theme='dark']{--pa-surface:#0f1b2d;--pa-surface-2:#14233a;--pa-text:#e8edf5;--pa-text-muted:#9aa7b8;--pa-border:rgba(255,255,255,.14);--pa-hover:#182a44;--pa-accent:#d4af37;--pa-accent-soft:rgba(212,175,55,.16);--pa-accent-text:#f0d98a;--pa-accent-contrast:#101828;--pa-input:#0b1526;--pa-danger:#f2857d;--pa-danger-soft:rgba(179,38,30,.22)}" +
+      ":root{--pa-surface:#fff;--pa-surface-2:#f6f7f9;--pa-text:#202124;--pa-text-muted:#5f6368;--pa-border:#cbd5e1;--pa-hover:#f1f3f4;--pa-accent:#c9a227;--pa-accent-soft:#fdf6e3;--pa-accent-text:#7a5d00;--pa-accent-contrast:#101828;--pa-input:#fff;--pa-danger:#b3261e;--pa-danger-soft:#fce8e6;--pa-focus-ring:rgba(201,162,39,.18)}" +
+      "html[data-theme='dark']{--pa-surface:#0f1b2d;--pa-surface-2:#14233a;--pa-text:#e2e8f0;--pa-text-muted:#94a3b8;--pa-border:rgba(255,255,255,.12);--pa-hover:#182a44;--pa-accent:#d4af37;--pa-accent-soft:rgba(212,175,55,.16);--pa-accent-text:#f0d98a;--pa-accent-contrast:#101828;--pa-input:rgba(255,255,255,.04);--pa-danger:#f2857d;--pa-danger-soft:rgba(179,38,30,.22);--pa-focus-ring:rgba(234,179,8,.18)}" +
       ".pa-module{color:var(--pa-text)}" +
       ".pa-title,.pa-card-title,.pa-drawer-title,.pa-modal-head h2,.pa-section-title,.pa-kpi-value{color:var(--pa-text)}" +
       ".pa-subtitle,.pa-day-title,.pa-muted,.pa-note,.pa-card-meta,.pa-kpi-label,.pa-month-more,.pa-month-number{color:var(--pa-text-muted)}" +
@@ -1204,7 +1204,8 @@
       ".pa-detail-list dd{color:var(--pa-text)}" +
       ".pa-list,.pa-timeline{color:var(--pa-text)}" +
       ".pa-field{color:var(--pa-text-muted)}" +
-      ".pa-field input,.pa-field select,.pa-field textarea{background:var(--pa-input) !important;color:var(--pa-text) !important;border-color:var(--pa-border) !important}" +
+      ".pa-field input,.pa-field select,.pa-field textarea{background:var(--pa-input) !important;color:var(--pa-text) !important;border:1px solid var(--pa-border) !important;border-radius:12px !important;padding:9px 12px !important;box-shadow:none}" +
+      ".pa-field input:focus,.pa-field select:focus,.pa-field textarea:focus{outline:0;border-color:var(--pa-accent) !important;box-shadow:0 0 0 3px var(--pa-focus-ring) !important}" +
       ".pa-field input::placeholder,.pa-field textarea::placeholder{color:var(--pa-text-muted)}" +
       ".pa-field select option{background:var(--pa-input);color:var(--pa-text)}" +
       ".pa-weekday{background:var(--pa-surface);border-color:var(--pa-border);color:var(--pa-text)}" +
