@@ -104,7 +104,7 @@
     try {
       var ac = window.CEAccessControl;
       if (ac && typeof ac.canPerformAction === "function") {
-        return !!ac.canPerformAction("pastorAgenda", action);
+        return !!ac.canPerformAction(activeUser(), "pastorAgenda", action);
       }
     } catch (_) {}
     var role = String(
