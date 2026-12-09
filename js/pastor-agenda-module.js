@@ -1204,7 +1204,12 @@
       ".pa-detail-list dd{color:var(--pa-text)}" +
       ".pa-list,.pa-timeline{color:var(--pa-text)}" +
       ".pa-field{color:var(--pa-text-muted)}" +
-      ".pa-field input,.pa-field select,.pa-field textarea{background:var(--pa-input) !important;color:var(--pa-text) !important;border:1px solid var(--pa-border) !important;border-radius:12px !important;padding:9px 12px !important;box-shadow:none}" +
+      ".pa-field input,.pa-field select,.pa-field textarea{background:var(--pa-input) !important;color:var(--pa-text) !important;border:1px solid var(--pa-border) !important;border-radius:12px !important;padding:9px 12px !important;box-shadow:none;color-scheme:light}" +
+      "html[data-theme='dark'] .pa-field input,html[data-theme='dark'] .pa-field select,html[data-theme='dark'] .pa-field textarea{color-scheme:dark}" +
+      ".pa-field select option{background:#fff !important;color:#0f172a !important}" +
+      "html[data-theme='dark'] .pa-field select option{background:#0b1322 !important;color:#f8fafc !important}" +
+      ".pa-field select option:checked{background:var(--pa-accent-soft) !important;color:var(--pa-accent-text) !important}" +
+      ".pa-field select optgroup{background:var(--pa-surface) !important;color:var(--pa-text-muted) !important;font-weight:700}" +
       ".pa-field input:focus,.pa-field select:focus,.pa-field textarea:focus{outline:0;border-color:var(--pa-accent) !important;box-shadow:0 0 0 3px var(--pa-focus-ring) !important}" +
       ".pa-field input::placeholder,.pa-field textarea::placeholder{color:var(--pa-text-muted)}" +
       ".pa-field select option{background:var(--pa-input);color:var(--pa-text)}" +
