@@ -5,6 +5,7 @@
 
 ## Pastoral Care
 - First Timers · Follow-Up · Foundation School · Sacraments · Counseling
+- **Gabinete Pastoral:** Agenda do Pastor (aprovação pastoral, recorrência, exceções)
 
 ## Departments
 - Cell Leadership (parent nav) · F.E.V.O · Finance · Partnerships · Programs · Media · Requisitions · Venue & Inventory · Prison Ministry · Ministry Materials

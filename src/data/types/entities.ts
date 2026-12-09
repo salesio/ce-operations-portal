@@ -4082,6 +4082,114 @@ export interface ProgramReport {
   updated_at?: IsoDate | IsoDateTime;
 }
 
+// ---------------------------------------------------------------------------
+// Pastor's Agenda / Gabinete Pastoral
+// ---------------------------------------------------------------------------
+
+/**
+ * One entry in the Group Pastor's agenda. A recurring series is a single row
+ * with `recurrence_rule`; per-occurrence changes live in
+ * `PastorAgendaException` so the series is never duplicated.
+ */
+export interface PastorAgendaItem {
+  id: EntityId;
+  church_id?: EntityId | null;
+  church_name?: string | null;
+  item_type?: string | null;
+  title?: string | null;
+  description?: string | null;
+  location?: string | null;
+  start_at?: IsoDateTime | null;
+  end_at?: IsoDateTime | null;
+  all_day?: boolean | null;
+  audience_kind?: string | null;
+  member_id?: EntityId | null;
+  member_name?: string | null;
+  cell_id?: EntityId | null;
+  cell_name?: string | null;
+  cell_group_id?: EntityId | null;
+  cell_group_name?: string | null;
+  target_church_id?: EntityId | null;
+  target_church_name?: string | null;
+  program_id?: EntityId | null;
+  program_name?: string | null;
+  include_group_cells?: boolean | null;
+  expected_people?: number | null;
+  recurrence_rule?: string | null;
+  recurrence_until?: IsoDate | null;
+  series_id?: EntityId | null;
+  is_series_template?: boolean | null;
+  status?: string | null;
+  requested_by?: EntityId | null;
+  requested_by_name?: string | null;
+  decided_by?: EntityId | null;
+  decided_by_name?: string | null;
+  decided_at?: IsoDateTime | null;
+  decision_note?: string | null;
+  proposed_start_at?: IsoDateTime | null;
+  proposed_end_at?: IsoDateTime | null;
+  proposed_by?: EntityId | null;
+  proposed_by_name?: string | null;
+  proposed_at?: IsoDateTime | null;
+  last_changed_by?: EntityId | null;
+  last_changed_by_name?: string | null;
+  last_change_reason?: string | null;
+  notes?: string | null;
+  metadata?: Record<string, unknown> | null;
+  created_by?: EntityId | null;
+  created_by_name?: string | null;
+  updated_by?: EntityId | null;
+  updated_by_name?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+  updated_at?: IsoDate | IsoDateTime;
+}
+
+/** Person or group attending an agenda item (linked record or free text). */
+export interface PastorAgendaParticipant {
+  id: EntityId;
+  agenda_item_id?: EntityId | null;
+  member_id?: EntityId | null;
+  name?: string | null;
+  participant_role?: string | null;
+  headcount?: number | null;
+  phone?: string | null;
+  notes?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+  updated_at?: IsoDate | IsoDateTime;
+}
+
+/** Per-occurrence override of a recurring agenda series. */
+export interface PastorAgendaException {
+  id: EntityId;
+  series_id?: EntityId | null;
+  occurrence_start_at?: IsoDateTime | null;
+  action?: string | null;
+  new_start_at?: IsoDateTime | null;
+  new_end_at?: IsoDateTime | null;
+  note?: string | null;
+  created_by?: EntityId | null;
+  created_by_name?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+  updated_at?: IsoDate | IsoDateTime;
+}
+
+/** Append-only trail of decisions and date changes for an agenda item. */
+export interface PastorAgendaHistoryEntry {
+  id: EntityId;
+  agenda_item_id?: EntityId | null;
+  action?: string | null;
+  from_status?: string | null;
+  to_status?: string | null;
+  from_start_at?: IsoDateTime | null;
+  to_start_at?: IsoDateTime | null;
+  from_end_at?: IsoDateTime | null;
+  to_end_at?: IsoDateTime | null;
+  note?: string | null;
+  actor_user_id?: EntityId | null;
+  actor_name?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+}
+
 /** Map of collection names used by repositories / adapters. */
 export type EntityCollectionName =
   | "users"
@@ -4190,4 +4298,8 @@ export type EntityCollectionName =
   | "audit_logs"
   | "sensitive_access_events"
   | "system_events"
-  | "data_source_health_checks";
+  | "data_source_health_checks"
+  | "pastor_agenda_items"
+  | "pastor_agenda_participants"
+  | "pastor_agenda_exceptions"
+  | "pastor_agenda_history";

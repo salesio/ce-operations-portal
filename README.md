@@ -26,13 +26,14 @@ npm run test:public-cell-report   # smoke: public form wiring + createCellReport
 npm run test:finance-data         # smoke: finance records + verify public giving
 npm run test:partnerships-data    # smoke: partnership analytics rules
 npm run test:requisitions-data    # smoke: requisitions workflow + finance disbursement
+npm run test:pastor-agenda-data   # smoke: pastor agenda approval + recurrence + conflicts
 ```
 
 ### Data layer (progressive DB migration)
 
 The UI still uses **localStorage mock** for most modules. Typed adapters live under `src/data/`.
 
-**Pilots already on the data layer:** Churches, Members, First Timers, Follow-Up, Foundation School, Cell Ministry, Finance, Requisitions & Approvals, Venue & Inventory, Staff & HR, Users / Roles / Access Control / Audit, Media Department, Counseling / Aconselhamento, Sacraments / Sacramentos, F.E.V.O, Prison Ministry, Ministry Materials, Programs & Events, **Settings + Notification Center**  
+**Pilots already on the data layer:** Churches, Members, First Timers, Follow-Up, Foundation School, Cell Ministry, Finance, Requisitions & Approvals, Venue & Inventory, Staff & HR, Users / Roles / Access Control / Audit, Media Department, Counseling / Aconselhamento, Sacraments / Sacramentos, F.E.V.O, Prison Ministry, Ministry Materials, Programs & Events, **Settings + Notification Center**, **Pastor's Agenda / Gabinete Pastoral**  
 (`VITE_DATA_SOURCE=mock|local|api|supabase` — default `mock`).
 
 **Escola de Fundação (functional):** full tabs (overview → reports), 20+ teachers at HQ, delivery modes (in-person / online / home / prison), lesson sessions & attendance, online tests 1–7 (mock Forms; 20×6+10), soul winning (lesson 4), physical final exam + attachment prep, grading 40/60, audit log. No real Google API / scan app / Postgres yet.

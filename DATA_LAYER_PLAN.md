@@ -1732,3 +1732,13 @@ No operational repository is added or rerouted. Readiness scripts validate the f
 # Authenticated Cell Report Security Update
 
 The former anonymous-first Cell Report Form is now authenticated by default. `VITE_ENABLE_PUBLIC_CELL_REPORT=false`; the legacy form is demo/dev-only. Submissions use `submission_source=cell_leader_portal`, authenticated actor metadata, and an assignment-based `authorized_cell_id`. Repository bridges remain compatible and offerings continue as `Pending Finance Review` without automatic finance posting.
+
+# Pastor's Agenda / Gabinete Pastoral
+
+New module key `pastorAgenda` on the progressive data layer. It manages the Group Pastor's agenda with an explicit approval workflow (Pending → Approved / Reschedule Proposed / Rejected), recurring series with per-occurrence exceptions, and a history trail. The agenda manager can postpone, cancel or move items sooner after approval; the Pastor is notified in-app.
+
+- Collections: `pastor_agenda_items`, `pastor_agenda_participants`, `pastor_agenda_exceptions`, `pastor_agenda_history`.
+- Soft links only to Members, Cells, Cell Groups, Churches and Programs. No records are created in those modules, and no finance records are ever created.
+- Anonymous access is revoked; RLS uses `has_module_permission('pastorAgenda', ...)`, `current_user_church_id()` and privileged-role checks.
+- Migration: `supabase/migrations/0082_pastor_agenda.sql` (manual, staging-first).
+- See `PASTOR_AGENDA_MODULE_PLAN.md` and `npm run test:pastor-agenda-data`.

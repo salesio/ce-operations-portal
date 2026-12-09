@@ -277,6 +277,10 @@ const TEXT = {
     cellMinistry: "Ministério de Células",
     sacraments: "Sacramentos",
     programs: "D.O.P. (Geral)",
+    pastorOffice: "Gabinete Pastoral",
+    pastorAgenda: "Agenda do Pastor",
+    pastorAgendaApprovals: "Aprovações",
+    pastorAgendaHistory: "Histórico da Agenda",
     dopSchedules: "Escalas de Culto",
     dopAnnouncements: "Anúncios de Culto",
     dopEvents: "Conferências & Eventos",
@@ -1095,6 +1099,10 @@ const TEXT = {
     cellMinistry: "Cell Ministry",
     sacraments: "Sacraments",
     programs: "D.O.P. (General)",
+    pastorOffice: "Pastoral Office",
+    pastorAgenda: "Pastor's Agenda",
+    pastorAgendaApprovals: "Approvals",
+    pastorAgendaHistory: "Agenda History",
     dopSchedules: "Service Schedules",
     dopAnnouncements: "Announcements",
     dopEvents: "Conferences & Events",
@@ -3687,6 +3695,19 @@ const OUTREACH_TAB_ROUTES = new Set([
   "programs"
 ]);
 
+const PASTOR_AGENDA_NAV = {
+  parentKey: "pastorOffice",
+  label: "pastorOffice",
+  icon: "bi-calendar2-week",
+  routes: [
+    ["pastorAgenda", "bi-calendar3", "pastorAgenda"],
+    ["pastorAgendaApprovals", "bi-check2-square", "pastorAgendaApprovals"],
+    ["pastorAgendaHistory", "bi-clock-history", "pastorAgendaHistory"]
+  ]
+};
+
+const PASTOR_AGENDA_TAB_ROUTES = new Set(PASTOR_AGENDA_NAV.routes.map(([route]) => route));
+
 const MEDIA_NAV = {
   parentKey: "mediaHeader",
   label: "media",
@@ -3881,12 +3902,13 @@ function triggerScrollTabParallax(targetId) {
 }
 
 function isModuleTabRoute(route) {
-  return CELL_TAB_ROUTES.has(route) || FEVO_TAB_ROUTES.has(route) || FINANCE_TAB_ROUTES.has(route) || PARTNERSHIP_TAB_ROUTES.has(route) || REQUISITIONS_TAB_ROUTES.has(route) || VENUE_TAB_ROUTES.has(route) || OUTREACH_TAB_ROUTES.has(route) || MEDIA_TAB_ROUTES.has(route) || STAFF_HR_TAB_ROUTES.has(route) || FOUNDATION_TAB_ROUTES.has(route) || SACRAMENTS_TAB_ROUTES.has(route) || COUNSELING_TAB_ROUTES.has(route) || REPORTS_TAB_ROUTES.has(route) || route === "staffHrOverviewRoute";
+  return CELL_TAB_ROUTES.has(route) || FEVO_TAB_ROUTES.has(route) || FINANCE_TAB_ROUTES.has(route) || PARTNERSHIP_TAB_ROUTES.has(route) || REQUISITIONS_TAB_ROUTES.has(route) || VENUE_TAB_ROUTES.has(route) || OUTREACH_TAB_ROUTES.has(route) || MEDIA_TAB_ROUTES.has(route) || STAFF_HR_TAB_ROUTES.has(route) || FOUNDATION_TAB_ROUTES.has(route) || SACRAMENTS_TAB_ROUTES.has(route) || COUNSELING_TAB_ROUTES.has(route) || REPORTS_TAB_ROUTES.has(route) || PASTOR_AGENDA_TAB_ROUTES.has(route) || route === "staffHrOverviewRoute";
 }
 
 const NAV_GROUPS = [
   { key: "main", items: [["dashboard", "bi-speedometer2", "dashboard"], ["pastorPortal", "bi-diagram-3-fill", "pastorPortal"], ["churches", "bi-building", "churches"], ["members", "bi-people", "members"], ["pastorsDirectory", "bi-person-badge-fill", "pastorsDirectory"]] },
   { key: "pastoralCare", items: [["firstTimers", "bi-person-heart", "firstTimers"], ["followUp", "bi-telephone-outbound", "followUp"]] },
+  { key: "pastorOffice", items: PASTOR_AGENDA_NAV.routes },
   { key: "dop", items: [["dopSchedules", "bi-clipboard2-check", "dopSchedules"], ["dopAnnouncements", "bi-megaphone", "dopAnnouncements"], ["dopEvents", "bi-calendar-event", "dopEvents"], ["programs", "bi-calendar3", "programs"], ["cellPrison", "bi-shield-lock", "prisonMinistry"], ["cellMaterials", "bi-journal-richtext", "ministryMaterials"]] },
   { key: "fevo", items: FEVO_NAV.routes },
   // Order: Células (subnav) → Finanças (subnav) → Parcerias (subnav) → Requisições (subnav) → Espaços & Inventário (subnav) → Mídia (subnav)
@@ -16312,6 +16334,9 @@ const FALLBACK_ROUTE_MODULES = {
   cellPrison: "prisonMinistry",
   cellMaterials: "ministryMaterials",
   programs: "programs",
+  pastorAgenda: "pastorAgenda",
+  pastorAgendaApprovals: "pastorAgenda",
+  pastorAgendaHistory: "pastorAgenda",
   partnership: "partnership",
   media: "media",
   requisitions: "requisitions",
@@ -16874,6 +16899,9 @@ function roleWorkspaceRoutes(user = activeUser) {
   if (isSuper) return null;
 
   const routes = ["feedback"];
+  if (/agenda/i.test(String(rawRole || ""))) {
+    routes.push("pastorAgenda", "pastorAgendaApprovals", "pastorAgendaHistory");
+  }
   if (window.CEStaffLeaves?.isStaffUser?.(user) || window.CEStaffLeaves?.canDecideLeave?.(user)) {
     routes.push("staffLeaves");
   }
@@ -17251,6 +17279,7 @@ function isRouteInRoleWorkspace(route, user = activeUser) {
   if (route.startsWith("requisitions") && (allowedRoutes.includes("requisitions") || allowedRoutes.some((r) => REQUISITIONS_TAB_ROUTES.has(r)))) return true;
   if (route.startsWith("media") && allowedRoutes.includes("media")) return true;
   if (route.startsWith("fevo") && allowedRoutes.includes("fevo")) return true;
+  if (route.startsWith("pastorAgenda") && allowedRoutes.includes("pastorAgenda")) return true;
   if (route.startsWith("venueInventory") && (allowedRoutes.includes("venueInventory") || allowedRoutes.includes("venueInventoryStaff"))) return true;
   if (route === "cellPortal") return allowedRoutes.includes("cellPortal") || allowedRoutes.includes("cell") || allowedRoutes.includes("cellMinistry");
   if ((route.startsWith("cell") || route.startsWith("alec")) && (allowedRoutes.includes("cellMinistry") || allowedRoutes.includes("cellReports") || allowedRoutes.includes("alec"))) return true;
@@ -19342,6 +19371,9 @@ function getRouteRenderers() {
     sacramentsBabyDedicationsRoute: () => { sacramentsPageState.panel = "panel-baby"; renderSacraments(); },
     sacramentsBabiesRoute: () => { sacramentsPageState.panel = "panel-baby"; renderSacraments(); },
     programs: renderPrograms,
+    pastorAgenda: () => { if (typeof window.renderPastorAgenda === "function") window.renderPastorAgenda("agenda"); else renderSimple("pastorAgenda", L("pastorAgenda"), []); },
+    pastorAgendaApprovals: () => { if (typeof window.renderPastorAgenda === "function") window.renderPastorAgenda("approvals"); else renderSimple("pastorAgendaApprovals", L("pastorAgendaApprovals"), []); },
+    pastorAgendaHistory: () => { if (typeof window.renderPastorAgenda === "function") window.renderPastorAgenda("history"); else renderSimple("pastorAgendaHistory", L("pastorAgendaHistory"), []); },
     dopSchedules: () => renderPrograms("schedules"),
     dopAnnouncements: () => renderPrograms("announcements"),
     dopEvents: () => renderPrograms("events"),
@@ -19656,6 +19688,9 @@ function setRoute(route) {
     cellFinalValidation: ["departments", "finalValidation"],
     cellConsolidation: ["departments", "consolidation"],
     programs: ["dop", "programs"],
+    pastorAgenda: ["pastorOffice", "pastorAgenda"],
+    pastorAgendaApprovals: ["pastorOffice", "pastorAgendaApprovals"],
+    pastorAgendaHistory: ["pastorOffice", "pastorAgendaHistory"],
     dopSchedules: ["dop", "dopSchedules"],
     dopAnnouncements: ["dop", "dopAnnouncements"],
     dopEvents: ["dop", "dopEvents"],

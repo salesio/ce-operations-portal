@@ -65,6 +65,10 @@ import type {
   MaterialStockMovement,
   MinistryMaterial,
   Program,
+  PastorAgendaException,
+  PastorAgendaHistoryEntry,
+  PastorAgendaItem,
+  PastorAgendaParticipant,
   ProgramBudget,
   ProgramChecklist,
   ProgramParticipant,
@@ -183,6 +187,10 @@ import { PROGRAM_RESOURCES_SEED } from "../seeds/programResourcesSeed";
 import { PROGRAM_BUDGETS_SEED } from "../seeds/programBudgetsSeed";
 import { PROGRAM_CHECKLISTS_SEED } from "../seeds/programChecklistsSeed";
 import { PROGRAM_REPORTS_SEED } from "../seeds/programReportsSeed";
+import { PASTOR_AGENDA_ITEMS_SEED } from "../seeds/pastorAgendaItemsSeed";
+import { PASTOR_AGENDA_PARTICIPANTS_SEED } from "../seeds/pastorAgendaParticipantsSeed";
+import { PASTOR_AGENDA_EXCEPTIONS_SEED } from "../seeds/pastorAgendaExceptionsSeed";
+import { PASTOR_AGENDA_HISTORY_SEED } from "../seeds/pastorAgendaHistorySeed";
 import { SYSTEM_SETTINGS_SEED } from "../seeds/systemSettingsSeed";
 import { GLOBAL_CATEGORIES_SEED } from "../seeds/globalCategoriesSeed";
 import { STATUS_DEFINITIONS_SEED } from "../seeds/statusDefinitionsSeed";
@@ -387,6 +395,18 @@ export function createMockProvider(): DataProvider {
     MINISTRY_MATERIALS_REPORTS_SEED.map((r) => ({ ...r })),
   );
   const programs = createMemoryRepository<Program>(PROGRAMS_SEED.map((r) => ({ ...r })));
+  const pastorAgendaItems = createMemoryRepository<PastorAgendaItem>(
+    PASTOR_AGENDA_ITEMS_SEED.map((r) => ({ ...r })),
+  );
+  const pastorAgendaParticipants = createMemoryRepository<PastorAgendaParticipant>(
+    PASTOR_AGENDA_PARTICIPANTS_SEED.map((r) => ({ ...r })),
+  );
+  const pastorAgendaExceptions = createMemoryRepository<PastorAgendaException>(
+    PASTOR_AGENDA_EXCEPTIONS_SEED.map((r) => ({ ...r })),
+  );
+  const pastorAgendaHistory = createMemoryRepository<PastorAgendaHistoryEntry>(
+    PASTOR_AGENDA_HISTORY_SEED.map((r) => ({ ...r })),
+  );
   const programSessions = createMemoryRepository<ProgramSession>(
     PROGRAM_SESSIONS_SEED.map((r) => ({ ...r })),
   );
@@ -536,6 +556,10 @@ export function createMockProvider(): DataProvider {
     program_budgets: programBudgets as EntityRepository<unknown>,
     program_checklists: programChecklists as EntityRepository<unknown>,
     program_reports: programReports as EntityRepository<unknown>,
+    pastor_agenda_items: pastorAgendaItems as EntityRepository<unknown>,
+    pastor_agenda_participants: pastorAgendaParticipants as EntityRepository<unknown>,
+    pastor_agenda_exceptions: pastorAgendaExceptions as EntityRepository<unknown>,
+    pastor_agenda_history: pastorAgendaHistory as EntityRepository<unknown>,
     inventory_items: inventoryItems as EntityRepository<unknown>,
     inventory_movements: inventoryMovements as EntityRepository<unknown>,
     inventory_maintenance: inventoryMaintenance as EntityRepository<unknown>,
@@ -641,6 +665,10 @@ export function createMockProvider(): DataProvider {
     programBudgets,
     programChecklists,
     programReports,
+    pastorAgendaItems,
+    pastorAgendaParticipants,
+    pastorAgendaExceptions,
+    pastorAgendaHistory,
     inventoryItems,
     inventoryMovements,
     inventoryMaintenance,

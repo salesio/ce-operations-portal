@@ -1006,6 +1006,7 @@ export type {
 
 import * as foundationSchoolSupabase from "./data/adapters/supabase/foundationSchoolSupabaseAdapter";
 import * as programsSupabase from "./data/adapters/supabase/programsSupabaseAdapter";
+import * as pastorAgendaSupabase from "./data/adapters/supabase/pastorAgendaSupabaseAdapter";
 import * as mediaSupabase from "./data/adapters/supabase/mediaSupabaseAdapter";
 import * as counselingSupabase from "./data/adapters/supabase/counselingSupabaseAdapter";
 import * as sacramentsSupabase from "./data/adapters/supabase/sacramentsSupabaseAdapter";
@@ -1862,6 +1863,11 @@ import {
   LANGUAGE_SETTINGS_SEED,
   NOTIFICATIONS_SEED,
   NOTIFICATION_TEMPLATES_SEED,
+  pastorAgendaRepository,
+  PASTOR_AGENDA_ITEMS_SEED,
+  PASTOR_AGENDA_PARTICIPANTS_SEED,
+  PASTOR_AGENDA_EXCEPTIONS_SEED,
+  PASTOR_AGENDA_HISTORY_SEED,
   getDataProvider,
   getDataSource,
   getActiveDataSource,
@@ -1953,6 +1959,7 @@ function installDataLayerGlobals(): void {
     CEPrisonMinistry?: Record<string, unknown>;
     CEMinistryMaterials?: Record<string, unknown>;
     CEPrograms?: Record<string, unknown>;
+    CEPastorAgenda?: Record<string, unknown>;
     CESettings?: Record<string, unknown>;
     CENotifications?: Record<string, unknown>;
     CEReports?: Record<string, unknown>;
@@ -2664,6 +2671,11 @@ function installDataLayerGlobals(): void {
     getInfo: getProgramsDataSourceInfo,
   };
 
+  const pastorAgenda = {
+    ...pastorAgendaSupabase,
+    ...pastorAgendaRepository,
+  };
+
   const settings = {
     listSystemSettings,
     getSystemSettingByKey,
@@ -2889,6 +2901,7 @@ function installDataLayerGlobals(): void {
     ...prisonMinistrySupabase,
     ...ministryMaterialsSupabase,
     ...programsEvents,
+    ...pastorAgenda,
     ...counselingSupabase,
     ...sacramentsSupabase,
     ...churches,
@@ -2957,9 +2970,14 @@ function installDataLayerGlobals(): void {
     PROGRAM_TEAMS_SEED,
     PROGRAM_REGISTRATIONS_SEED,
     PROGRAM_REPORTS_SEED,
+    PASTOR_AGENDA_ITEMS_SEED,
+    PASTOR_AGENDA_PARTICIPANTS_SEED,
+    PASTOR_AGENDA_EXCEPTIONS_SEED,
+    PASTOR_AGENDA_HISTORY_SEED,
     ...prisonMinistry,
     ...ministryMaterials,
     ...programsEvents,
+    ...pastorAgenda,
     ...settings,
     ...notificationsApi,
     SYSTEM_SETTINGS_SEED,
@@ -3222,6 +3240,8 @@ function installDataLayerGlobals(): void {
     programs: programsEvents,
     programsEvents,
     programEvents: programsEvents,
+    pastorAgenda: pastorAgenda,
+    pastorAgendaItems: pastorAgenda,
     programSessions: {
       listProgramSessions,
       createProgramSession,
@@ -3425,6 +3445,9 @@ function installDataLayerGlobals(): void {
   }
   if (!root.CEPrograms) {
     root.CEPrograms = programsEvents;
+  }
+  if (!root.CEPastorAgenda) {
+    root.CEPastorAgenda = pastorAgenda;
   }
   if (!root.CESettings) {
     root.CESettings = settings;

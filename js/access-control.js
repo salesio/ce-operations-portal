@@ -28,6 +28,9 @@
     cellPrison: "prisonMinistry",
     cellMaterials: "ministryMaterials",
     programs: "programs",
+    pastorAgenda: "pastorAgenda",
+    pastorAgendaApprovals: "pastorAgenda",
+    pastorAgendaHistory: "pastorAgenda",
     partnership: "partnership",
     media: "media",
     requisitions: "requisitions",
@@ -133,7 +136,7 @@
     "dashboard", "churches", "members", "firstTimers", "followUp", "reports", "counseling",
     "foundation", "finance", "notifications", "fevo", "venueInventory", "sacraments", "prisonMinistry",
     "ministryMaterials", "programs", "partnership", "media", "cell", "cellMinistry", "cellReports", "alec", "requisitions",
-    "staffHr", "attendance", "usersRoles", "accessControl", "settings", "auditLogs"
+    "staffHr", "attendance", "usersRoles", "accessControl", "settings", "auditLogs", "pastorAgenda"
   ];
 
   const FULL_ACCESS = {
@@ -215,6 +218,7 @@
         staffHr: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "church" },
         attendance: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "church" },
         programs: { ...VIEW_ONLY, can_create: true, can_edit: true },
+        pastorAgenda: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: true, can_verify: false, can_export: true, scope: "church" },
         partnership: { ...VIEW_ONLY },
         media: { ...VIEW_ONLY, can_create: true, can_edit: true, can_delete: true },
         prisonMinistry: { ...VIEW_ONLY },
@@ -645,6 +649,13 @@
           }
         ])
       )
+    },
+    "Agenda Manager": {
+      modules: {
+        dashboard: { ...VIEW_ONLY, scope: "church" },
+        pastorAgenda: { can_view: true, can_create: true, can_edit: true, can_delete: true, can_approve: false, can_verify: false, can_export: true, scope: "church" },
+        notifications: { ...VIEW_ONLY, scope: "church" }
+      }
     }
   };
 
@@ -718,6 +729,8 @@
     access: "accessControl",
     pastoralCare: "pastoralCare",
     pastoral_care: "pastoralCare",
+    pastorAgenda: "pastorAgenda",
+    agenda: "pastorAgenda",
     firstTimers: "firstTimers",
     first_timers: "firstTimers",
     followUp: "followUp",
@@ -750,6 +763,7 @@
     if (route.startsWith("finance")) return "finance";
     if (route.startsWith("reports")) return "reports";
     if (route.startsWith("partnership")) return "partnership";
+    if (route.startsWith("pastorAgenda")) return "pastorAgenda";
     return route;
   }
 

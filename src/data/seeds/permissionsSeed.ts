@@ -35,6 +35,16 @@ export const MEMBER_CANDIDATE_PERMISSION_CODES = [
   "members.candidates.request_correction",
 ] as const;
 
+export const PASTOR_AGENDA_PERMISSION_CODES = [
+  "pastor_agenda.view",
+  "pastor_agenda.create",
+  "pastor_agenda.edit",
+  "pastor_agenda.delete",
+  "pastor_agenda.approve",
+  "pastor_agenda.propose_reschedule",
+  "pastor_agenda.export",
+] as const;
+
 function p(
   id: string,
   role_id: string,
@@ -140,5 +150,14 @@ export const PERMISSIONS_SEED: AccessPermission[] = [
   }),
   p("perm-cell-group-leader-reports", "role-cell-group-leader", "Cell Group Leader", "cell_reports", {
     can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "cell_group",
+  }),
+  p("perm-main-pastor-agenda", "role-main-pastor", "Main Pastor", "pastorAgenda", {
+    can_view: true, can_create: true, can_edit: true, can_delete: true, can_approve: true, can_export: true, scope: "all",
+  }),
+  p("perm-agenda-manager", "role-agenda-manager", "Agenda Manager", "pastorAgenda", {
+    can_view: true, can_create: true, can_edit: true, can_delete: true, can_approve: false, can_export: true, scope: "church",
+  }),
+  p("perm-church-pastor-agenda", "role-church-pastor", "Church Pastor", "pastorAgenda", {
+    can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: true, can_export: true, scope: "church",
   }),
 ];

@@ -29,6 +29,7 @@ import * as venueInventorySb from "./supabase/venueInventorySupabaseAdapter";
 import * as staffHrSb from "./supabase/staffHrSupabaseAdapter";
 import * as foundationSchoolSb from "./supabase/foundationSchoolSupabaseAdapter";
 import * as programsSb from "./supabase/programsSupabaseAdapter";
+import * as pastorAgendaSb from "./supabase/pastorAgendaSupabaseAdapter";
 import * as mediaSb from "./supabase/mediaSupabaseAdapter";
 import * as counselingSb from "./supabase/counselingSupabaseAdapter";
 import * as sacramentsSb from "./supabase/sacramentsSupabaseAdapter";
@@ -63,6 +64,10 @@ import type {
   MediaService,
   MediaTechnician,
   Program,
+  PastorAgendaException,
+  PastorAgendaHistoryEntry,
+  PastorAgendaItem,
+  PastorAgendaParticipant,
   ProgramBudget,
   ProgramChecklist,
   ProgramParticipant,
@@ -553,6 +558,10 @@ const COLLECTION_NAMES: EntityCollectionName[] = [
   "program_budgets",
   "program_checklists",
   "program_reports",
+  "pastor_agenda_items",
+  "pastor_agenda_participants",
+  "pastor_agenda_exceptions",
+  "pastor_agenda_history",
   "inventory_items",
   "inventory_movements",
   "inventory_maintenance",
@@ -961,6 +970,10 @@ function sanitizeCandidateRow(record: any): Record<string, unknown> {
   map.program_budgets = createPilotRepository<ProgramBudget>({ list: programsSb.listProgramBudgets, create: programsSb.createProgramBudget, update: programsSb.updateProgramBudget }) as EntityRepository<unknown>;
   map.program_checklists = createPilotRepository<ProgramChecklist>({ list: programsSb.listProgramChecklists, create: programsSb.createProgramChecklist, update: programsSb.updateProgramChecklist }) as EntityRepository<unknown>;
   map.program_reports = createPilotRepository<ProgramReport>({ list: programsSb.listProgramReports, create: programsSb.createProgramReport, update: programsSb.updateProgramReport }) as EntityRepository<unknown>;
+  map.pastor_agenda_items = createPilotRepository<PastorAgendaItem>({ list: pastorAgendaSb.listPastorAgendaItems, create: pastorAgendaSb.createPastorAgendaItem, update: pastorAgendaSb.updatePastorAgendaItem, remove: pastorAgendaSb.deletePastorAgendaItem }) as EntityRepository<unknown>;
+  map.pastor_agenda_participants = createPilotRepository<PastorAgendaParticipant>({ list: pastorAgendaSb.listPastorAgendaParticipants, create: pastorAgendaSb.createPastorAgendaParticipant, update: pastorAgendaSb.updatePastorAgendaParticipant, remove: pastorAgendaSb.deletePastorAgendaParticipant }) as EntityRepository<unknown>;
+  map.pastor_agenda_exceptions = createPilotRepository<PastorAgendaException>({ list: pastorAgendaSb.listPastorAgendaExceptions, create: pastorAgendaSb.createPastorAgendaException, remove: pastorAgendaSb.deletePastorAgendaException }) as EntityRepository<unknown>;
+  map.pastor_agenda_history = createPilotRepository<PastorAgendaHistoryEntry>({ list: pastorAgendaSb.listPastorAgendaHistory, create: pastorAgendaSb.createPastorAgendaHistory }) as EntityRepository<unknown>;
   map.media_technicians = createPilotRepository<MediaTechnician>({ list: mediaSb.listMediaTeamMembers, create: mediaSb.createMediaTeamMember, update: mediaSb.updateMediaTeamMember, remove: mediaSb.deleteMediaTeamMember }) as EntityRepository<unknown>;
   map.media_roles = createPilotRepository<MediaRole>({ list: mediaSb.listMediaRoles, create: mediaSb.createMediaRole, update: mediaSb.updateMediaRole, remove: mediaSb.deleteMediaRole }) as EntityRepository<unknown>;
   map.media_services = createPilotRepository<MediaService>({ list: mediaSb.listMediaServices, create: mediaSb.createMediaService, update: mediaSb.updateMediaService, remove: mediaSb.deleteMediaService }) as EntityRepository<unknown>;
@@ -1130,6 +1143,10 @@ function sanitizeCandidateRow(record: any): Record<string, unknown> {
     programBudgets: map.program_budgets as EntityRepository<never>,
     programChecklists: map.program_checklists as EntityRepository<never>,
     programReports: map.program_reports as EntityRepository<never>,
+    pastorAgendaItems: map.pastor_agenda_items as EntityRepository<never>,
+    pastorAgendaParticipants: map.pastor_agenda_participants as EntityRepository<never>,
+    pastorAgendaExceptions: map.pastor_agenda_exceptions as EntityRepository<never>,
+    pastorAgendaHistory: map.pastor_agenda_history as EntityRepository<never>,
     inventoryItems: map.inventory_items as EntityRepository<InventoryItem>,
     inventoryMovements: map.inventory_movements as EntityRepository<InventoryMovement>,
     inventoryMaintenance: map.inventory_maintenance as EntityRepository<InventoryMaintenanceRecord>,

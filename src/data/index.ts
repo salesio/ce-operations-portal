@@ -923,6 +923,57 @@ export {
 } from "./repositories/programsEventsRepository";
 
 export {
+  PASTOR_AGENDA_STATUS,
+  PASTOR_AGENDA_TYPES,
+  listPastorAgendaItems,
+  getPastorAgendaItemById,
+  createPastorAgendaItem,
+  updatePastorAgendaItem,
+  deletePastorAgendaItem,
+  searchPastorAgendaItems,
+  getPastorAgendaItemsByChurch,
+  getPastorAgendaItemsByStatus,
+  getPastorAgendaItemsByDateRange,
+  getPastorAgendaItemsByMember,
+  getPastorAgendaItemsByCell,
+  getPastorAgendaItemsByCellGroup,
+  getPastorAgendaItemsPendingApproval,
+  getTodayPastorAgendaItems,
+  getUpcomingPastorAgendaItems,
+  approvePastorAgendaItem,
+  proposePastorAgendaReschedule,
+  rejectPastorAgendaItem,
+  acceptPastorAgendaProposal,
+  postponePastorAgendaItem,
+  movePastorAgendaItemSooner,
+  cancelPastorAgendaItem,
+  completePastorAgendaItem,
+  listPastorAgendaParticipants,
+  createPastorAgendaParticipant,
+  updatePastorAgendaParticipant,
+  deletePastorAgendaParticipant,
+  listPastorAgendaExceptions,
+  createPastorAgendaException,
+  deletePastorAgendaException,
+  listPastorAgendaHistory,
+  createPastorAgendaHistory,
+  expandPastorAgendaOccurrences,
+  detectPastorAgendaConflicts,
+  getPastorAgendaOverviewStats,
+  ensurePastorAgendaSeeded,
+  getPastorAgendaDataSourceInfo,
+  normalizePastorAgendaItem,
+  normalizePastorAgendaParticipant,
+  normalizePastorAgendaException,
+  normalizePastorAgendaHistory,
+  PASTOR_AGENDA_ITEMS_SEED,
+  PASTOR_AGENDA_PARTICIPANTS_SEED,
+  PASTOR_AGENDA_EXCEPTIONS_SEED,
+  PASTOR_AGENDA_HISTORY_SEED,
+  pastorAgendaRepository,
+} from "./repositories/pastorAgendaRepository";
+
+export {
   listSystemSettings,
   getSystemSettingByKey,
   setSystemSetting,
@@ -1278,6 +1329,8 @@ export { FOUNDATION_CLASSES_SEED } from "./seeds/foundationClassesSeed";
 export * as foundationSchoolSupabaseAdapter from "./adapters/supabase/foundationSchoolSupabaseAdapter";
 export * as foundationSchoolApiAdapter from "./adapters/api/foundationSchoolApiAdapter";
 export * as programsSupabaseAdapter from "./adapters/supabase/programsSupabaseAdapter";
+export * as pastorAgendaSupabaseAdapter from "./adapters/supabase/pastorAgendaSupabaseAdapter";
+export * as pastorAgendaApiAdapter from "./adapters/api/pastorAgendaApiAdapter";
 export * as mediaSupabaseAdapter from "./adapters/supabase/mediaSupabaseAdapter";
 export * as programsApiAdapter from "./adapters/api/programsApiAdapter";
 export * as mediaApiAdapter from "./adapters/api/mediaApiAdapter";

@@ -77,6 +77,10 @@ import type {
   ProgramTeam,
   Member,
   Notification,
+  PastorAgendaException,
+  PastorAgendaHistoryEntry,
+  PastorAgendaItem,
+  PastorAgendaParticipant,
   NotificationSetting,
   NotificationTemplate,
   SystemSetting,
@@ -220,6 +224,10 @@ export interface DataProvider {
   programBudgets: EntityRepository<ProgramBudget>;
   programChecklists: EntityRepository<ProgramChecklist>;
   programReports: EntityRepository<ProgramReport>;
+  pastorAgendaItems: EntityRepository<PastorAgendaItem>;
+  pastorAgendaParticipants: EntityRepository<PastorAgendaParticipant>;
+  pastorAgendaExceptions: EntityRepository<PastorAgendaException>;
+  pastorAgendaHistory: EntityRepository<PastorAgendaHistoryEntry>;
   inventoryItems: EntityRepository<InventoryItem>;
   inventoryMovements: EntityRepository<InventoryMovement>;
   inventoryMaintenance: EntityRepository<InventoryMaintenanceRecord>;

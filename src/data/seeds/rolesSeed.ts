@@ -32,4 +32,5 @@ export const ROLES_SEED: AccessRole[] = [
   { id: "role-media-member", name: "Media Team Member", display_name: "Media Team Member", description: "Membro da equipa de mídia", level: "Staff", is_system_role: true, default_scope: "own", status: "Active", created_at: "2024-01-01", updated_at: "2026-07-10" },
   { id: "role-staff-member", name: "Staff Member", display_name: "Staff Member", description: "Staff geral", level: "Staff", is_system_role: true, default_scope: "own", status: "Active", created_at: "2024-01-01", updated_at: "2026-07-10" },
   { id: "role-viewer", name: "Viewer", display_name: "Viewer", description: "Apenas visualização", level: "Viewer", is_system_role: true, default_scope: "church", status: "Active", created_at: "2024-01-01", updated_at: "2026-07-10" },
+  { id: "role-agenda-manager", name: "Agenda Manager", display_name: "Gestor de Agenda", description: "Gestão da agenda do Pastor do Grupo", level: "Staff", is_system_role: true, default_scope: "church", status: "Active", created_at: "2026-12-09", updated_at: "2026-12-09" },
 ];

@@ -101,7 +101,11 @@ export type SupabaseTableName =
   | "sensitive_access_events"
   | "system_events"
   | "data_source_health_checks"
-  | "system_settings";
+  | "system_settings"
+  | "pastor_agenda_items"
+  | "pastor_agenda_participants"
+  | "pastor_agenda_exceptions"
+  | "pastor_agenda_history";
 
 export type SupabaseRow = Record<string, unknown> & {
   id?: string;
