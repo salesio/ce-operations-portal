@@ -389,6 +389,9 @@
     var end = occurrence ? occurrence.occurrence_end_at : item.end_at;
     var info = typeInfo(item.item_type);
     var audience = item.cell_name || item.cell_group_name || item.member_name || item.target_church_name || "";
+    if (item.audience_kind === "visitor") {
+      audience = t("Visitante", "Visitor") + (item.member_name ? ": " + item.member_name : "");
+    }
     var actions = [];
     actions.push(actionButton(t("Detalhes", "Details"), "bi-eye", "window.openPastorAgendaItem('" + item.id + "')", "ghost"));
     if (state.view === "approvals") {
@@ -602,6 +605,7 @@
       [t("Fim", "End"), fmtDate(item.end_at) + " " + fmtTime(item.end_at)],
       [t("Local", "Location"), item.location || "—"],
       [t("Público", "Audience"), item.member_name || item.cell_name || item.cell_group_name || item.target_church_name || item.audience_kind || "—"],
+      [t("Visitante de", "Visitor from"), (item.metadata && (item.metadata.visitor_from_label || item.metadata.visitor_from)) || "—"],
       [t("Recorrência", "Recurrence"), item.recurrence_rule || "—"],
       [t("Pedido por", "Requested by"), item.requested_by_name || "—"],
       [t("Decidido por", "Decided by"), item.decided_by_name || "—"],
@@ -664,6 +668,186 @@
     );
   }
 
+  // -------------------------------------------------------------------------
+  // Audience helpers: member search + cascading Church → Group → Cell
+  // -------------------------------------------------------------------------
+
+  function norm(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+  }
+  function memberRows() {
+    return (window.state && window.state.members) || [];
+  }
+  function groupRows() {
+    return (window.state && window.state.cellGroups) || [];
+  }
+  function cellRows() {
+    return (window.state && window.state.cells) || [];
+  }
+  function memberLabel(m) {
+    return m.nome || m.name || m.full_name || m.fullName || m.email || m.id || "";
+  }
+  function groupLabel(g) {
+    return g.name || g.group_name || g.id || "";
+  }
+  function cellLabel(c) {
+    return c.name || c.cell_name || c.id || "";
+  }
+  function maskEmail(value) {
+    var email = String(value || "");
+    var at = email.indexOf("@");
+    if (at < 0) return email;
+    var local = email.slice(0, at);
+    var domain = email.slice(at + 1);
+    var domainParts = domain.split(".");
+    var maskedLocal = local.slice(0, Math.min(3, local.length)) + "*****";
+    var maskedDomain = (domainParts[0] || "").slice(0, 2) + "*****" + (domainParts.length > 1 ? "." + domainParts.slice(1).join(".") : "");
+    return maskedLocal + "@" + maskedDomain;
+  }
+  function maskPhone(value) {
+    var digits = String(value || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.length <= 5) return "*****";
+    return "+" + digits.slice(0, 3) + "*****" + digits.slice(-2);
+  }
+  function maskContact(m) {
+    var parts = [];
+    if (m.email) parts.push(maskEmail(m.email));
+    var phone = m.phone || m.telefone || m.whatsapp;
+    if (phone) parts.push(maskPhone(phone));
+    return parts.join(" · ");
+  }
+  function setSelectValue(id, value) {
+    var select = document.getElementById(id);
+    if (!select || !value) return false;
+    for (var i = 0; i < select.options.length; i++) {
+      if (String(select.options[i].value) === String(value)) {
+        select.value = String(value);
+        return true;
+      }
+    }
+    return false;
+  }
+  function rebuildGroupOptions(selectedId) {
+    var select = document.getElementById("pa-group");
+    if (!select) return;
+    var churchId = (document.getElementById("pa-church") || {}).value || "";
+    var rows = groupRows().filter(function (g) {
+      return !churchId || String(g.church_id || "") === String(churchId);
+    });
+    select.innerHTML =
+      '<option value="">' + t("—", "—") + "</option>" +
+      rows
+        .slice(0, 400)
+        .map(function (g) {
+          return '<option value="' + escapeAttr(g.id) + '">' + escapeHtml(groupLabel(g)) + "</option>";
+        })
+        .join("");
+    if (selectedId) setSelectValue("pa-group", selectedId);
+  }
+  function rebuildCellOptions(selectedId) {
+    var select = document.getElementById("pa-cell");
+    if (!select) return;
+    var groupId = (document.getElementById("pa-group") || {}).value || "";
+    var rows = cellRows().filter(function (c) {
+      return !groupId || String(c.cell_group_id || c.group_id || "") === String(groupId);
+    });
+    select.innerHTML =
+      '<option value="">' + t("—", "—") + "</option>" +
+      rows
+        .slice(0, 500)
+        .map(function (c) {
+          return '<option value="' + escapeAttr(c.id) + '">' + escapeHtml(cellLabel(c)) + "</option>";
+        })
+        .join("");
+    if (selectedId) setSelectValue("pa-cell", selectedId);
+  }
+  function pastorAgendaChurchChanged() {
+    rebuildGroupOptions("");
+    rebuildCellOptions("");
+  }
+  function pastorAgendaGroupChanged() {
+    rebuildCellOptions("");
+  }
+  function pastorAgendaOriginChanged() {
+    var isVisitor = ((document.getElementById("pa-origin") || {}).value || "member") === "visitor";
+    var visitorFields = document.getElementById("pa-visitor-fields");
+    var memberBlock = document.getElementById("pa-member-block");
+    var groupField = document.getElementById("pa-group-field");
+    var cellField = document.getElementById("pa-cell-field");
+    if (visitorFields) visitorFields.hidden = !isVisitor;
+    if (memberBlock) memberBlock.hidden = isVisitor;
+    if (groupField) groupField.hidden = isVisitor;
+    if (cellField) cellField.hidden = isVisitor;
+  }
+  function pastorAgendaSearchMember(query) {
+    var results = document.getElementById("pa-member-results");
+    var hidden = document.getElementById("pa-member");
+    var hint = document.getElementById("pa-member-hint");
+    if (hidden) hidden.value = "";
+    if (hint) hint.textContent = "";
+    if (!results) return;
+    var q = norm(query);
+    if (q.length < 2) {
+      results.hidden = true;
+      results.innerHTML = "";
+      return;
+    }
+    var matches = memberRows()
+      .filter(function (m) {
+        var haystack = [memberLabel(m), m.email, m.phone, m.telefone, m.whatsapp]
+          .map(norm)
+          .join(" ");
+        return haystack.indexOf(q) >= 0;
+      })
+      .slice(0, 8);
+    results.hidden = false;
+    if (!matches.length) {
+      results.innerHTML = '<div class="pa-member-empty">' + t("Não encontrado. Selecione a igreja, grupo e célula manualmente.", "Not found. Select church, group and cell manually.") + "</div>";
+      return;
+    }
+    results.innerHTML = matches
+      .map(function (m) {
+        var contact = maskContact(m);
+        return (
+          '<button type="button" class="pa-member-option" onclick="window.pastorAgendaSelectMember(\'' + escapeAttr(m.id) + '\')">' +
+            '<span class="pa-member-name">' + escapeHtml(memberLabel(m)) + "</span>" +
+            (contact ? '<span class="pa-member-contact">' + escapeHtml(contact) + "</span>" : "") +
+          "</button>"
+        );
+      })
+      .join("");
+  }
+  function pastorAgendaSelectMember(id) {
+    var member = memberRows().find(function (m) {
+      return String(m.id) === String(id);
+    });
+    if (!member) return;
+    var hidden = document.getElementById("pa-member");
+    var search = document.getElementById("pa-member-search");
+    var results = document.getElementById("pa-member-results");
+    var hint = document.getElementById("pa-member-hint");
+    if (hidden) hidden.value = member.id;
+    if (search) search.value = memberLabel(member);
+    if (results) {
+      results.hidden = true;
+      results.innerHTML = "";
+    }
+    setSelectValue("pa-church", member.church_id);
+    rebuildGroupOptions(member.cell_group_id);
+    rebuildCellOptions(member.cell_id);
+    if (hint) {
+      hint.textContent = t(
+        "Membro encontrado: igreja, grupo e célula preenchidos automaticamente.",
+        "Member found: church, group and cell filled automatically.",
+      );
+    }
+  }
+
   function openPastorAgendaForm(id) {
     var item = id ? itemById(id) : null;
     var existingDays = String((item && item.recurrence_rule) || "")
@@ -691,34 +875,33 @@
             '<div class="pa-form-grid">' +
               '<label class="pa-field pa-span-2"><span>' + t("Título", "Title") + ' *</span><input id="pa-title" required maxlength="160" value="' + escapeAttr(item ? item.title || "" : "") + '"></label>' +
               '<label class="pa-field"><span>' + t("Tipo", "Type") + "</span><select id=\"pa-type\">" + typeOptions + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Público", "Audience") + "</span><select id=\"pa-audience\">" +
-                [["member", t("Membro", "Member")], ["cell", t("Célula", "Cell")], ["cell_group", t("Grupo de células", "Cell group")], ["church", t("Igreja", "Church")], ["group", t("Grupo / equipa", "Group / team")], ["other", t("Outro", "Other")]]
-                  .map(function (a) { return '<option value="' + a[0] + '"' + (item && item.audience_kind === a[0] ? " selected" : "") + ">" + a[1] + "</option>"; })
+              '<label class="pa-field pa-span-2"><span>' + t("Origem", "Origin") + '</span><select id="pa-origin" onchange="window.pastorAgendaOriginChanged()">' +
+                [["member", t("Membro da Igreja", "Church member")], ["visitor", t("Visitante / Não é da Igreja", "Visitor / Not from the Church")]]
+                  .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; })
                   .join("") + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Membro", "Member") + '</span><select id="pa-member"><option value="">' + t("—", "—") + "</option>" +
-                members.slice(0, 800).map(function (m) {
-                  var mId = m.id;
-                  var mName = m.nome || m.name || m.full_name || m.fullName || mId;
-                  return '<option value="' + escapeAttr(mId) + '" data-label="' + escapeAttr(mName) + '"' + (item && String(item.member_id) === String(mId) ? " selected" : "") + ">" + escapeHtml(mName) + "</option>";
-                }).join("") + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Célula", "Cell") + '</span><select id="pa-cell"><option value="">' + t("—", "—") + "</option>" +
-                cells.slice(0, 800).map(function (c) {
-                  var cId = c.id;
-                  var cName = c.name || c.cell_name || cId;
-                  return '<option value="' + escapeAttr(cId) + '" data-label="' + escapeAttr(cName) + '" data-group="' + escapeAttr(c.cell_group_id || c.group_id || "") + '"' + (item && String(item.cell_id) === String(cId) ? " selected" : "") + ">" + escapeHtml(cName) + "</option>";
-                }).join("") + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Grupo de células", "Cell group") + '</span><select id="pa-group"><option value="">' + t("—", "—") + "</option>" +
-                groups.slice(0, 300).map(function (g) {
-                  var gId = g.id;
-                  var gName = g.name || g.group_name || gId;
-                  return '<option value="' + escapeAttr(gId) + '" data-label="' + escapeAttr(gName) + '"' + (item && String(item.cell_group_id) === String(gId) ? " selected" : "") + ">" + escapeHtml(gName) + "</option>";
-                }).join("") + "</select></label>" +
-              '<label class="pa-field"><span>' + t("Igreja", "Church") + '</span><select id="pa-church"><option value="">' + t("—", "—") + "</option>" +
+              '<div id="pa-visitor-fields" class="pa-span-2 pa-form-grid" hidden>' +
+                '<label class="pa-field pa-span-2"><span>' + t("Nome do visitante", "Visitor name") + '</span><input id="pa-visitor-name" maxlength="160"></label>' +
+                '<label class="pa-field pa-span-2"><span>' + t("Visitante de", "Visitor from") + '</span><select id="pa-visitor-from">' +
+                  [["other_church", t("Outra igreja", "Another church")], ["street", t("Rua / Evangelismo", "Street / Evangelism")], ["invited", t("Convidado por membro", "Invited by a member")], ["online", t("Online", "Online")], ["other", t("Outro", "Other")]]
+                    .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; })
+                    .join("") + "</select></label>" +
+              "</div>" +
+              '<div id="pa-member-block" class="pa-field pa-span-2"><span>' + t("Membro", "Member") + '</span>' +
+                '<div class="pa-member-search">' +
+                  '<input id="pa-member-search" autocomplete="off" placeholder="' + escapeAttr(t("Escreva o nome, e-mail ou telefone…", "Type name, email or phone…")) + '" oninput="window.pastorAgendaSearchMember(this.value)">' +
+                  '<input type="hidden" id="pa-member">' +
+                  '<div id="pa-member-results" class="pa-member-results" hidden></div>' +
+                "</div>" +
+                '<div id="pa-member-hint" class="pa-hint"></div>' +
+              "</div>" +
+              '<label class="pa-field"><span>' + t("Igreja", "Church") + '</span><select id="pa-church" onchange="window.pastorAgendaChurchChanged()"><option value="">' + t("—", "—") + "</option>" +
                 churches.slice(0, 300).map(function (ch) {
                   var chId = ch.id;
                   var chName = ch.church_name || ch.name || chId;
-                  return '<option value="' + escapeAttr(chId) + '" data-label="' + escapeAttr(chName) + '"' + (item && String(item.church_id) === String(chId) ? " selected" : "") + ">" + escapeHtml(chName) + "</option>";
+                  return '<option value="' + escapeAttr(chId) + '"' + (item && String(item.church_id) === String(chId) ? " selected" : "") + ">" + escapeHtml(chName) + "</option>";
                 }).join("") + "</select></label>" +
+              '<label class="pa-field" id="pa-group-field"><span>' + t("Grupo de células", "Cell group") + '</span><select id="pa-group" onchange="window.pastorAgendaGroupChanged()"><option value="">' + t("—", "—") + "</option></select></label>" +
+              '<label class="pa-field" id="pa-cell-field"><span>' + t("Célula", "Cell") + '</span><select id="pa-cell"><option value="">' + t("—", "—") + "</option></select></label>" +
               '<label class="pa-field"><span>' + t("Programa (opcional)", "Program (optional)") + '</span><select id="pa-program"><option value="">' + t("—", "—") + "</option>" +
                 programs.slice(0, 300).map(function (p) {
                   var pId = p.id;
@@ -752,6 +935,25 @@
         "</div>" +
       "</div>";
     document.body.insertAdjacentHTML("beforeend", modal);
+
+    // Initialise origin + cascading selects from the edited item (if any).
+    var originSelect = document.getElementById("pa-origin");
+    if (originSelect) {
+      originSelect.value = item && item.audience_kind === "visitor" ? "visitor" : "member";
+    }
+    pastorAgendaOriginChanged();
+    rebuildGroupOptions(item ? item.cell_group_id : "");
+    rebuildCellOptions(item ? item.cell_id : "");
+    if (item) {
+      var memberSearch = document.getElementById("pa-member-search");
+      var memberHidden = document.getElementById("pa-member");
+      if (memberSearch && item.member_name) memberSearch.value = item.member_name;
+      if (memberHidden && item.member_id) memberHidden.value = item.member_id;
+      var visitorName = document.getElementById("pa-visitor-name");
+      var visitorFrom = document.getElementById("pa-visitor-from");
+      if (visitorName && item.audience_kind === "visitor") visitorName.value = item.member_name || "";
+      if (visitorFrom && item.metadata && item.metadata.visitor_from) visitorFrom.value = String(item.metadata.visitor_from);
+    }
   }
 
   function closePastorAgendaForm(event) {
@@ -783,10 +985,14 @@
     var allDay = !!(document.getElementById("pa-all-day") || {}).checked;
     var startAt = allDay ? date + "T00:00:00" : combineDateTime(date, startTime || "09:00");
     var endAt = allDay ? date + "T23:59:00" : combineDateTime(date, endTime || startTime || "10:00");
-    var audience = (document.getElementById("pa-audience") || {}).value || "other";
-    var memberId = audience === "member" ? (document.getElementById("pa-member") || {}).value : "";
-    var cellId = audience === "cell" ? (document.getElementById("pa-cell") || {}).value : "";
-    var groupId = audience === "cell_group" ? (document.getElementById("pa-group") || {}).value : "";
+    var origin = (document.getElementById("pa-origin") || {}).value || "member";
+    var isVisitor = origin === "visitor";
+    var memberId = isVisitor ? "" : (document.getElementById("pa-member") || {}).value || "";
+    var memberSearchText = (document.getElementById("pa-member-search") || {}).value || "";
+    var visitorName = (document.getElementById("pa-visitor-name") || {}).value || "";
+    var visitorFrom = (document.getElementById("pa-visitor-from") || {}).value || "";
+    var cellId = isVisitor ? "" : (document.getElementById("pa-cell") || {}).value || "";
+    var groupId = isVisitor ? "" : (document.getElementById("pa-group") || {}).value || "";
     var churchId = (document.getElementById("pa-church") || {}).value || userChurchId();
     var programId = (document.getElementById("pa-program") || {}).value || "";
     var repeat = (document.getElementById("pa-repeat") || {}).value || "";
@@ -809,9 +1015,9 @@
       start_at: startAt,
       end_at: endAt,
       all_day: allDay,
-      audience_kind: audience,
+      audience_kind: isVisitor ? "visitor" : memberId ? "member" : "other",
       member_id: memberId || null,
-      member_name: selectedLabel("pa-member", memberId) || null,
+      member_name: isVisitor ? visitorName || null : memberSearchText || null,
       cell_id: cellId || null,
       cell_name: selectedLabel("pa-cell", cellId) || null,
       cell_group_id: groupId || null,
@@ -822,6 +1028,10 @@
       recurrence_rule: recurrence || null,
       recurrence_until: until || null,
       notes: (document.getElementById("pa-notes") || {}).value || "",
+      metadata: Object.assign({}, (id ? (itemById(id) || {}).metadata : {}) || {}, {
+        visitor_from: isVisitor ? visitorFrom || null : null,
+        visitor_from_label: isVisitor ? selectedLabel("pa-visitor-from", visitorFrom) || null : null,
+      }),
       requested_by: userId(),
       requested_by_name: userName(),
       created_by: userId(),
@@ -1220,7 +1430,16 @@
       ".pa-month-event{background:var(--pa-accent-soft);color:var(--pa-accent-text)}" +
       ".pa-conflict{background:var(--pa-accent-soft);color:var(--pa-accent-text)}" +
       ".pa-flag{background:rgba(91,46,166,.18);color:#b191f2}" +
-      ".pa-modal-backdrop,.pa-drawer-backdrop{background:rgba(0,0,0,.5)}";
+      ".pa-modal-backdrop,.pa-drawer-backdrop{background:rgba(0,0,0,.5)}" +
+      ".pa-member-search{position:relative}" +
+      ".pa-member-search input{width:100%}" +
+      ".pa-member-results{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;background:var(--pa-surface);border:1px solid var(--pa-border);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.18);max-height:260px;overflow:auto}" +
+      ".pa-member-option{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;cursor:pointer;color:var(--pa-text)}" +
+      ".pa-member-option:hover{background:var(--pa-hover)}" +
+      ".pa-member-name{font-weight:600;font-size:.88rem}" +
+      ".pa-member-contact{font-size:.75rem;color:var(--pa-text-muted)}" +
+      ".pa-member-empty{padding:10px 12px;font-size:.8rem;color:var(--pa-text-muted)}" +
+      ".pa-hint{font-size:.76rem;color:var(--pa-text-muted);min-height:1em}";
     var style = document.createElement("style");
     style.id = "paStyles";
     style.textContent = css;
@@ -1249,6 +1468,11 @@
   window.setPastorAgendaRange = setPastorAgendaRange;
   window.setPastorAgendaMode = setPastorAgendaMode;
   window.shiftPastorAgendaMonth = shiftPastorAgendaMonth;
+  window.pastorAgendaOriginChanged = pastorAgendaOriginChanged;
+  window.pastorAgendaSearchMember = pastorAgendaSearchMember;
+  window.pastorAgendaSelectMember = pastorAgendaSelectMember;
+  window.pastorAgendaChurchChanged = pastorAgendaChurchChanged;
+  window.pastorAgendaGroupChanged = pastorAgendaGroupChanged;
 
   window.CEPastorAgendaUI = {
     render: renderPastorAgenda,
