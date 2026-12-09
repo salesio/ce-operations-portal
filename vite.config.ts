@@ -80,13 +80,13 @@ export default defineConfig(({ mode, command }) => {
             handler(html: string) {
               const cleaned = html.replace(/<script[^>]*@vite\/client[^>]*>\s*<\/script>\s*/gi, "");
               let withDevelopmentEntry = cleaned.replace(
-                /<script\s+src=["']\/?js\/supabase-bundle\.js[^"']*["']><\/script>/i,
+                /<script\b[^>]*\bsrc=["']\/?js\/supabase-bundle\.js[^"']*["'][^>]*><\/script>/i,
                 '<script type="module" src="/src/index.ts"></script>',
               );
               // Keep the two pilot bridges behind the module entry so their
               // initial diagnostics cannot momentarily report a false fallback.
               withDevelopmentEntry = withDevelopmentEntry.replace(
-                /<script\s+src=["'](\/?js\/(?:churches|members)-data-bridge\.js[^"']*)["']><\/script>/gi,
+                /<script\b[^>]*\bsrc=["'](\/?js\/(?:churches|members)-data-bridge\.js[^"']*)["'][^>]*><\/script>/gi,
                 '<script type="module" src="$1"></script>',
               );
               return withDevelopmentEntry.replace(
