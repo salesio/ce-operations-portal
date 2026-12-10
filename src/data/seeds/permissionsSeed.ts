@@ -157,7 +157,4 @@ export const PERMISSIONS_SEED: AccessPermission[] = [
   p("perm-agenda-manager", "role-agenda-manager", "Agenda Manager", "pastorAgenda", {
     can_view: true, can_create: true, can_edit: true, can_delete: true, can_approve: false, can_export: true, scope: "church",
   }),
-  p("perm-church-pastor-agenda", "role-church-pastor", "Church Pastor", "pastorAgenda", {
-    can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: true, can_export: true, scope: "church",
-  }),
 ];

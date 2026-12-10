@@ -45,6 +45,9 @@ const dashboard = read("js/dashboard.js");
 ok("dashboard registers agenda routes", /pastorAgendaApprovals/.test(dashboard) && /renderPastorAgenda/.test(dashboard));
 const accessControl = read("js/access-control.js");
 ok("access control has pastorAgenda module", /pastorAgenda/.test(accessControl) && /"Agenda Manager"/.test(accessControl));
+ok("users modal offers the pastorAgenda appointment", /value="pastorAgenda"/.test(dashboard));
+ok("appointment migration exists", existsSync(join(root, "supabase/migrations/0083_appoint_pastor_agenda_users.sql")));
+ok("RLS honors explicit appointments", /is_pastor_agenda_appointed/.test(read("supabase/migrations/0083_appoint_pastor_agenda_users.sql")));
 
 const migration = read("supabase/migrations/0082_pastor_agenda.sql");
 ok("migration creates all four tables", ["pastor_agenda_items", "pastor_agenda_participants", "pastor_agenda_exceptions", "pastor_agenda_history"].every((t) => migration.includes(t)));

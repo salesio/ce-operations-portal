@@ -67966,6 +67966,18 @@ function renderUserForm(record = {}, modalMode = "create") {
                 <span class="form-check-label"><i class="bi bi-stars me-1 text-warning"></i> Parcerias (Partnerships)</span>
               </label>
             </div>
+            <!-- Gabinete Pastoral -->
+            <div class="col-12 mt-2 pt-2 border-top border-secondary border-opacity-25">
+              <span class="small text-warning text-uppercase fw-bold d-block mb-1">
+                <i class="bi bi-calendar2-week me-1"></i> Gabinete Pastoral
+              </span>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+              <label class="form-check">
+                <input type="checkbox" name="dept_perm" value="pastorAgenda" class="form-check-input" ${deptPerms.has("pastorAgenda") || deptPerms.has("pastor_agenda") || deptPerms.has("*") ? "checked" : ""}>
+                <span class="form-check-label"><i class="bi bi-calendar2-week me-1 text-warning"></i> Agenda do Pastor</span>
+              </label>
+            </div>
             <!-- Gestão Geral & Administração -->
             <div class="col-12 mt-2 pt-2 border-top border-secondary border-opacity-25">
               <span class="small text-info text-uppercase fw-bold d-block mb-1">

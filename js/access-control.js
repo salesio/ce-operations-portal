@@ -158,7 +158,9 @@
     "Super Admin": { modules: Object.fromEntries(ALL_MODULES.map((m) => [m, { ...FULL_ACCESS }])) },
     "Main Pastor": { modules: Object.fromEntries(ALL_MODULES.map((m) => [m, { ...FULL_ACCESS }])) },
     "National Admin": {
-      modules: Object.fromEntries(ALL_MODULES.map((m) => [m, m === "usersRoles" || m === "accessControl"
+      modules: Object.fromEntries(ALL_MODULES.map((m) => [m, m === "pastorAgenda"
+        ? { ...NO_ACCESS, scope: "own" }
+        : m === "usersRoles" || m === "accessControl"
         ? { can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: false, can_verify: false, can_export: true, scope: "all" }
         : { ...FULL_ACCESS, can_delete: m === "auditLogs" ? false : FULL_ACCESS.can_delete }
       ]))
@@ -218,7 +220,6 @@
         staffHr: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "church" },
         attendance: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: false, can_verify: false, can_export: false, scope: "church" },
         programs: { ...VIEW_ONLY, can_create: true, can_edit: true },
-        pastorAgenda: { can_view: true, can_create: false, can_edit: false, can_delete: false, can_approve: true, can_verify: false, can_export: true, scope: "church" },
         partnership: { ...VIEW_ONLY },
         media: { ...VIEW_ONLY, can_create: true, can_edit: true, can_delete: true },
         prisonMinistry: { ...VIEW_ONLY },
@@ -618,7 +619,7 @@
       modules: Object.fromEntries(
         ALL_MODULES.map((m) => [
           m,
-          {
+          m === "pastorAgenda" ? { ...NO_ACCESS, scope: "own" } : {
             can_view: true,
             can_create: false,
             can_edit: false,
@@ -636,7 +637,7 @@
       modules: Object.fromEntries(
         ALL_MODULES.map((m) => [
           m,
-          {
+          m === "pastorAgenda" ? { ...NO_ACCESS, scope: "own" } : {
             can_view: true,
             can_create: false,
             can_edit: false,
