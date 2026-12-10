@@ -785,33 +785,57 @@
     if (groupField) groupField.hidden = isVisitor;
     if (cellField) cellField.hidden = isVisitor;
   }
-  function pastorAgendaSearchMember(query) {
-    var results = document.getElementById("pa-member-results");
-    var hidden = document.getElementById("pa-member");
-    var hint = document.getElementById("pa-member-hint");
-    if (hidden) hidden.value = "";
-    if (hint) hint.textContent = "";
-    if (!results) return;
+  var remoteMemberCache = {};
+  var memberSearchTimer = null;
+
+  function allMemberRows() {
+    var byId = {};
+    memberRows()
+      .concat(Object.keys(remoteMemberCache).map(function (key) { return remoteMemberCache[key]; }))
+      .forEach(function (m) {
+        if (m && m.id) byId[String(m.id)] = m;
+      });
+    return Object.keys(byId).map(function (key) { return byId[key]; });
+  }
+
+  function memberMatches(query) {
     var q = norm(query);
-    if (q.length < 2) {
-      results.hidden = true;
-      results.innerHTML = "";
-      return;
-    }
-    var matches = memberRows()
+    return allMemberRows()
       .filter(function (m) {
-        var haystack = [memberLabel(m), m.email, m.phone, m.telefone, m.whatsapp]
-          .map(norm)
-          .join(" ");
+        var haystack = [memberLabel(m), m.email, m.phone, m.telefone, m.whatsapp].map(norm).join(" ");
         return haystack.indexOf(q) >= 0;
       })
       .slice(0, 8);
-    results.hidden = false;
-    if (!matches.length) {
-      results.innerHTML = '<div class="pa-member-empty">' + t("Não encontrado. Selecione a igreja, grupo e célula manualmente.", "Not found. Select church, group and cell manually.") + "</div>";
+  }
+
+  function dismissMemberResults() {
+    var results = document.getElementById("pa-member-results");
+    if (!results) return;
+    results.hidden = true;
+    results.innerHTML = "";
+  }
+
+  function renderMemberMatches(query, searching) {
+    var results = document.getElementById("pa-member-results");
+    if (!results) return;
+    var q = norm(query);
+    if (q.length < 2) {
+      dismissMemberResults();
       return;
     }
-    results.innerHTML = matches
+    var matches = memberMatches(query);
+    var head =
+      '<div class="pa-member-results-head"><span>' +
+      (matches.length ? t(matches.length + " resultado(s)", matches.length + " result(s)") : "") +
+      '</span><button type="button" class="pa-member-close" aria-label="' + escapeAttr(t("Fechar sugestões", "Dismiss suggestions")) + '" onclick="window.pastorAgendaDismissMemberResults()"><i class="bi bi-x-lg"></i></button></div>';
+    results.hidden = false;
+    if (!matches.length) {
+      results.innerHTML = head + '<div class="pa-member-empty">' + (searching
+        ? t("A procurar na base de dados…", "Searching the database…")
+        : t("Não encontrado. Selecione a igreja, grupo e célula manualmente.", "Not found. Select church, group and cell manually.")) + "</div>";
+      return;
+    }
+    results.innerHTML = head + matches
       .map(function (m) {
         var contact = maskContact(m);
         return (
@@ -822,9 +846,42 @@
         );
       })
       .join("");
+    var exact = matches.find(function (m) { return norm(memberLabel(m)) === q; });
+    if (exact) pastorAgendaSelectMember(exact.id);
+    else if (matches.length === 1 && q.length >= 4) pastorAgendaSelectMember(matches[0].id);
   }
+
+  function pastorAgendaSearchMember(query) {
+    var hidden = document.getElementById("pa-member");
+    var hint = document.getElementById("pa-member-hint");
+    if (hidden) hidden.value = "";
+    if (hint) hint.textContent = "";
+    renderMemberMatches(query, false);
+    if (memberSearchTimer) clearTimeout(memberSearchTimer);
+    var q = norm(query);
+    if (q.length < 2) return;
+    var bridge = window.CEMembers || (window.CEDataLayer && window.CEDataLayer.members);
+    if (!bridge || typeof bridge.searchMembers !== "function") return;
+    memberSearchTimer = setTimeout(async function () {
+      var current = document.getElementById("pa-member-search");
+      if (!current || norm(current.value) !== q) return;
+      var result = null;
+      try {
+        result = await bridge.searchMembers(query);
+      } catch (_) {
+        result = null;
+      }
+      if (!result || !result.ok || !Array.isArray(result.data)) return;
+      result.data.forEach(function (m) {
+        if (m && m.id) remoteMemberCache[String(m.id)] = m;
+      });
+      var stillCurrent = document.getElementById("pa-member-search");
+      if (stillCurrent && norm(stillCurrent.value) === q) renderMemberMatches(query, false);
+    }, 300);
+  }
+
   function pastorAgendaSelectMember(id) {
-    var member = memberRows().find(function (m) {
+    var member = allMemberRows().find(function (m) {
       return String(m.id) === String(id);
     });
     if (!member) return;
@@ -1129,9 +1186,20 @@
 
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
+    var results = document.getElementById("pa-member-results");
+    if (results && !results.hidden) {
+      dismissMemberResults();
+      return;
+    }
     closePastorAgendaForm();
     closePastorAgendaDrawer();
     closeDialog();
+  });
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    var inside = target && target.closest ? target.closest(".pa-member-search") : null;
+    if (!inside) dismissMemberResults();
   });
 
   function actorPayload() {
@@ -1435,6 +1503,9 @@
       ".pa-member-search{position:relative}" +
       ".pa-member-search input{width:100%}" +
       ".pa-member-results{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;background:var(--pa-surface);border:1px solid var(--pa-border);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.18);max-height:260px;overflow:auto}" +
+      ".pa-member-results-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--pa-border);font-size:.72rem;color:var(--pa-text-muted);position:sticky;top:0;background:var(--pa-surface)}" +
+      ".pa-member-close{border:0;background:transparent;color:var(--pa-text-muted);cursor:pointer;padding:2px 6px;border-radius:6px;line-height:1}" +
+      ".pa-member-close:hover{background:var(--pa-hover);color:var(--pa-text)}" +
       ".pa-member-option{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;cursor:pointer;color:var(--pa-text)}" +
       ".pa-member-option:hover{background:var(--pa-hover)}" +
       ".pa-member-name{font-weight:600;font-size:.88rem}" +
@@ -1472,6 +1543,7 @@
   window.pastorAgendaOriginChanged = pastorAgendaOriginChanged;
   window.pastorAgendaSearchMember = pastorAgendaSearchMember;
   window.pastorAgendaSelectMember = pastorAgendaSelectMember;
+  window.pastorAgendaDismissMemberResults = dismissMemberResults;
   window.pastorAgendaChurchChanged = pastorAgendaChurchChanged;
   window.pastorAgendaGroupChanged = pastorAgendaGroupChanged;
 
