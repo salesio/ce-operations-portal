@@ -37122,7 +37122,9 @@ async function submitMemberCandidateForm(form, { submit = false } = {}) {
   }
 
   recordCandidateAudit(existing ? "member_candidate.updated" : "member_candidate.created", record);
-  notifyCandidateReviewers(record);
+  // Notify reviewers only for a new candidate or an explicit (re)submission,
+  // never when someone simply edits existing member details.
+  if (!existing || submit) notifyCandidateReviewers(record);
   if (submit) {
     if (isAssistant) {
       recordCandidateAudit(existing ? "member_candidate.resubmitted_to_leader" : "member_candidate.submitted_to_leader", record);
@@ -46686,7 +46688,7 @@ async function dualWriteCellMinistryRecord(modalType, mode, record) {
       }
       if (typeof invalidateCellMinistryCache === "function") invalidateCellMinistryCache();
       if (typeof syncCellLeadersFromNetwork === "function") syncCellLeadersFromNetwork();
-      if (payload.leader_name && mode !== "delete") {
+      if (payload.leader_name && mode === "create") {
         registerPendingMemberFromExternalRole({
           name: payload.leader_name,
           phone: payload.leader_phone,
@@ -46839,7 +46841,7 @@ async function dualWriteCellMinistryRecord(modalType, mode, record) {
       }
       if (typeof invalidateCellMinistryCache === "function") invalidateCellMinistryCache();
       if (typeof syncCellLeadersFromNetwork === "function") syncCellLeadersFromNetwork();
-      if (payload.leader_name && mode !== "delete") {
+      if (payload.leader_name && mode === "create") {
         registerPendingMemberFromExternalRole({
           name: payload.leader_name,
           phone: payload.leader_phone,
@@ -46863,7 +46865,7 @@ async function dualWriteCellMinistryRecord(modalType, mode, record) {
       if (mode === "create" && repo?.createCellLeader) result = await repo.createCellLeader(payload);
       else if (mode === "update" && repo?.updateCellLeader) result = await repo.updateCellLeader(record.id, payload);
       
-      if (payload.full_name) {
+      if (payload.full_name && mode === "create") {
         registerPendingMemberFromExternalRole({
           name: payload.full_name,
           phone: payload.phone || payload.primary_phone,
@@ -70221,20 +70223,6 @@ async function submitForm(form) {
         }
         saveState(`Updated user ${email}`);
         dualWriteUserRecord("update", state.users[index]);
-        if (state.users[index].name) {
-          registerPendingMemberFromExternalRole({
-            name: state.users[index].name,
-            phone: state.users[index].phone,
-            email: state.users[index].email,
-            church_id: state.users[index].church_id,
-            cell_group_id: state.users[index].cell_group_id,
-            cell_id: state.users[index].cell_id,
-            role_title: `Função / Perfil (${state.users[index].role || 'Líder/Staff'})`,
-            origin: "Auto-UserRole",
-            entity_type: "user",
-            entity_id: state.users[index].id
-          });
-        }
         void saveUserToSupabase(state.users[index]).then(() => {
           saveState(`Synced updated user ${email} with Supabase`);
           if (activeRoute === "users") renderUsers();
@@ -70283,20 +70271,6 @@ async function submitForm(form) {
         state.users.push(updatedRecord);
         saveState(`Updated user ${email}`);
         dualWriteUserRecord("update", updatedRecord);
-        if (updatedRecord.name) {
-          registerPendingMemberFromExternalRole({
-            name: updatedRecord.name,
-            phone: updatedRecord.phone,
-            email: updatedRecord.email,
-            church_id: updatedRecord.church_id,
-            cell_group_id: updatedRecord.cell_group_id,
-            cell_id: updatedRecord.cell_id,
-            role_title: `Função / Perfil (${updatedRecord.role || 'Líder/Staff'})`,
-            origin: "Auto-UserRole",
-            entity_type: "user",
-            entity_id: updatedRecord.id
-          });
-        }
         void saveUserToSupabase(updatedRecord).then(() => {
           saveState(`Synced updated user ${email} with Supabase`);
           if (activeRoute === "users") renderUsers();
