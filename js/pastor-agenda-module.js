@@ -47,6 +47,7 @@
     loading: false,
     error: "",
   };
+  var openDrawerItemId = null;
 
   // -------------------------------------------------------------------------
   // Helpers
@@ -166,6 +167,37 @@
       hour: "2-digit",
       minute: "2-digit",
     }).format(d);
+  }
+  function formatCountdown(ms) {
+    var total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return (days ? days + "d " : "") + pad(hours) + ":" + pad(minutes) + ":" + pad(seconds);
+  }
+  function tickPastorAgendaCountdowns() {
+    var nodes = document.querySelectorAll("[data-pa-countdown]");
+    var now = Date.now();
+    Array.prototype.forEach.call(nodes, function (el) {
+      var start = new Date(el.getAttribute("data-start")).getTime();
+      var end = new Date(el.getAttribute("data-end")).getTime();
+      if (!isFinite(start)) {
+        el.textContent = "";
+        return;
+      }
+      if (now < start) {
+        el.className = "pa-countdown";
+        el.textContent = (isPt() ? "Em " : "In ") + formatCountdown(start - now);
+      } else if (!isFinite(end) || now <= end) {
+        el.className = "pa-countdown is-live";
+        el.textContent = t("Em curso", "Live") + " · " + formatCountdown((isFinite(end) ? end : start) - now);
+      } else {
+        el.className = "pa-countdown is-past";
+        el.textContent = t("Terminado", "Ended");
+      }
+    });
   }
   function dayKey(value) {
     var d = new Date(value);
@@ -415,6 +447,7 @@
         '<div class="pa-card-time">' +
           '<span class="pa-card-hour">' + escapeHtml(item.all_day ? t("Dia inteiro", "All day") : fmtTime(start)) + "</span>" +
           (item.all_day ? "" : '<span class="pa-card-end">' + escapeHtml(fmtTime(end)) + "</span>") +
+          '<span class="pa-countdown" data-pa-countdown data-start="' + escapeAttr(start || "") + '" data-end="' + escapeAttr(end || start || "") + '"></span>' +
         "</div>" +
         '<div class="pa-card-body">' +
           '<div class="pa-card-title"><i class="bi ' + info.icon + ' me-1"></i>' + escapeHtml(item.title || typeLabel(item.item_type)) + (occurrence && occurrence.is_exception ? ' <span class="pa-flag">' + t("exceção", "exception") + "</span>" : "") + "</div>" +
@@ -449,10 +482,11 @@
       .map(function (key) {
         return (
           '<section class="pa-day"><h3 class="pa-day-title">' + escapeHtml(fmtDay(groups[key][0].occurrence_start_at)) + "</h3>" +
+          '<div class="pa-day-grid">' +
           groups[key].map(function (occurrence) {
             return itemCard(occurrence.item, occurrence);
           }).join("") +
-          "</section>"
+          "</div></section>"
         );
       })
       .join("");
@@ -565,6 +599,16 @@
         (state.loading ? '<div class="pa-loading">' + t("A carregar…", "Loading…") + "</div>" : body) +
       "</div>",
     );
+
+    // Keep an open detail drawer in sync after any decision or change.
+    if (openDrawerItemId) {
+      var stillOpenId = openDrawerItemId;
+      var existingDrawer = document.querySelector(".pa-drawer-backdrop");
+      if (existingDrawer) existingDrawer.remove();
+      openDrawerItemId = null;
+      if (itemById(stillOpenId)) openPastorAgendaItem(stillOpenId);
+    }
+    tickPastorAgendaCountdowns();
   }
 
   // -------------------------------------------------------------------------
@@ -574,6 +618,7 @@
   async function openPastorAgendaItem(id) {
     var item = itemById(id);
     if (!item) return;
+    openDrawerItemId = id;
     var participants = state.participants.filter(function (p) {
       return String(p.agenda_item_id || "") === String(id);
     });
@@ -651,6 +696,7 @@
     if (event && event.target !== event.currentTarget) return;
     var el = document.querySelector(".pa-drawer-backdrop");
     if (el) el.remove();
+    openDrawerItemId = null;
   }
 
   // -------------------------------------------------------------------------
@@ -1471,10 +1517,17 @@
       ".pa-kpi-value{font-size:1.3rem;font-weight:700;line-height:1}" +
       ".pa-kpi-label{font-size:.78rem;color:var(--pa-muted)}" +
       ".pa-day{display:flex;flex-direction:column;gap:8px}" +
+      ".pa-day-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}" +
+      ".pa-day-grid .pa-card{height:100%}" +
+      "@media(max-width:1199px){.pa-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}" +
+      "@media(max-width:767px){.pa-day-grid{grid-template-columns:1fr}}" +
       ".pa-day-title{font-size:.95rem;text-transform:capitalize;color:var(--pa-muted);font-weight:600;margin:10px 0 0}" +
       ".pa-card{background:#fff;border:1px solid var(--pa-line);border-left:4px solid var(--pa-gold);border-radius:12px;padding:12px 14px;display:flex;gap:14px}" +
       ".pa-card-time{min-width:74px;display:flex;flex-direction:column;font-weight:700}" +
-      ".pa-card-hour{font-size:1.05rem}.pa-card-end{font-size:.78rem;color:var(--pa-muted);font-weight:500}" +
+      ".pa-card-hour{font-size:1.05rem}.pa-card-end{font-size:.78rem;color:var(--pa-text-muted);font-weight:500}" +
+      ".pa-countdown{display:inline-block;margin-top:4px;font-size:.7rem;font-weight:700;color:var(--pa-accent-text);background:var(--pa-accent-soft);border-radius:999px;padding:1px 7px;white-space:nowrap}" +
+      ".pa-countdown.is-live{color:#34a853;background:rgba(52,168,83,.16)}" +
+      ".pa-countdown.is-past{color:var(--pa-text-muted);background:transparent}" +
       ".pa-card-body{flex:1;min-width:0}" +
       ".pa-card-title{font-weight:700;font-size:1rem;margin-bottom:4px}" +
       ".pa-card-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:.82rem;color:var(--pa-muted)}" +
@@ -1610,6 +1663,7 @@
   // -------------------------------------------------------------------------
 
   injectStyles();
+  setInterval(tickPastorAgendaCountdowns, 1000);
 
   window.renderPastorAgenda = renderPastorAgenda;
   window.openPastorAgendaItem = openPastorAgendaItem;
