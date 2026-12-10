@@ -17297,7 +17297,11 @@ function roleWorkspaceDefaultRoute(user = activeUser) {
     return "pastorPortal";
   }
   const role = String(user?.role || user?.role_name || "").trim().toLowerCase();
-  if (role === "main pastor" || role === "group pastor" || user?.id === "pastor-kene-ume-main-001" || isPastorUser(user)) {
+  if (role === "main pastor" || role === "group pastor" || user?.id === "pastor-kene-ume-main-001") {
+    // The Pastor's agenda is his landing board: upcoming meetings first.
+    return "pastorAgenda";
+  }
+  if (isPastorUser(user)) {
     return "pastorPortal";
   }
   if (typeof isCellMinistryHeadUser === "function" && isCellMinistryHeadUser(user)) {
