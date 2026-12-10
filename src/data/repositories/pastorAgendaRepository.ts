@@ -44,6 +44,7 @@ export const PASTOR_AGENDA_TYPES = [
   "masterclass",
   "preaching",
   "prayer",
+  "counseling",
   "service",
   "trip",
   "other",

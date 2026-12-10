@@ -26,6 +26,7 @@
     masterclass: { pt: "MasterClass", en: "MasterClass", icon: "bi-mortarboard" },
     preaching: { pt: "Pregação", en: "Preaching", icon: "bi-book" },
     prayer: { pt: "Oração / Atalaias", en: "Prayer / Watchman", icon: "bi-hourglass-split" },
+    counseling: { pt: "Aconselhamento", en: "Counseling", icon: "bi-chat-heart" },
     service: { pt: "Culto", en: "Service", icon: "bi-bank" },
     trip: { pt: "Viagem", en: "Trip", icon: "bi-airplane" },
     other: { pt: "Outro", en: "Other", icon: "bi-calendar-event" },
