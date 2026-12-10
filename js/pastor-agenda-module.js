@@ -1365,6 +1365,88 @@
   }
 
   // -------------------------------------------------------------------------
+  // Today widget (shown first on the Pastor Portal)
+  // -------------------------------------------------------------------------
+
+  function statusPillClass(status) {
+    if (status === STATUS.APPROVED) return "status-good";
+    if (status === STATUS.REJECTED) return "status-danger";
+    if (status === STATUS.RESCHEDULE_PROPOSED) return "status-blue";
+    if (status === STATUS.COMPLETED) return "status-blue";
+    if (status === STATUS.CANCELLED) return "";
+    return "status-warn";
+  }
+
+  function todayBounds() {
+    var start = new Date();
+    start.setHours(0, 0, 0, 0);
+    var end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start: start.toISOString(), end: end.toISOString() };
+  }
+
+  function pastorAgendaTodayWidget() {
+    // Dashboard renders synchronously; hydrate the body right after insertion.
+    setTimeout(function () { hydratePastorAgendaTodayWidget(0); }, 0);
+    return (
+      '<section id="paTodayWidget" class="panel glass-panel mb-3 p-3">' +
+        '<div class="panel-head mb-2 flex-wrap gap-2">' +
+          '<div>' +
+            '<span class="eyebrow">' + t("Gabinete Pastoral", "Pastoral Cabinet") + "</span>" +
+            '<h3 class="panel-title mb-0"><i class="bi bi-calendar2-week me-1"></i>' + t("Agenda de Hoje", "Today's Agenda") + "</h3>" +
+          "</div>" +
+          '<button type="button" class="btn btn-sm btn-ce-gold" onclick="window.setRoute(\'pastorAgenda\')">' +
+            t("Ver mais", "View more") + ' <i class="bi bi-arrow-right ms-1"></i>' +
+          "</button>" +
+        "</div>" +
+        '<div id="paTodayWidgetBody" class="small text-secondary">' + t("A carregar…", "Loading…") + "</div>" +
+      "</section>"
+    );
+  }
+
+  async function hydratePastorAgendaTodayWidget(attempt) {
+    var host = document.getElementById("paTodayWidgetBody");
+    if (!host) {
+      if (attempt < 8) setTimeout(function () { hydratePastorAgendaTodayWidget(attempt + 1); }, 150);
+      return;
+    }
+    var itemsRes = await call("listPastorAgendaItems");
+    if (!itemsRes || !itemsRes.ok) {
+      host.innerHTML = '<span class="text-secondary"><i class="bi bi-lock me-1"></i>' + t("Agenda indisponível para esta conta.", "Agenda unavailable for this account.") + "</span>";
+      return;
+    }
+    var exceptionsRes = await call("listPastorAgendaExceptions");
+    var bounds = todayBounds();
+    var occurrences = asArray(
+      await call("expandPastorAgendaOccurrences", rows(itemsRes), rows(exceptionsRes), bounds.start, bounds.end),
+    ).sort(function (a, b) {
+      return String(a.occurrence_start_at).localeCompare(String(b.occurrence_start_at));
+    });
+    if (!occurrences.length) {
+      host.innerHTML = '<span class="text-secondary"><i class="bi bi-calendar-check me-1"></i>' + t("Sem compromissos agendados para hoje.", "No appointments scheduled for today.") + "</span>";
+      return;
+    }
+    host.innerHTML = occurrences
+      .map(function (occurrence) {
+        var item = occurrence.item || {};
+        var time = item.all_day ? t("Dia inteiro", "All day") : fmtTime(occurrence.occurrence_start_at);
+        var meta = [typeLabel(item.item_type), item.location, item.member_name || item.cell_name || item.cell_group_name]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          '<div class="d-flex align-items-start gap-2 py-2 border-bottom border-secondary border-opacity-25">' +
+            '<span class="badge bg-warning text-dark" style="min-width:78px">' + escapeHtml(time) + "</span>" +
+            '<div class="flex-grow-1"><strong>' + escapeHtml(item.title || typeLabel(item.item_type)) + "</strong>" +
+              (meta ? '<div class="small text-secondary">' + escapeHtml(meta) + "</div>" : "") +
+            "</div>" +
+            '<span class="status-pill ' + statusPillClass(item.status) + '">' + escapeHtml(statusLabel(item.status)) + "</span>" +
+          "</div>"
+        );
+      })
+      .join("");
+  }
+
+  // -------------------------------------------------------------------------
   // Styles
   // -------------------------------------------------------------------------
 
@@ -1549,6 +1631,7 @@
   window.pastorAgendaSearchMember = pastorAgendaSearchMember;
   window.pastorAgendaSelectMember = pastorAgendaSelectMember;
   window.pastorAgendaDismissMemberResults = dismissMemberResults;
+  window.pastorAgendaTodayWidget = pastorAgendaTodayWidget;
   window.pastorAgendaChurchChanged = pastorAgendaChurchChanged;
   window.pastorAgendaGroupChanged = pastorAgendaGroupChanged;
 

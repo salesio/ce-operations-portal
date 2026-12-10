@@ -17297,11 +17297,8 @@ function roleWorkspaceDefaultRoute(user = activeUser) {
     return "pastorPortal";
   }
   const role = String(user?.role || user?.role_name || "").trim().toLowerCase();
-  if (role === "main pastor" || role === "group pastor" || user?.id === "pastor-kene-ume-main-001") {
-    // The Pastor's agenda is his landing board: upcoming meetings first.
-    return "pastorAgenda";
-  }
-  if (isPastorUser(user)) {
+  if (role === "main pastor" || role === "group pastor" || user?.id === "pastor-kene-ume-main-001" || isPastorUser(user)) {
+    // Pastors land on the Pastor Portal, whose first block is the day's agenda.
     return "pastorPortal";
   }
   if (typeof isCellMinistryHeadUser === "function" && isCellMinistryHeadUser(user)) {
@@ -44154,6 +44151,9 @@ function renderPastorPortal() {
       "",
       "bi-diagram-3-fill"
     )}
+
+    <!-- Pastor's agenda for today, first on the landing board -->
+    ${typeof window.pastorAgendaTodayWidget === "function" ? window.pastorAgendaTodayWidget() : ""}
 
     <!-- Executive Quick Actions & Navigation Bar -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 my-3 p-3 rounded-3 border border-light-subtle bg-body-tertiary shadow-sm">
