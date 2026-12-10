@@ -690,7 +690,11 @@
     return (window.state && window.state.cells) || [];
   }
   function memberLabel(m) {
-    return m.nome || m.name || m.full_name || m.fullName || m.email || m.id || "";
+    var full = m.full_name || m.fullName || m.nome_completo;
+    if (full) return full;
+    var parts = [m.nome || m.name, m.apelido || m.last_name].filter(Boolean);
+    if (parts.length) return parts.join(" ");
+    return m.email || m.id || "";
   }
   function groupLabel(g) {
     return g.name || g.group_name || g.id || "";
@@ -847,8 +851,9 @@
       })
       .join("");
     var exact = matches.find(function (m) { return norm(memberLabel(m)) === q; });
-    if (exact) pastorAgendaSelectMember(exact.id);
-    else if (matches.length === 1 && q.length >= 4) pastorAgendaSelectMember(matches[0].id);
+    var preferred = exact || (matches.length === 1 && q.length >= 4 ? matches[0] : null);
+    // Autofill the fields below, but never rewrite what the user is typing.
+    if (preferred) autofillMemberFields(preferred);
   }
 
   function pastorAgendaSearchMember(query) {
@@ -880,21 +885,10 @@
     }, 300);
   }
 
-  function pastorAgendaSelectMember(id) {
-    var member = allMemberRows().find(function (m) {
-      return String(m.id) === String(id);
-    });
-    if (!member) return;
+  function autofillMemberFields(member) {
     var hidden = document.getElementById("pa-member");
-    var search = document.getElementById("pa-member-search");
-    var results = document.getElementById("pa-member-results");
     var hint = document.getElementById("pa-member-hint");
     if (hidden) hidden.value = member.id;
-    if (search) search.value = memberLabel(member);
-    if (results) {
-      results.hidden = true;
-      results.innerHTML = "";
-    }
     setSelectValue("pa-church", member.church_id);
     rebuildGroupOptions(member.cell_group_id);
     rebuildCellOptions(member.cell_id);
@@ -904,6 +898,17 @@
         "Member found: church, group and cell filled automatically.",
       );
     }
+  }
+
+  function pastorAgendaSelectMember(id) {
+    var member = allMemberRows().find(function (m) {
+      return String(m.id) === String(id);
+    });
+    if (!member) return;
+    var search = document.getElementById("pa-member-search");
+    if (search) search.value = memberLabel(member);
+    dismissMemberResults();
+    autofillMemberFields(member);
   }
 
   function openPastorAgendaForm(id) {
