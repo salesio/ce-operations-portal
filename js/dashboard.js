@@ -16899,7 +16899,8 @@ function roleWorkspaceRoutes(user = activeUser) {
   if (isSuper) return null;
 
   const routes = ["feedback"];
-  if (/agenda/i.test(String(rawRole || ""))) {
+  const agendaGrants = Array.isArray(user?.department_permissions) ? user.department_permissions : [];
+  if (/agenda/i.test(String(rawRole || "")) || agendaGrants.includes("pastorAgenda") || agendaGrants.includes("*")) {
     routes.push("pastorAgenda", "pastorAgendaApprovals", "pastorAgendaHistory");
   }
   if (window.CEStaffLeaves?.isStaffUser?.(user) || window.CEStaffLeaves?.canDecideLeave?.(user)) {

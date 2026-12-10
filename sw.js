@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ce-portal-v225';
+const CACHE_NAME = 'ce-portal-v226';
 const STATIC_CACHE = 'ce-portal-static-v1';
 const ASSETS_TO_CACHE = [
   './index.html',
