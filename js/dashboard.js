@@ -58112,7 +58112,7 @@ function advancedFilterBar(materialFilters = false, extraOptions = {}) {
   const weekVal = extraOptions.weekValue || "";
   const teamVal = extraOptions.teamValue || "";
   const activityVal = extraOptions.activityValue || "";
-  const sortVal = extraOptions.sortValue || "date_desc";
+  const sortVal = extraOptions.sortValue || "team_asc";
   const isPt = lang === "pt";
   const materialFields = materialFilters
     ? `<select class="form-select" data-filter-material="${scope}"><option value="">${L("filterMaterial")}</option>${state.ministryMaterials.catalogue.map((item) => `<option>${item.titulo_do_material}</option>`).join("")}</select><select class="form-select" data-filter-payment="${scope}"><option value="">${L("filterPaymentMethod")}</option>${paymentMethods.map((item) => `<option>${item}</option>`).join("")}</select>`
@@ -58718,8 +58718,13 @@ function sortFevoReports(reports = [], sortBy = "date_desc") {
         return groupKey(a).localeCompare(groupKey(b)) || dateKey(b).localeCompare(dateKey(a));
       case "group_desc":
         return groupKey(b).localeCompare(groupKey(a)) || dateKey(b).localeCompare(dateKey(a));
-      case "team_asc":
-        return normalizeFevoReportTeam(a).localeCompare(normalizeFevoReportTeam(b)) || groupKey(a).localeCompare(groupKey(b));
+      case "team_asc": {
+        const teamCmp = normalizeFevoReportTeam(a).localeCompare(normalizeFevoReportTeam(b));
+        if (teamCmp) return teamCmp;
+        const aSubmitted = /submitted/i.test(String(a?.status || "")) ? 0 : 1;
+        const bSubmitted = /submitted/i.test(String(b?.status || "")) ? 0 : 1;
+        return aSubmitted - bSubmitted || groupKey(a).localeCompare(groupKey(b));
+      }
       case "leaders_desc":
         return Number(b?.leaders_present || 0) - Number(a?.leaders_present || 0) || groupKey(a).localeCompare(groupKey(b));
       case "members_desc":
@@ -58735,7 +58740,7 @@ function sortFevoReports(reports = [], sortBy = "date_desc") {
 
 function applyFevoReportFilters(reports = [], filters = {}) {
   if (!Array.isArray(reports)) return [];
-  const sortBy = filters?.sortBy || "date_desc";
+  const sortBy = filters?.sortBy || "team_asc";
   if (!filters || (!filters.search && !filters.churchId && !filters.status && !filters.week && !filters.team && !filters.activity)) {
     return sortFevoReports(reports, sortBy);
   }
@@ -59577,7 +59582,7 @@ function renderFevo(activeTab = "overview") {
           weekValue: fevoPageState.filter?.week || "",
           teamValue: fevoPageState.filter?.team || "",
           activityValue: fevoPageState.filter?.activity || "",
-          sortValue: fevoPageState.filter?.sortBy || "date_desc",
+          sortValue: fevoPageState.filter?.sortBy || "team_asc",
           exportBtn: false,
           statusOptions: [
             { value: "Submitted", label: isPt ? "Submetido" : "Submitted" },
