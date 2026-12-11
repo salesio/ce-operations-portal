@@ -59178,29 +59178,136 @@ function visualizeFevoWeeklyReports() {
   const totalEvang = reports.reduce((s, r) => s + Number(r.souls_evangelized ?? r.people_reached ?? 0), 0);
   const totalVisited = reports.reduce((s, r) => s + Number(r.souls_visited ?? r.people_visited ?? 0), 0);
   const totalNc = reports.reduce((s, r) => s + Number(r.new_converts ?? r.total_new_converts ?? 0), 0);
+  const totalFt = reports.reduce((s, r) => s + Number(r.ft_in_church ?? r.total_first_timers ?? 0), 0);
+  const num = (value) => Number(value || 0);
+  const shortNames = (value, max = 6) => {
+    const parts = String(value || "")
+      .split(/[,;\n]+/)
+      .map((part) => part.replace(/^\s*\d+[.)]\s*/, "").trim())
+      .filter(Boolean);
+    if (!parts.length) return "—";
+    return parts.slice(0, max).join(", ") + (parts.length > max ? ` +${parts.length - max}` : "");
+  };
+  const participantCell = (count, names) => {
+    const n = num(count);
+    const list = shortNames(names);
+    return list === "—" ? String(n) : `${n} — ${list}`;
+  };
+  const activityDetails = (r) => {
+    const type = String(r.activity_type || "").toLowerCase();
+    const lines = [];
+    if (/evangel|aconselh|consolid|follow|acompanh/i.test(type)) {
+      lines.push(`${isPt ? "Contactados" : "Contacted"}: ${num(r.souls_contacted ?? r.feedback_count)}`);
+      lines.push(`${isPt ? "Evangelizados" : "Evangelized"}: ${num(r.souls_evangelized)}`);
+      lines.push(`${isPt ? "Novos convertidos" : "New converts"}: ${num(r.new_converts)}`);
+      if (r.followup_result) lines.push(`${isPt ? "Resultado" : "Result"}: ${r.followup_result}`);
+      if (r.next_action) lines.push(`${isPt ? "Próxima acção" : "Next action"}: ${r.next_action}`);
+      if (r.evangelism_location) lines.push(`${isPt ? "Local" : "Place"}: ${r.evangelism_location}`);
+    } else if (/visit/i.test(type)) {
+      lines.push(`${isPt ? "Visitados" : "Visited"}: ${num(r.souls_visited)}`);
+      lines.push(`${isPt ? "Famílias alcançadas" : "Family reached"}: ${num(r.family_members_reached)}`);
+      lines.push(`${isPt ? "Novos convertidos" : "New converts"}: ${num(r.new_converts)}`);
+      if (r.visit_location) lines.push(`${isPt ? "Local" : "Place"}: ${r.visit_location}`);
+      if (r.visit_result) lines.push(`${isPt ? "Resultado" : "Result"}: ${r.visit_result}`);
+    } else if (/ora|prayer/i.test(type)) {
+      lines.push(`${isPt ? "Dias de oração" : "Prayer days"}: ${num(r.days_of_prayer)}`);
+      lines.push(`${isPt ? "Média presentes" : "Avg. present"}: ${num(r.average_members_present)}`);
+      if (r.prayer_focus) lines.push(`${isPt ? "Foco" : "Focus"}: ${r.prayer_focus}`);
+      if (r.prayer_testimonies) lines.push(`${isPt ? "Testemunhos" : "Testimonies"}: ${r.prayer_testimonies}`);
+    }
+    if (!lines.length) {
+      if (r.summary) lines.push(String(r.summary));
+      if (r.notes) lines.push(String(r.notes));
+    }
+    return lines.length ? lines.join(" · ") : "—";
+  };
+
   const headers = isPt
-    ? ["Semana", "Equipa", "Actividade", "Grupo", "Responsável", "Líd.", "Mem.", "FT", "NC", "Estado"]
-    : ["Week", "Team", "Activity", "Group", "Leader", "Ldr", "Mem", "FT", "NC", "Status"];
+    ? ["Semana", "Equipa", "Actividade", "Grupo", "Responsável", "Líderes (n)", "Membros (n)", "FT / NC", "Detalhes da Actividade", "Estado"]
+    : ["Week", "Team", "Activity", "Group", "Leader", "Leaders (n)", "Members (n)", "FT / NC", "Activity Details", "Status"];
   const rows = reports.map((r) => [
-    String(r.semana_inicio || "—").slice(0, 10),
+    String(r.semana_inicio || r.week_start_date || "—").slice(0, 10),
     normalizeFevoReportTeam(r) || "—",
     r.activity_type || "—",
     r.group_name || r.cell_name || "—",
     r.leader_name || "—",
-    Number(r.leaders_present || 0),
-    Number(r.members_present || 0),
-    Number(r.ft_in_church || 0),
-    Number(r.new_converts || 0),
+    participantCell(r.leaders_present, r.participating_leaders_names),
+    participantCell(r.members_present, r.participating_members_names),
+    `${num(r.ft_in_church)} / ${num(r.new_converts)}`,
+    activityDetails(r),
     r.status || "—",
   ]);
+  rows.push([
+    isPt ? "TOTAL" : "TOTAL",
+    "",
+    `${reports.length} ${isPt ? "relatórios" : "reports"}`,
+    `${new Set(reports.map((r) => r.group_name || r.cell_name).filter(Boolean)).size} ${isPt ? "grupos" : "groups"}`,
+    "",
+    String(totalLeaders),
+    String(totalMembers),
+    `${totalFt} / ${totalNc}`,
+    `${isPt ? "Contactados" : "Contacted"} ${totalContacted} · ${isPt ? "Evangelizados" : "Evangelized"} ${totalEvang} · ${isPt ? "Visitados" : "Visited"} ${totalVisited}`,
+    "",
+  ]);
+
+  // Per-group consolidated summary.
+  const groupMap = new Map();
+  reports.forEach((r) => {
+    const key = r.group_name || r.cell_name || "—";
+    const row = groupMap.get(key) || { reports: 0, teams: new Set(), activities: new Set(), leaders: 0, members: 0, ft: 0, nc: 0, contacted: 0, evang: 0, visited: 0 };
+    row.reports += 1;
+    if (normalizeFevoReportTeam(r)) row.teams.add(normalizeFevoReportTeam(r));
+    if (r.activity_type) row.activities.add(r.activity_type);
+    row.leaders += num(r.leaders_present);
+    row.members += num(r.members_present);
+    row.ft += num(r.ft_in_church);
+    row.nc += num(r.new_converts);
+    row.contacted += num(r.souls_contacted);
+    row.evang += num(r.souls_evangelized);
+    row.visited += num(r.souls_visited);
+    groupMap.set(key, row);
+  });
+  const summaryHeaders = isPt
+    ? ["Grupo", "Relatórios", "Equipas", "Actividades", "Líderes", "Membros", "FT", "NC", "Contactados", "Evangelizados", "Visitados"]
+    : ["Group", "Reports", "Teams", "Activities", "Leaders", "Members", "FT", "NC", "Contacted", "Evangelized", "Visited"];
+  const summaryRows = [...groupMap.entries()]
+    .sort((a, b) => b[1].reports - a[1].reports)
+    .map(([name, g]) => [
+      name,
+      String(g.reports),
+      String(g.teams.size) || "0",
+      String(g.activities.size) || "0",
+      String(g.leaders),
+      String(g.members),
+      String(g.ft),
+      String(g.nc),
+      String(g.contacted),
+      String(g.evang),
+      String(g.visited),
+    ]);
+  summaryRows.push([
+    isPt ? "TOTAL" : "TOTAL",
+    String(reports.length),
+    String(new Set(reports.map((r) => normalizeFevoReportTeam(r)).filter(Boolean)).size),
+    String(new Set(reports.map((r) => r.activity_type).filter(Boolean)).size),
+    String(totalLeaders),
+    String(totalMembers),
+    String(totalFt),
+    String(totalNc),
+    String(totalContacted),
+    String(totalEvang),
+    String(totalVisited),
+  ]);
+
   const churchLabel = filter.churchId ? churchName(filter.churchId) : (isPt ? "Todas as Igrejas" : "All Churches");
   const filterSubtitle = [churchLabel, filter.team, filter.week, filter.activity, filter.status, filter.search].filter(Boolean).join(" · ");
-  const pagesHtml = window.CEReportVisualizer.buildTableReportPages({
+  const detailPages = window.CEReportVisualizer.buildTableReportPages({
     title: isPt ? "Relatórios Semanais F.E.V.O" : "F.E.V.O Weekly Reports",
     subtitle: filterSubtitle,
     kicker: isPt ? "RELATÓRIOS SEMANAIS F.E.V.O" : "F.E.V.O WEEKLY REPORTS",
     summaryCards: [
       { label: isPt ? "Relatórios" : "Reports", value: reports.length },
+      { label: isPt ? "Grupos" : "Groups", value: groupMap.size },
       { label: isPt ? "Líderes / Membros" : "Leaders / Members", value: `${totalLeaders} / ${totalMembers}` },
       { label: isPt ? "Contactados" : "Contacted", value: totalContacted },
       { label: isPt ? "Evangelizados" : "Evangelized", value: totalEvang },
@@ -59208,8 +59315,20 @@ function visualizeFevoWeeklyReports() {
     ],
     headers,
     rows,
+    rowsPerPage: 8,
     isPt,
   });
+  const summaryPages = window.CEReportVisualizer.buildTableReportPages({
+    title: isPt ? "Resumo Consolidado por Grupo" : "Consolidated Summary by Group",
+    subtitle: filterSubtitle,
+    kicker: isPt ? "RESUMO POR GRUPO" : "SUMMARY BY GROUP",
+    summaryCards: [],
+    headers: summaryHeaders,
+    rows: summaryRows,
+    rowsPerPage: 14,
+    isPt,
+  });
+  const pagesHtml = [...detailPages, ...summaryPages];
   window.CEReportVisualizer.open({
     title: isPt ? "Visualização — Relatórios Semanais F.E.V.O" : "Visualization — F.E.V.O Weekly Reports",
     subtitle: filterSubtitle,
