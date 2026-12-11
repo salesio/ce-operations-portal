@@ -58917,7 +58917,7 @@ async function exportFevoWeeklyReportsExcel(reports, isPt, filename) {
     summary.push(data.summaryHeaders);
     data.summaryRows.forEach((row) => summary.push(row));
     const summarySheet = xlsx.utils.aoa_to_sheet(summary);
-    summarySheet["!cols"] = [{ wch: 34 }, { wch: 11 }, { wch: 9 }, { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 10 }];
+    summarySheet["!cols"] = [{ wch: 34 }, { wch: 11 }, { wch: 9 }, { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 10 }, { wch: 10 }];
     summarySheet["!merges"] = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
@@ -59351,16 +59351,40 @@ function buildFevoWeeklyReportData(reports = [], isPt = true) {
     "",
   ]);
 
+  const teamLetter = (value) => String(value || "").replace(/^team\s+/i, "").trim();
+  const normText = (value) => String(value || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const groupLeaderFor = (r, groupName) => {
+    const groups = (window.state && (window.state.cellGroups || window.REAL_CELL_GROUPS)) || [];
+    const found = groups.find((g) => (r.cell_group_id && String(g.id || "") === String(r.cell_group_id)) || normText(g.name || g.group_name) === normText(groupName));
+    return (found && (found.leader_name || found.leader)) || r.leader_name || "—";
+  };
+  const summaryMap = new Map();
+  reports.forEach((r) => {
+    const team = teamLetter(normalizeFevoReportTeam(r)) || "—";
+    const activity = r.activity_type || "—";
+    const group = r.group_name || r.cell_name || "—";
+    const key = [team, activity, group].join("||");
+    const row = summaryMap.get(key) || { team, activity, group, leader: groupLeaderFor(r, group), reports: 0, leaders: 0, members: 0, ft: 0, nc: 0, contacted: 0, evang: 0, visited: 0 };
+    row.reports += 1;
+    row.leaders += num(r.leaders_present);
+    row.members += num(r.members_present);
+    row.ft += num(r.ft_in_church);
+    row.nc += num(r.new_converts);
+    row.contacted += num(r.souls_contacted);
+    row.evang += num(r.souls_evangelized);
+    row.visited += num(r.souls_visited);
+    summaryMap.set(key, row);
+  });
   const summaryHeaders = isPt
-    ? ["Grupo", "Relatórios", "Equipas", "Actividades", "Líderes", "Membros", "FT", "NC", "Contactados", "Evangelizados", "Visitados"]
-    : ["Group", "Reports", "Teams", "Activities", "Leaders", "Members", "FT", "NC", "Contacted", "Evangelized", "Visited"];
-  const summaryRows = [...groupMap.entries()]
-    .sort((a, b) => b[1].reports - a[1].reports)
-    .map(([name, g]) => [
-      name,
-      String(g.reports),
-      String(g.teams.size) || "0",
-      String(g.activities.size) || "0",
+    ? ["Equipas", "Actividades", "Grupos", "Líder do Grupo", "Líderes", "Membros", "FT", "NC", "Contactados", "Evangelizados", "Visitados", "Relatórios"]
+    : ["Teams", "Activities", "Groups", "Group Leader", "Leaders", "Members", "FT", "NC", "Contacted", "Evangelized", "Visited", "Reports"];
+  const summaryRows = [...summaryMap.values()]
+    .sort((a, b) => a.team.localeCompare(b.team) || a.activity.localeCompare(b.activity) || a.group.localeCompare(b.group))
+    .map((g) => [
+      g.team,
+      g.activity,
+      g.group,
+      g.leader,
       String(g.leaders),
       String(g.members),
       String(g.ft),
@@ -59368,12 +59392,13 @@ function buildFevoWeeklyReportData(reports = [], isPt = true) {
       String(g.contacted),
       String(g.evang),
       String(g.visited),
+      String(g.reports),
     ]);
   summaryRows.push([
+    "",
+    "",
     "TOTAL",
-    String(reports.length),
-    String(new Set(reports.map((r) => normalizeFevoReportTeam(r)).filter(Boolean)).size),
-    String(new Set(reports.map((r) => r.activity_type).filter(Boolean)).size),
+    "",
     String(leaders),
     String(members),
     String(ft),
@@ -59381,6 +59406,7 @@ function buildFevoWeeklyReportData(reports = [], isPt = true) {
     String(contacted),
     String(evang),
     String(visited),
+    String(reports.length),
   ]);
 
   return {
