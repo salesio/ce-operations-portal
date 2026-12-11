@@ -20,5 +20,5 @@ for (const token of ["member_registration_candidates", "primary_phone text", "ap
 if (dashboard.includes("primary_phone: `+258")) throw new Error("Candidate workflow must not generate placeholder phones.");
 if (!dashboard.includes("context.authorized_cell_ids.includes(item.cell_id)")) throw new Error("Cell Portal must scope candidates by authorized cell.");
 if (!dashboard.includes("[\"Submitted\", \"UnderReview\"]")) throw new Error("Active approval queue must contain submitted/review candidates only.");
-if (!dashboard.includes("Criar novo membro") || !dashboard.includes("Ligar existente")) throw new Error("Duplicate approval must require an explicit create/link decision.");
+if (!dashboard.includes("Criar novo membro") || !dashboard.includes("Ligar a membro existente")) throw new Error("Duplicate approval must require an explicit create/link decision.");
 console.log("Member candidate workflow smoke check passed.");

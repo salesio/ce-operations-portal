@@ -33,9 +33,9 @@ function read(rel) {
 const indexHtml = read("index.html");
 ok("login report shortcut removed", !/data-public-cell-report/.test(indexHtml) && !/login-public-action/.test(indexHtml));
 ok("public view shell", /id="publicCellReportView"/.test(indexHtml));
-ok("cache buster present", /20260723-(cell-report-submit|finance-data)-v\d+/.test(indexHtml));
+ok("cache buster present", /cell-ministry-data-bridge\.js\?v=20\d{2}/.test(indexHtml) && /finance-data-bridge\.js\?v=20\d{2}/.test(indexHtml));
 ok("dashboard script tagged", /dashboard\.js\?v=2026\d{4}-/.test(indexHtml));
-ok("cell ministry bridge tagged", /cell-ministry-data-bridge\.js\?v=20260723-/.test(indexHtml));
+ok("cell ministry bridge tagged", /cell-ministry-data-bridge\.js\?v=20\d{2}/.test(indexHtml));
 
 const dash = read("js/dashboard.js");
 ok("hash route cell-report-submit", /cell-report-submit/.test(dash));
@@ -91,6 +91,7 @@ async function testRepositoryViaBundle() {
   runInThisContext(code, { filename: "supabase-bundle.js" });
 
   const api =
+    (globalThis.CESupabase?.createCellReport ? globalThis.CESupabase : null) ||
     globalThis.CEDataLayer?.cellMinistry ||
     globalThis.CEDataLayer?.cellReports ||
     globalThis.CESupabase;

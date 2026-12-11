@@ -19,7 +19,7 @@ INSERT INTO public.churches (
     'Pastor Kene Ume',
     '+258 86 227 0000',
     '',
-    'info@embaixadadecristo.org',
+    'info@ce-mozambique.org',
     '[{"day_of_week": "Domingo", "service_name": "1º Culto", "time": "07:45 - 09:15", "service_type": "Presencial"}, {"day_of_week": "Domingo", "service_name": "2º Culto", "time": "09:30 - 11:15", "service_type": "Presencial"}, {"day_of_week": "Quarta-feira", "service_name": "Culto de Ensino", "time": "18:00 - 20:00", "service_type": "Presencial"}]'::jsonb,
     'Activa',
     'Confirmado'
@@ -393,7 +393,7 @@ INSERT INTO public.churches (
     'Equipa de Media',
     '+258 86 877 389',
     '',
-    'online@embaixada-de-cristo.org',
+    'online@ce-mozambique.org',
     '[{"day_of_week": "Domingo", "service_name": "Culto Online", "time": "09:00 - 11:00", "service_type": "Online"}]'::jsonb,
     'Activa',
     'Confirmado'
