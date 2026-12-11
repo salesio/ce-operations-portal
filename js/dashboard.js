@@ -2641,6 +2641,8 @@ Object.assign(TEXT.pt, {
   submittedReports: "Relatórios Submetidos",
   pendingReportsShort: "Relatórios Pendentes",
   totalAttendance: "Total de Presenças",
+  onsiteAttendance: "Presenças On-site",
+  onlineAttendance: "Presenças Online",
   totalFirstTime: "Primeira Vez Total",
   totalNewConverts: "Novos Convertidos",
   totalOffering: "Oferta Total",
@@ -3312,6 +3314,8 @@ Object.assign(TEXT.en, {
   submittedReports: "Submitted Reports",
   pendingReportsShort: "Pending Reports",
   totalAttendance: "Total Attendance",
+  onsiteAttendance: "On-site Attendance",
+  onlineAttendance: "Online Attendance",
   totalFirstTime: "Total First Timers",
   totalNewConverts: "New Converts",
   totalOffering: "Total Offering",
@@ -10579,6 +10583,198 @@ function getPublicCellReportCurrentCellId() {
   return "";
 }
 
+function publicCellReportNationalScope(user = activeUser) {
+  if (!user) return false;
+  if (user.can_view_all_churches === true) return true;
+  const scope = String(user.scope || user.default_scope || "").toLowerCase().trim();
+  if (scope === "all" || scope === "national") return true;
+  const role = String(user.role || user.role_name || "").toLowerCase().trim();
+  if (/^(super admin|main pastor|national admin)$/.test(role)) return true;
+  if (/pastor principal|administrador nacional/.test(role)) return true;
+  const perms = Array.isArray(user.department_permissions) ? user.department_permissions : [];
+  return perms.includes("*");
+}
+
+function getReportCellGroupId(cell) {
+  return String(cell?.group_id || cell?.cell_group_id || cell?.group_cell_id || "");
+}
+
+function getReportGroupCatalog() {
+  const groups = typeof getAllRegisteredCellGroups === "function" ? getAllRegisteredCellGroups() : (state.cellGroups || []);
+  const byId = new Map();
+  (groups || []).forEach((group) => {
+    if (group?.id) byId.set(String(group.id), group);
+  });
+  return byId;
+}
+
+function getReportGroupDisplayName(group, cell) {
+  return String(group?.group_name || group?.name || cell?.group_name || cell?.cell_group_name || "");
+}
+
+function getReportGroupOptions(cells = [], churchId = "") {
+  const catalog = getReportGroupCatalog();
+  const map = new Map();
+  (cells || []).forEach((cell) => {
+    const groupId = getReportCellGroupId(cell);
+    if (!groupId) return;
+    const group = catalog.get(groupId) || {};
+    const groupChurchId = String(group.church_id || cell?.church_id || "");
+    if (churchId && groupChurchId && groupChurchId !== String(churchId)) return;
+    if (!map.has(groupId)) {
+      map.set(groupId, {
+        id: groupId,
+        name: getReportGroupDisplayName(group, cell),
+        church_id: groupChurchId
+      });
+    }
+  });
+  return [...map.values()]
+    .filter((group) => group.name)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function getReportChurchOptions(cells = []) {
+  const churchIds = new Set();
+  (cells || []).forEach((cell) => {
+    const churchId = String(cell?.church_id || "");
+    if (churchId) churchIds.add(churchId);
+  });
+  return [...churchIds]
+    .map((id) => ({ id, name: (typeof churchName === "function" ? churchName(id) : "") || id }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function filterReportCells(cells = [], churchId = "", groupId = "") {
+  return (cells || []).filter((cell) => {
+    if (churchId && String(cell?.church_id || "") !== String(churchId)) return false;
+    if (groupId && getReportCellGroupId(cell) !== String(groupId)) return false;
+    return true;
+  });
+}
+
+function reportSelectOptions(options = [], selectedId = "", placeholder = "") {
+  const safeSelected = String(selectedId || "");
+  const head = placeholder ? `<option value="">${escapeAttr(placeholder)}</option>` : "";
+  return head + options.map((option) => {
+    const id = String(option.id || "");
+    const label = String(option.name || option.label || id);
+    return `<option value="${escapeAttr(id)}"${id === safeSelected ? " selected" : ""}>${escapeAttr(label)}</option>`;
+  }).join("");
+}
+
+function setReportFieldValue(ids = [], value = "") {
+  for (const id of ids) {
+    const field = byId(id);
+    if (field) {
+      field.value = value;
+      return field;
+    }
+  }
+  return null;
+}
+
+function getPublicCellReportScope() {
+  const cells = getAuthorizedCellsForUser(activeUser?.id) || [];
+  const national = publicCellReportNationalScope(activeUser);
+  const churchOptions = getReportChurchOptions(cells);
+  const churchIds = churchOptions.map((church) => String(church.id));
+  const userChurchId = String(activeUser?.church_id || "");
+  const lockedChurchId = national
+    ? ""
+    : (userChurchId && churchIds.includes(userChurchId) ? userChurchId : (churchIds[0] || ""));
+  return { cells, national, churchOptions, lockedChurchId };
+}
+
+function clearPublicCellReportIdentitySelection() {
+  const leaderNameInput = byId("publicLeaderName");
+  const leaderPhoneInput = byId("publicLeaderPhone");
+  if (leaderNameInput) leaderNameInput.value = "";
+  if (leaderPhoneInput) leaderPhoneInput.value = "";
+  const metaEl = byId("publicMultiCellMeta");
+  if (metaEl) {
+    metaEl.innerHTML = `<div class="text-warning small"><i class="bi bi-info-circle me-1"></i>${lang === "pt" ? "Seleccione a igreja, o grupo e a célula para carregar os dados e membros." : "Select the church, group and cell to load details and members."}</div>`;
+  }
+  refreshPublicCellReportMemberChecklist("");
+}
+
+function refreshPublicCellReportCascade(churchId = "", groupId = "", preferredCellId = "") {
+  const isPt = typeof lang === "undefined" || lang === "pt";
+  const scope = getPublicCellReportScope();
+  const national = scope.national;
+  let activeChurch = national ? String(churchId || "").trim() : String(scope.lockedChurchId || "");
+  if (national && !activeChurch) {
+    groupId = "";
+    preferredCellId = "";
+  }
+
+  const churchSelect = byId("publicCellChurchSelect");
+  if (churchSelect) {
+    churchSelect.innerHTML = reportSelectOptions(
+      scope.churchOptions,
+      activeChurch,
+      isPt ? "— Seleccione a Igreja —" : "— Select Church —"
+    );
+    churchSelect.value = activeChurch;
+    churchSelect.disabled = !national;
+    churchSelect.classList.toggle("bg-light", !national);
+  }
+
+  const churchCells = filterReportCells(scope.cells, activeChurch);
+  const groupSelect = byId("publicCellGroupSelect");
+  let activeGroup = String(groupId || "");
+  if (groupSelect) {
+    const groups = national && !activeChurch ? [] : getReportGroupOptions(churchCells, activeChurch);
+    if (!groups.some((group) => String(group.id) === activeGroup)) {
+      activeGroup = !national && groups.length === 1 ? String(groups[0].id) : "";
+    }
+    groupSelect.innerHTML = reportSelectOptions(
+      groups,
+      activeGroup,
+      isPt ? "— Seleccione o Grupo —" : "— Select Group —"
+    );
+    groupSelect.value = activeGroup;
+    const lockGroup = !national && groups.length <= 1;
+    groupSelect.disabled = national ? !activeChurch : (lockGroup || !activeChurch);
+    groupSelect.classList.toggle("bg-light", groupSelect.disabled);
+  }
+  if (national && !activeChurch) activeGroup = "";
+
+  const groupCount = groupSelect ? Math.max(0, groupSelect.options.length - 1) : 0;
+  const cellSelect = byId("publicCellSelect");
+  if (cellSelect) {
+    const cells = national && (!activeChurch || !activeGroup)
+      ? []
+      : filterReportCells(churchCells, activeChurch, activeGroup);
+    const keepCell = cells.some((cell) => String(cell.id) === String(preferredCellId)) ? String(preferredCellId) : "";
+    cellSelect.innerHTML = reportSelectOptions(
+      cells.map((cell) => ({ id: cell.id, name: cell.cell_name || cell.name || cell.id })),
+      keepCell,
+      isPt ? "— Seleccione a Célula do Grupo —" : "— Select Group Cell —"
+    );
+    cellSelect.value = keepCell;
+    cellSelect.disabled = national
+      ? (!activeGroup || !activeChurch)
+      : (!activeChurch || (groupCount > 1 && !activeGroup));
+    if (keepCell) {
+      updatePublicCellSelection(keepCell);
+    } else {
+      setReportFieldValue(["publicCellChurchHidden"], activeChurch);
+      setReportFieldValue(["publicCellGroupHidden"], activeGroup);
+      clearPublicCellReportIdentitySelection();
+    }
+  }
+}
+
+function onPublicCellReportChurchChange(churchId) {
+  refreshPublicCellReportCascade(churchId, "", "");
+}
+
+function onPublicCellReportGroupChange(groupId) {
+  const churchId = byId("publicCellChurchSelect")?.value || byId("publicCellChurchHidden")?.value || "";
+  refreshPublicCellReportCascade(churchId, groupId, "");
+}
+
 function refreshPublicCellReportMemberChecklist(cellId = null) {
   const targetCellId = cellId || getPublicCellReportCurrentCellId();
   const container = byId("publicCellReportMembersListContainer");
@@ -10606,7 +10802,9 @@ function refreshPublicCellReportMemberChecklist(cellId = null) {
         <table class="table table-sm mb-0 align-middle" style="color: var(--text-main);">
           <thead>
             <tr style="color: var(--text-muted); border-bottom: 1px solid var(--line); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
-              <th style="width: 45px; color: var(--text-muted);">${isPt ? "Presença" : "Present"}</th>
+              <th style="width: 45px; color: var(--text-muted);">${isPt ? "Presente" : "Present"}</th>
+              <th style="width: 70px; color: var(--text-muted);">${isPt ? "On-site" : "On-site"}</th>
+              <th style="width: 70px; color: var(--text-muted);">Online</th>
               <th style="color: var(--text-muted);">${isPt ? "Nome do Membro" : "Member Name"}</th>
               <th style="color: var(--text-muted);">${isPt ? "Telefone" : "Phone"}</th>
               <th style="color: var(--text-muted);">${isPt ? "Estado" : "Status"}</th>
@@ -10617,6 +10815,12 @@ function refreshPublicCellReportMemberChecklist(cellId = null) {
               <tr style="border-bottom: 1px solid var(--line);">
                 <td>
                   <input type="checkbox" class="form-check-input" data-cell-report-member-check="${escapeAttr(m.id)}" data-member-name="${escapeAttr(m.name || "")}" style="width: 1.25rem; height: 1.25rem; cursor: pointer;">
+                </td>
+                <td>
+                  <input type="checkbox" class="form-check-input" data-cell-report-member-onsite="${escapeAttr(m.id)}" title="${isPt ? "Presente no local" : "Present on-site"}" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
+                </td>
+                <td>
+                  <input type="checkbox" class="form-check-input" data-cell-report-member-online="${escapeAttr(m.id)}" title="${isPt ? "Presente online" : "Present online"}" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
                 </td>
                 <td style="color: var(--text-strong);"><strong style="color: var(--text-strong); font-size: 0.92rem;">${escapeAttr(m.name || "—")}</strong></td>
                 <td style="color: var(--brand-sky, #0284c7); font-weight: 700; font-size: 0.9rem; font-family: monospace;">${escapeAttr(m.phone || "—")}</td>
@@ -10631,12 +10835,67 @@ function refreshPublicCellReportMemberChecklist(cellId = null) {
   syncPublicCellReportTally();
 }
 
+function applyMemberAttendanceMode(presentCb, onsiteCb, onlineCb, changed = "") {
+  if (!presentCb) return;
+  if (changed === "present") {
+    if (!presentCb.checked) {
+      if (onsiteCb) onsiteCb.checked = false;
+      if (onlineCb) onlineCb.checked = false;
+    }
+    return;
+  }
+  if (changed === "onsite" && onsiteCb?.checked) {
+    if (onlineCb) onlineCb.checked = false;
+    presentCb.checked = true;
+    return;
+  }
+  if (changed === "online" && onlineCb?.checked) {
+    if (onsiteCb) onsiteCb.checked = false;
+    presentCb.checked = true;
+  }
+}
+
+function setPublicCellReportMemberMode(input, mode) {
+  const row = input?.closest("tr");
+  if (!row) return;
+  applyMemberAttendanceMode(
+    row.querySelector("[data-cell-report-member-check]"),
+    row.querySelector("[data-cell-report-member-onsite]"),
+    row.querySelector("[data-cell-report-member-online]"),
+    mode
+  );
+  syncPublicCellReportTally();
+}
+
+function setPublicCellReportMemberPresence(input) {
+  const row = input?.closest("tr");
+  if (!row) return;
+  applyMemberAttendanceMode(
+    row.querySelector("[data-cell-report-member-check]"),
+    row.querySelector("[data-cell-report-member-onsite]"),
+    row.querySelector("[data-cell-report-member-online]"),
+    "present"
+  );
+  syncPublicCellReportTally();
+}
+if (typeof window !== "undefined") {
+  window.setPublicCellReportMemberMode = setPublicCellReportMemberMode;
+  window.setPublicCellReportMemberPresence = setPublicCellReportMemberPresence;
+}
+
 function togglePublicCellReportMemberCheckboxes(checkAll) {
   const targetState = Boolean(checkAll);
   const container = byId("publicCellReportMembersListContainer") || document;
   const checkboxes = container.querySelectorAll("[data-cell-report-member-check]");
   checkboxes.forEach((cb) => {
     cb.checked = targetState;
+    if (!targetState) {
+      const row = cb.closest("tr");
+      const onsite = row?.querySelector("[data-cell-report-member-onsite]");
+      const online = row?.querySelector("[data-cell-report-member-online]");
+      if (onsite) onsite.checked = false;
+      if (online) online.checked = false;
+    }
   });
   syncPublicCellReportTally();
 }
@@ -10770,6 +11029,8 @@ function syncPublicCellReportTally() {
 
   const checkedMembers = form.querySelectorAll("[data-cell-report-member-check]:checked");
   const membersCount = checkedMembers.length;
+  const onlineMembersCount = form.querySelectorAll("[data-cell-report-member-online]:checked").length;
+  const onsiteMembersCount = Math.max(0, membersCount - onlineMembersCount);
 
   const ftAttendeesCount = publicCellReportAttendees.filter((a) => a.isFT).length;
   const ncAttendeesCount = publicCellReportAttendees.filter((a) => a.isNC).length;
@@ -10795,6 +11056,8 @@ function syncPublicCellReportTally() {
       <div class="d-inline-flex flex-wrap align-items-center gap-2 p-2 rounded" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);">
         <span class="fw-bold" style="color: #38bdf8;"><i class="bi bi-person-check-fill me-1"></i>${isPt ? "Total de Presenças:" : "Total Attendance:"} <strong class="fs-6 text-white">${totalParticipation}</strong></span>
         <span class="badge bg-primary">${isPt ? "Membros Registados:" : "Registered Members:"} ${membersCount}</span>
+        <span class="badge bg-info text-dark"><i class="bi bi-geo-alt me-1"></i>${isPt ? "On-site:" : "On-site:"} ${onsiteMembersCount}</span>
+        <span class="badge bg-secondary"><i class="bi bi-camera-video me-1"></i>Online: ${onlineMembersCount}</span>
         ${unregMembersCount > 0 ? `<span class="badge bg-info text-dark" title="${isPt ? "Membros presentes não registados oficialmente" : "Unregistered members present"}"><i class="bi bi-person-exclamation me-1"></i>${isPt ? "Não Registados:" : "Unregistered:"} ${unregMembersCount}</span>` : ""}
         <span class="badge bg-warning text-dark">FT: ${ftAttendeesCount}</span>
         <span class="badge bg-success">NC: ${ncAttendeesCount}</span>
@@ -10807,21 +11070,18 @@ function syncPublicCellReportTally() {
 function updatePublicCellSelection(cellId) {
   const authorizedCells = isUserAuthenticated ? getAuthorizedCellsForUser(activeUser?.id) : [];
   if (!String(cellId || "").trim()) {
-    const churchHidden = byId("publicCellChurchHidden");
-    const groupHidden = byId("publicCellGroupHidden");
-    const cellHidden = byId("publicCellHidden");
-    const leaderNameInput = byId("publicLeaderName");
-    const leaderPhoneInput = byId("publicLeaderPhone");
-    if (churchHidden) churchHidden.value = "";
-    if (groupHidden) groupHidden.value = "";
-    if (cellHidden) cellHidden.value = "";
-    if (leaderNameInput) leaderNameInput.value = "";
-    if (leaderPhoneInput) leaderPhoneInput.value = "";
-    const metaEl = byId("publicMultiCellMeta");
-    if (metaEl) {
-      metaEl.innerHTML = `<div class="text-warning small"><i class="bi bi-info-circle me-1"></i>${lang === "pt" ? "Seleccione acima a célula do seu grupo para carregar os dados e membros." : "Select your group cell above to load details and members."}</div>`;
+    const scope = isUserAuthenticated ? getPublicCellReportScope() : null;
+    if (scope && !scope.national) {
+      const scopedCells = filterReportCells(scope.cells, scope.lockedChurchId);
+      const scopedGroups = getReportGroupOptions(scopedCells, scope.lockedChurchId);
+      setReportFieldValue(["publicCellChurchHidden", "publicCellChurchSelect"], scope.lockedChurchId);
+      setReportFieldValue(["publicCellGroupHidden", "publicCellGroupSelect"], scopedGroups.length === 1 ? scopedGroups[0].id : (byId("publicCellGroupSelect")?.value || ""));
+    } else {
+      setReportFieldValue(["publicCellChurchHidden", "publicCellChurchSelect"], "");
+      setReportFieldValue(["publicCellGroupHidden", "publicCellGroupSelect"], "");
     }
-    refreshPublicCellReportMemberChecklist("");
+    setReportFieldValue(["publicCellHidden", "publicCellSelect"], "");
+    clearPublicCellReportIdentitySelection();
     return;
   }
   const cell = authorizedCells.find((c) => String(c.id) === String(cellId)) || authorizedCells[0];
@@ -10829,15 +11089,11 @@ function updatePublicCellSelection(cellId) {
   const { name: leaderName, phone: leaderPhone } = getCellLeaderDetails(cell);
   const { groupId, groupName, churchId, churchName } = getCellGroupAndChurchDetails(cell);
 
-  const churchHidden = byId("publicCellChurchHidden");
-  const groupHidden = byId("publicCellGroupHidden");
-  const cellHidden = byId("publicCellHidden");
+  setReportFieldValue(["publicCellChurchHidden", "publicCellChurchSelect"], churchId);
+  setReportFieldValue(["publicCellGroupHidden", "publicCellGroupSelect"], groupId);
+  setReportFieldValue(["publicCellHidden", "publicCellSelect"], cell.id);
   const leaderNameInput = byId("publicLeaderName");
   const leaderPhoneInput = byId("publicLeaderPhone");
-
-  if (churchHidden) churchHidden.value = churchId;
-  if (groupHidden) groupHidden.value = groupId;
-  if (cellHidden) cellHidden.value = cell.id;
   if (leaderNameInput) leaderNameInput.value = leaderName;
   if (leaderPhoneInput) leaderPhoneInput.value = leaderPhone;
 
@@ -11053,21 +11309,32 @@ function renderPublicCellReportForm(successRecord = null) {
         <input type="hidden" id="publicLeaderPhone" name="leader_phone" value="${escapeAttr(leaderPhone)}">
       </div>`;
   } else if (multiCell) {
+    const reportScope = getPublicCellReportScope();
+    const scopeHint = reportScope.national
+      ? (lang === "pt" ? "Seleccione a igreja, depois o grupo e por fim a célula do grupo." : "Select the church, then the group, and finally the group cell.")
+      : (lang === "pt" ? "A sua igreja e grupo já estão definidos pelo seu âmbito de acesso. Seleccione a célula do grupo." : "Your church and group are already set by your access scope. Select the group cell.");
     cellIdentityHtml = `
       <div class="cell-identity-card mb-4">
         <div class="cell-identity-badge">
-          <i class="bi bi-shield-check me-1"></i> ${lang === "pt" ? "Seleccione a Célula do Grupo *" : "Select Group Cell *"}
+          <i class="bi bi-shield-check me-1"></i> ${lang === "pt" ? "Identificação do Relatório" : "Report Identification"}
         </div>
+        ${reportScope.national ? "" : `<div class="small mb-2" style="color: var(--brand-gold, #c9a227);"><i class="bi bi-lock-fill me-1"></i>${lang === "pt" ? "Igreja e grupo bloqueados pelo seu âmbito." : "Church and group locked by your scope."}</div>`}
         <div class="row g-2 mb-2">
-          <div class="col-12">
-            <select id="publicCellSelect" name="cell_id" class="form-select form-select-lg fw-bold" required>
-              <option value="">${lang === "pt" ? "— Seleccione a Célula do Grupo —" : "— Select Group Cell —"}</option>
-              ${authorizedCells.map((c) => `<option value="${escapeAttr(c.id)}">${escapeAttr(c.cell_name || c.name)}</option>`).join("")}
-            </select>
+          <div class="col-md-4">
+            <label class="form-label fw-bold" for="publicCellChurchSelect">${cellReportPublicText("church")} *</label>
+            <select id="publicCellChurchSelect" name="church_id" class="form-select" required></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-bold" for="publicCellGroupSelect">${cellReportPublicText("cellGroup")} *</label>
+            <select id="publicCellGroupSelect" name="cell_group_id" class="form-select" required></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-bold" for="publicCellSelect">${cellReportPublicText("cellName")} *</label>
+            <select id="publicCellSelect" name="cell_id" class="form-select fw-bold" required disabled></select>
           </div>
         </div>
         <div id="publicMultiCellMeta" class="cell-identity-meta">
-          <div class="text-warning small"><i class="bi bi-info-circle me-1"></i>${lang === "pt" ? "Seleccione acima a célula do seu grupo para carregar os dados e membros." : "Select your group cell above to load details and members."}</div>
+          <div class="text-warning small"><i class="bi bi-info-circle me-1"></i>${scopeHint}</div>
         </div>
         <input type="hidden" id="publicCellChurchHidden" name="church_id" value="">
         <input type="hidden" id="publicCellGroupHidden" name="cell_group_id" value="">
@@ -11349,6 +11616,9 @@ function renderPublicCellReportForm(successRecord = null) {
   publicCellReportAttendees = [];
   if (legacyPublic) {
     updatePublicCellReportDependentSelects();
+  } else if (multiCell) {
+    const reportScope = getPublicCellReportScope();
+    refreshPublicCellReportCascade(reportScope.national ? "" : reportScope.lockedChurchId, "", "");
   } else {
     const initCellId = singleCell ? singleCell.id : (byId("publicCellHidden")?.value || ((activeUser?.cell_id && authorizedCells.some((c) => String(c.id) === String(activeUser.cell_id))) ? activeUser.cell_id : (authorizedCells[0]?.id || "")));
     refreshPublicCellReportMemberChecklist(initCellId);
@@ -11412,6 +11682,25 @@ function validatePublicCellReportStep(stepIndex) {
   const alertBox = form?.querySelector("[data-public-form-alert]");
   if (alertBox) alertBox.classList.add("d-none");
   if (Number(stepIndex) === 0) {
+    const scope = isUserAuthenticated ? getPublicCellReportScope() : null;
+    const showStepAlert = (message, focusEl) => {
+      if (alertBox) {
+        alertBox.textContent = message;
+        alertBox.classList.remove("d-none");
+      }
+      focusEl?.focus();
+      return false;
+    };
+    if (scope?.national) {
+      const churchSelect = form?.querySelector("#publicCellChurchSelect");
+      if (churchSelect && !String(churchSelect.value || "").trim()) {
+        return showStepAlert(lang === "pt" ? "Seleccione a igreja antes de continuar." : "Select the church before continuing.", churchSelect);
+      }
+      const groupSelect = form?.querySelector("#publicCellGroupSelect");
+      if (groupSelect && !String(groupSelect.value || "").trim()) {
+        return showStepAlert(lang === "pt" ? "Seleccione o grupo antes de continuar." : "Select the group before continuing.", groupSelect);
+      }
+    }
     const cellSelect = form?.querySelector("#publicCellSelect");
     if (cellSelect && !String(cellSelect.value || "").trim()) {
       const message = lang === "pt" ? "Seleccione a célula do grupo antes de continuar." : "Select the group cell before continuing.";
@@ -11593,6 +11882,22 @@ function collectPublicCellReport(form, proofMeta = null) {
   const proofFile = form.querySelector('[name="proof_file"]')?.files?.[0] || null;
   const legacyPublic = !isUserAuthenticated && isLegacyPublicCellReportEnabled();
   const cellRole = isCellLeaderOrAssistant(activeUser) ? activeUser.role : "Cell Ministry";
+  const presentMemberChecks = [...form.querySelectorAll("[data-cell-report-member-check]:checked")];
+  const onlineMemberChecks = [...form.querySelectorAll("[data-cell-report-member-online]:checked")];
+  const onlineMemberIdSet = new Set(onlineMemberChecks.map((cb) => String(cb.dataset.cellReportMemberOnline || "")));
+  const presentMembers = presentMemberChecks.map((cb) => {
+    const memberId = String(cb.dataset.cellReportMemberCheck || "");
+    return {
+      id: memberId,
+      name: cb.dataset.memberName || "",
+      mode: onlineMemberIdSet.has(memberId) ? "online" : "onsite"
+    };
+  });
+  const onlineMembers = presentMembers.filter((member) => member.mode === "online");
+  const onsiteMembers = presentMembers.filter((member) => member.mode === "onsite");
+  const additionalAttendees = Array.isArray(publicCellReportAttendees) ? [...publicCellReportAttendees] : [];
+  const physicalAttendeesCount = onsiteMembers.length + additionalAttendees.length;
+  const onlineAttendeesCount = onlineMembers.length;
   return {
     id,
     report_week: deriveCellReportWeekFromDate(data.get("meeting_date")),
@@ -11649,14 +11954,21 @@ function collectPublicCellReport(form, proofMeta = null) {
     submitted_by_type: legacyPublic ? "Cell Leader Public Form (Legacy Demo)" : "Authenticated Cell Leader",
     submitted_from: legacyPublic ? "legacy_public_demo" : "cell_leader_portal",
     submission_source: legacyPublic ? "legacy_public_demo" : "cell_leader_portal",
-    present_members: [...form.querySelectorAll("[data-cell-report-member-check]:checked")].map((cb) => ({
-      id: cb.dataset.cellReportMemberCheck,
-      name: cb.dataset.memberName || ""
-    })),
-    additional_attendees: Array.isArray(publicCellReportAttendees) ? [...publicCellReportAttendees] : [],
+    present_members: presentMembers,
+    members_present_ids: presentMembers.map((member) => member.id),
+    members_present_count: presentMembers.length,
+    onsite_members: onsiteMembers,
+    online_members: onlineMembers,
+    physical_attendees_count: physicalAttendeesCount,
+    online_attendees_count: onlineAttendeesCount,
+    additional_attendees: additionalAttendees,
     meeting_images: Array.isArray(publicCellReportMeetingImages) ? publicCellReportMeetingImages.map((img) => ({ name: img.name, sizeKb: img.sizeKb, dataUrl: img.dataUrl })) : [],
     metadata: {
-      meeting_images: Array.isArray(publicCellReportMeetingImages) ? publicCellReportMeetingImages.map((img) => ({ name: img.name, sizeKb: img.sizeKb, dataUrl: img.dataUrl })) : []
+      meeting_images: Array.isArray(publicCellReportMeetingImages) ? publicCellReportMeetingImages.map((img) => ({ name: img.name, sizeKb: img.sizeKb, dataUrl: img.dataUrl })) : [],
+      physical_count: physicalAttendeesCount,
+      online_count: onlineAttendeesCount,
+      onsite_member_ids: onsiteMembers.map((member) => member.id),
+      online_member_ids: onlineMembers.map((member) => member.id)
     },
     submitted_by_user_id: legacyPublic ? "" : (activeUser?.id || ""),
     submitted_by_user_name: legacyPublic ? leaderName : (activeUser?.name || ""),
@@ -11746,6 +12058,15 @@ function cellReportSubmissionToInternalReport(submission) {
     first_timers_count: submission.first_timers_count,
     nc: submission.new_converts_count,
     new_converts_count: submission.new_converts_count,
+    present_members: Array.isArray(submission.present_members) ? submission.present_members : [],
+    members_present_ids: Array.isArray(submission.members_present_ids)
+      ? submission.members_present_ids
+      : (Array.isArray(submission.present_members) ? submission.present_members.map((member) => member.id) : []),
+    members_present_count: Number(submission.members_present_count ?? (submission.present_members || []).length ?? 0),
+    onsite_members: Array.isArray(submission.onsite_members) ? submission.onsite_members : [],
+    online_members: Array.isArray(submission.online_members) ? submission.online_members : [],
+    physical_attendees_count: Number(submission.physical_attendees_count ?? submission.metadata?.physical_count ?? 0),
+    online_attendees_count: Number(submission.online_attendees_count ?? submission.metadata?.online_count ?? 0),
     contacted_people_count: submission.contacted_people_count || 0,
     absent_members_count: submission.absent_members_count || 0,
     children_youth_count: submission.children_youth_count || 0,
@@ -35969,9 +36290,42 @@ function toggleCellAttendanceCheckboxes(checkAll) {
   const checkboxes = container.querySelectorAll("[data-attendance-member-check]");
   checkboxes.forEach((cb) => {
     cb.checked = targetState;
+    if (!targetState) {
+      const row = cb.closest("tr");
+      const onsite = row?.querySelector("[data-attendance-member-onsite]");
+      const online = row?.querySelector("[data-attendance-member-online]");
+      if (onsite) onsite.checked = false;
+      if (online) online.checked = false;
+    }
   });
 }
 if (typeof window !== "undefined") window.toggleCellAttendanceCheckboxes = toggleCellAttendanceCheckboxes;
+
+function setCellAttendanceMemberMode(input, mode) {
+  const row = input?.closest("tr");
+  if (!row) return;
+  applyMemberAttendanceMode(
+    row.querySelector("[data-attendance-member-check]"),
+    row.querySelector("[data-attendance-member-onsite]"),
+    row.querySelector("[data-attendance-member-online]"),
+    mode
+  );
+}
+if (typeof window !== "undefined") window.setCellAttendanceMemberMode = setCellAttendanceMemberMode;
+
+document.addEventListener("change", (event) => {
+  if (event.target.matches("[data-attendance-member-check]")) {
+    setCellAttendanceMemberMode(event.target, "present");
+    return;
+  }
+  if (event.target.matches("[data-attendance-member-onsite]")) {
+    setCellAttendanceMemberMode(event.target, "onsite");
+    return;
+  }
+  if (event.target.matches("[data-attendance-member-online]")) {
+    setCellAttendanceMemberMode(event.target, "online");
+  }
+});
 
 function stepAttendanceCounter(field, delta) {
   const container = document.getElementById("entryModal") || document;
@@ -36110,16 +36464,22 @@ if (typeof window !== "undefined") window.addCellAttendanceOnlineFromInput = add
 function renderCellAttendanceMembersRowsHtml(cellId) {
   const isPt = lang === "pt";
   if (!String(cellId || "").trim()) {
-    return `<tr><td colspan="4" class="text-warning text-center py-3">${isPt ? "Seleccione primeiro a célula do grupo acima para carregar os membros." : "Select a group cell above first to load members."}</td></tr>`;
+    return `<tr><td colspan="6" class="text-warning text-center py-3">${isPt ? "Seleccione primeiro a célula do grupo acima para carregar os membros." : "Select a group cell above first to load members."}</td></tr>`;
   }
   const members = getCellMembersProfile(cellId, {}) || [];
   if (!members.length) {
-    return `<tr><td colspan="4" class="text-secondary text-center py-3">${isPt ? "Nenhum membro oficial registado na célula." : "No official members registered in this cell."}</td></tr>`;
+    return `<tr><td colspan="6" class="text-secondary text-center py-3">${isPt ? "Nenhum membro oficial registado na célula." : "No official members registered in this cell."}</td></tr>`;
   }
   return members.map((m) => `
     <tr style="border-bottom: 1px solid var(--line);">
       <td>
         <input type="checkbox" class="form-check-input" data-attendance-member-check="${escapeAttr(m.id)}" style="width: 1.25rem; height: 1.25rem; cursor: pointer;">
+      </td>
+      <td>
+        <input type="checkbox" class="form-check-input" data-attendance-member-onsite="${escapeAttr(m.id)}" title="${isPt ? "Presente no local" : "Present on-site"}" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
+      </td>
+      <td>
+        <input type="checkbox" class="form-check-input" data-attendance-member-online="${escapeAttr(m.id)}" title="${isPt ? "Presente online" : "Present online"}" style="width: 1.15rem; height: 1.15rem; cursor: pointer;">
       </td>
       <td style="color: var(--text-strong);"><strong style="color: var(--text-strong); font-size: 0.92rem;">${escapeAttr(m.name || "—")}</strong></td>
       <td style="color: var(--brand-sky, #0284c7); font-weight: 700; font-size: 0.9rem; font-family: monospace;">${escapeAttr(m.phone || "—")}</td>
@@ -36225,7 +36585,9 @@ function openCellAttendanceModal() {
             <table class="table table-sm mb-0 align-middle" style="color: var(--text-main);">
               <thead>
                 <tr style="color: var(--text-muted); border-bottom: 1px solid var(--line); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                  <th style="width: 45px; color: var(--text-muted);">${isPt ? "Presença" : "Present"}</th>
+                  <th style="width: 45px; color: var(--text-muted);">${isPt ? "Presente" : "Present"}</th>
+                  <th style="width: 70px; color: var(--text-muted);">${isPt ? "On-site" : "On-site"}</th>
+                  <th style="width: 70px; color: var(--text-muted);">Online</th>
                   <th style="color: var(--text-muted);">${isPt ? "Nome do Membro" : "Member Name"}</th>
                   <th style="color: var(--text-muted);">${isPt ? "Telefone" : "Phone"}</th>
                   <th style="color: var(--text-muted);">${isPt ? "Estado" : "Status"}</th>
@@ -36590,11 +36952,18 @@ async function submitCellAttendanceModal(form) {
 
   const checkedBoxes = Array.from(form.querySelectorAll("[data-attendance-member-check]:checked"));
   const checkedMemberIds = checkedBoxes.map((cb) => cb.dataset.attendanceMemberCheck);
+  const onlineMemberIds = Array.from(form.querySelectorAll("[data-attendance-member-online]:checked"))
+    .map((cb) => String(cb.dataset.attendanceMemberOnline || ""))
+    .filter((id) => id && checkedMemberIds.some((checkedId) => String(checkedId) === id));
+  const onlineMemberIdSet = new Set(onlineMemberIds);
+  const onsiteMemberIds = checkedMemberIds.filter((id) => !onlineMemberIdSet.has(String(id)));
   const membersById = new Map((state.members || []).map((m) => [String(m.id), m]));
-  const physicalMembersList = checkedMemberIds.map((id) => {
+  const buildMember = (id) => {
     const m = membersById.get(String(id));
     return { id, name: m?.name || m?.full_name || m?.nome || id, phone: m?.phone || m?.telefone || "", type: "Membro" };
-  });
+  };
+  const physicalMembersList = onsiteMemberIds.map(buildMember);
+  const onlineMembersList = onlineMemberIds.map((id) => ({ ...buildMember(id), platform: "Online" }));
   const physicalVisitorsList = (currentSessionVisitors || []).map((v) => ({
     id: v.id || "",
     name: v.name,
@@ -36602,16 +36971,20 @@ async function submitCellAttendanceModal(form) {
     type: v.type || (v.isNC ? "NC" : "FT")
   }));
   const physicalAttendees = [...physicalMembersList, ...physicalVisitorsList];
-  const onlineAttendees = (currentSessionOnlineAttendees || []).map((o) => ({
-    id: o.id || "",
-    name: o.name,
-    platform: o.platform || "Facebook Page",
-    type: o.type || "Membro",
-    phone: o.phone || ""
-  }));
+  const onlineAttendees = [
+    ...onlineMembersList,
+    ...(currentSessionOnlineAttendees || []).map((o) => ({
+      id: o.id || "",
+      name: o.name,
+      platform: o.platform || "Facebook Page",
+      type: o.type || "Membro",
+      phone: o.phone || ""
+    }))
+  ];
   const membersPresentCount = checkedMemberIds.length;
+  const onsiteMembersCount = onsiteMemberIds.length;
   const onlineCount = onlineAttendees.length;
-  const physicalCount = membersPresentCount + ftCount;
+  const physicalCount = onsiteMembersCount + ftCount;
   const totalAtt = physicalCount + onlineCount;
 
   // Find or create cell report
@@ -36625,10 +36998,14 @@ async function submitCellAttendanceModal(form) {
     cellReport.att = totalAtt;
     cellReport.members_present_count = membersPresentCount;
     cellReport.members_present_ids = checkedMemberIds;
+    cellReport.onsite_member_ids = onsiteMemberIds;
+    cellReport.online_member_ids = onlineMemberIds;
     cellReport.physical_attendees_count = physicalCount;
     cellReport.online_attendees_count = onlineCount;
     cellReport.physical_attendees = physicalAttendees;
     cellReport.online_attendees = onlineAttendees;
+    cellReport.onsite_members = physicalMembersList;
+    cellReport.online_members = onlineMembersList;
     cellReport.ft = ftCount;
     cellReport.nc = ncCount;
     cellReport.culto = serviceType;
@@ -36643,6 +37020,8 @@ async function submitCellAttendanceModal(form) {
       members_present_ids: checkedMemberIds,
       physical_attendees: physicalAttendees,
       online_attendees: onlineAttendees,
+      onsite_member_ids: onsiteMemberIds,
+      online_member_ids: onlineMemberIds,
       physical_count: physicalCount,
       online_count: onlineCount
     };
@@ -36669,10 +37048,14 @@ async function submitCellAttendanceModal(form) {
       att: totalAtt,
       members_present_count: membersPresentCount,
       members_present_ids: checkedMemberIds,
+      onsite_member_ids: onsiteMemberIds,
+      online_member_ids: onlineMemberIds,
       physical_attendees_count: physicalCount,
       online_attendees_count: onlineCount,
       physical_attendees: physicalAttendees,
       online_attendees: onlineAttendees,
+      onsite_members: physicalMembersList,
+      online_members: onlineMembersList,
       ft: ftCount,
       nc: ncCount,
       observacoes: notes,
@@ -36688,6 +37071,8 @@ async function submitCellAttendanceModal(form) {
         members_present_ids: checkedMemberIds,
         physical_attendees: physicalAttendees,
         online_attendees: onlineAttendees,
+        onsite_member_ids: onsiteMemberIds,
+        online_member_ids: onlineMemberIds,
         physical_count: physicalCount,
         online_count: onlineCount
       }
@@ -67576,6 +67961,8 @@ const formSchemas = {
     ["culto", "worshipService", "select", ["Domingo", "Quarta-feira", "Outro"]],
     ["church_id", "church", "church"],
     ["att", "totalAttendance", "number"],
+    ["physical_attendance", "onsiteAttendance", "number"],
+    ["online_attendance", "onlineAttendance", "number"],
     ["ft", "firstTimeShort", "number"],
     ["nc", "newConvertsShort", "number"],
     ["total_ft_reached", "totalFirstTime", "number"],
@@ -82833,6 +83220,15 @@ document.addEventListener("click", (event) => {
 });
 
 byId("publicCellReportView")?.addEventListener("change", (event) => {
+  if (event.target.matches("#publicCellChurchSelect")) {
+    refreshPublicCellReportCascade(event.target.value, "", "");
+    return;
+  }
+  if (event.target.matches("#publicCellGroupSelect")) {
+    const churchId = byId("publicCellChurchSelect")?.value || byId("publicCellChurchHidden")?.value || "";
+    refreshPublicCellReportCascade(churchId, event.target.value, "");
+    return;
+  }
   if (event.target.matches("#publicCellSelect")) {
     updatePublicCellSelection(event.target.value);
     return;
@@ -82850,7 +83246,15 @@ byId("publicCellReportView")?.addEventListener("change", (event) => {
     byId("publicCell")?.toggleAttribute("required", !checked);
   }
   if (event.target.matches("[data-cell-report-member-check]")) {
-    syncPublicCellReportTally();
+    setPublicCellReportMemberPresence(event.target);
+    return;
+  }
+  if (event.target.matches("[data-cell-report-member-onsite]")) {
+    setPublicCellReportMemberMode(event.target, "onsite");
+    return;
+  }
+  if (event.target.matches("[data-cell-report-member-online]")) {
+    setPublicCellReportMemberMode(event.target, "online");
     return;
   }
   if (event.target.matches("[data-offering-given]") || event.target.matches("[name='offering_given']")) {
