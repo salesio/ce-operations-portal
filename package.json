@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
+    "mobile:web": "node scripts/build-mobile-web.mjs",
+    "mobile:sync": "node scripts/build-mobile-web.mjs && npx cap sync android",
+    "mobile:apk": "node scripts/build-mobile-web.mjs && npx cap sync android && cd android && ./gradlew assembleRelease",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "build:supabase": "vite build",
@@ -95,6 +98,7 @@
     "docker:reset": "docker compose down -v"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
     "@supabase/supabase-js": "^2.49.8",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "nodemailer": "^10.3.1",
@@ -103,6 +107,8 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^9.2.0",
     "@electric-sql/pglite": "^0.5.5",
     "pg-mem": "^3.0.14",
     "typescript": "^5.8.3",

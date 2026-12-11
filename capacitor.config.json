@@ -1,0 +1,13 @@
+{
+  "appId": "org.embaixadadecristo.portal",
+  "appName": "CE Ops Portal",
+  "webDir": "mobile-web",
+  "backgroundColor": "#081121",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}

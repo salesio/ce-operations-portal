@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CE Ops Portal</string>
+    <string name="title_activity_main">CE Ops Portal</string>
+    <string name="package_name">org.embaixadadecristo.portal</string>
+    <string name="custom_url_scheme">org.embaixadadecristo.portal</string>
+</resources>

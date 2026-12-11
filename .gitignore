@@ -17,3 +17,7 @@ supabase/.temp/
 .gh-pages-artifact-repo/
 .gh-pages-publish-worktree/
 .github-pages-build/
+mobile-web/
+*.keystore
+*.jks
+signing.properties
