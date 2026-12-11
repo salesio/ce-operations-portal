@@ -218,6 +218,18 @@
       .ce-vis-table tbody tr:nth-child(even) {
         background: #f8fafc;
       }
+      .ce-vis-split {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .ce-vis-split-part {
+        min-width: 0;
+      }
+      .ce-vis-split-part--divided {
+        border-left: 1px solid #cbd5e1;
+        padding-left: 6px;
+      }
       .ce-vis-charts-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -437,6 +449,14 @@
   function buildTableReportPages({ title = "", subtitle = "", kicker = "", summaryCards = [], chartsHtml = "", headers = [], rows = [], rowsPerPage = 16, nowrapColumns = [], isPt = true } = {}) {
     const nowrap = new Set(Array.isArray(nowrapColumns) ? nowrapColumns : []);
     const cellStyle = (index) => (nowrap.has(index) ? "white-space:nowrap;" : "");
+    const renderCellValue = (value) => {
+      if (value && typeof value === "object" && Array.isArray(value.parts)) {
+        return `<div class="ce-vis-split">${value.parts
+          .map((part, index) => `<span class="ce-vis-split-part${index ? " ce-vis-split-part--divided" : ""}">${escapeHtml(part ?? "—")}</span>`)
+          .join("")}</div>`;
+      }
+      return escapeHtml(value ?? "—");
+    };
     const pages = [];
     const safeRows = Array.isArray(rows) ? rows : [];
     const firstChunk = Math.max(6, chartsHtml ? Math.min(rowsPerPage, 9) : rowsPerPage);
@@ -466,10 +486,10 @@
       const tableHtml = headers.length ? `
         <div class="ce-vis-panel" style="flex:1;">
           <table class="ce-vis-table">
-            <thead><tr>${headers.map((h, i) => `<th style="${cellStyle(i)}">${escapeHtml(h)}</th>`).join("")}</tr></thead>
+            <thead><tr>${headers.map((h, i) => `<th style="${cellStyle(i)}">${renderCellValue(h)}</th>`).join("")}</tr></thead>
             <tbody>
               ${chunk.length
-                ? chunk.map((r) => `<tr>${r.map((cell, i) => `<td style="${cellStyle(i)}">${escapeHtml(cell ?? "—")}</td>`).join("")}</tr>`).join("")
+                ? chunk.map((r) => `<tr>${r.map((cell, i) => `<td style="${cellStyle(i)}">${renderCellValue(cell)}</td>`).join("")}</tr>`).join("")
                 : `<tr><td colspan="${headers.length}" style="text-align:center;color:#64748b;padding:20px;">${isPt ? "Sem dados para visualizar" : "No data to visualize"}</td></tr>`}
             </tbody>
           </table>

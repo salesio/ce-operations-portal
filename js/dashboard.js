@@ -58841,18 +58841,7 @@ async function exportFevoWeeklyReports(format = "excel") {
   const stamp = new Date().toISOString().slice(0, 10);
   const filename = `fevo-weekly-reports-${stamp}`;
   if (format === "excel") {
-    try {
-      const xlsx = window.XLSX || await window.CELazyVendor?.ensureXlsx?.();
-      if (!xlsx?.utils?.aoa_to_sheet || !xlsx?.writeFile) throw new Error("Excel export library is unavailable");
-      const sheet = xlsx.utils.aoa_to_sheet([headers, ...rows]);
-      sheet["!cols"] = headers.map((header, i) => ({ wch: Math.max(header.length + 2, ...rows.map((row) => String(row[i] ?? "").length).slice(0, 50)) }));
-      const workbook = xlsx.utils.book_new();
-      xlsx.utils.book_append_sheet(workbook, sheet, "FEVO Reports");
-      xlsx.writeFile(workbook, `${filename}.xlsx`);
-    } catch (error) {
-      console.error("[FEVO export] Excel export failed", error);
-      if (typeof showToast === "function") showToast(isPt ? "Falha ao exportar Excel. Tente novamente." : "Excel export failed. Please try again.", "danger");
-    }
+    await exportFevoWeeklyReportsExcel(reports, isPt, filename);
     return;
   }
   try {
@@ -58873,6 +58862,95 @@ async function exportFevoWeeklyReports(format = "excel") {
   }
 }
 window.exportFevoWeeklyReports = exportFevoWeeklyReports;
+
+async function exportFevoWeeklyReportsExcel(reports, isPt, filename) {
+  try {
+    const xlsx = window.XLSXStyled || await window.CELazyVendor?.ensureStyledXlsx?.() || window.XLSX || await window.CELazyVendor?.ensureXlsx?.();
+    if (!xlsx?.utils?.aoa_to_sheet || !xlsx?.writeFile) throw new Error("Excel export library is unavailable");
+    const data = buildFevoWeeklyReportData(reports, isPt);
+    const filter = fevoPageState.filter || {};
+    const churchLabel = filter.churchId ? churchName(filter.churchId) : (isPt ? "Todas as Igrejas" : "All Churches");
+    const filterSubtitle = [churchLabel, filter.team, filter.week, filter.activity, filter.status, filter.search].filter(Boolean).join(" · ");
+
+    const rule = { style: "thin", color: { rgb: "CBD5E1" } };
+    const BORDER = { top: rule, bottom: rule, left: rule, right: rule };
+    const headerStyle = { font: { bold: true, color: { rgb: "FFFFFF" }, sz: 10 }, fill: { fgColor: { rgb: "081121" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: BORDER };
+    const bodyStyle = { font: { sz: 9, color: { rgb: "1E293B" } }, alignment: { vertical: "top", wrapText: true }, border: BORDER };
+    const altStyle = { ...bodyStyle, fill: { fgColor: { rgb: "F8FAFC" } } };
+    const totalStyle = { font: { bold: true, sz: 9, color: { rgb: "78350F" } }, fill: { fgColor: { rgb: "FEF3C7" } }, alignment: { vertical: "center", wrapText: true }, border: BORDER };
+    const titleStyle = { font: { bold: true, sz: 16, color: { rgb: "F5C451" } }, fill: { fgColor: { rgb: "081121" } }, alignment: { horizontal: "left", vertical: "center" } };
+    const subStyle = { font: { sz: 10, color: { rgb: "475569" } }, alignment: { horizontal: "left", vertical: "center" } };
+    const sectionStyle = { font: { bold: true, sz: 11, color: { rgb: "081121" } }, fill: { fgColor: { rgb: "E2E8F0" } }, alignment: { horizontal: "left", vertical: "center" } };
+    const kpiStyle = { font: { bold: true, sz: 11, color: { rgb: "0F172A" } }, alignment: { horizontal: "center", vertical: "center" }, border: BORDER };
+    const kpiLabelStyle = { font: { bold: true, sz: 9, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "081121" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: BORDER };
+
+    const applyStyles = (ws, styleFn) => {
+      const range = xlsx.utils.decode_range(ws["!ref"] || "A1:A1");
+      for (let R = range.s.r; R <= range.e.r; R++) {
+        for (let C = range.s.c; C <= range.e.c; C++) {
+          const addr = xlsx.utils.encode_cell({ r: R, c: C });
+          if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+          const style = styleFn(R, C, ws[addr]);
+          if (style) ws[addr].s = style;
+        }
+      }
+    };
+
+    const workbook = xlsx.utils.book_new();
+
+    // ---- Sheet 1: consolidated summary ------------------------------------
+    const summary = [];
+    summary.push(["F.E.V.O Weekly Reports"]);
+    summary.push([filterSubtitle || ""]);
+    summary.push([]);
+    summary.push(isPt
+      ? ["Relatórios", "Grupos", "Líderes", "Membros", "Contactados", "Evangelizados", "Visitados", "Novos Convertidos"]
+      : ["Reports", "Groups", "Leaders", "Members", "Contacted", "Evangelized", "Visited", "New Converts"]);
+    summary.push([data.totals.reports, data.totals.groups, data.totals.leaders, data.totals.members, data.totals.contacted, data.totals.evang, data.totals.visited, data.totals.nc]);
+    summary.push([]);
+    summary.push([isPt ? "Resumo Consolidado por Grupo" : "Consolidated Summary by Group"]);
+    summary.push(data.summaryHeaders);
+    data.summaryRows.forEach((row) => summary.push(row));
+    const summarySheet = xlsx.utils.aoa_to_sheet(summary);
+    summarySheet["!cols"] = [{ wch: 34 }, { wch: 11 }, { wch: 9 }, { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 13 }, { wch: 10 }];
+    summarySheet["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
+      { s: { r: 6, c: 0 }, e: { r: 6, c: 7 } },
+    ];
+    const summaryHeaderRow = 7;
+    const summaryLastRow = summaryHeaderRow + data.summaryRows.length;
+    applyStyles(summarySheet, (R) => {
+      if (R === 0) return titleStyle;
+      if (R === 1) return subStyle;
+      if (R === 3) return kpiLabelStyle;
+      if (R === 4) return kpiStyle;
+      if (R === 6) return sectionStyle;
+      if (R === summaryHeaderRow) return headerStyle;
+      if (R > summaryHeaderRow) return R === summaryLastRow ? totalStyle : (R % 2 === 0 ? altStyle : bodyStyle);
+      return null;
+    });
+    summarySheet["!rows"] = summary.map((_, R) => ({ hpt: R === 0 ? 26 : R === summaryHeaderRow ? 24 : 18 }));
+    xlsx.utils.book_append_sheet(workbook, summarySheet, isPt ? "Resumo" : "Summary");
+
+    // ---- Sheet 2: detailed reports ----------------------------------------
+    const flatHeader = data.headers.flatMap((h) => (h && typeof h === "object" && h.parts ? h.parts : [h]));
+    const flatRows = data.rows.slice(0, -1).map((row) => row.flatMap((c) => (c && typeof c === "object" && c.parts ? c.parts : [c])));
+    const last = data.rows[data.rows.length - 1];
+    const totalFlat = ["TOTAL", "", last[2], last[3], "", last[5], "", last[6], "", last[7], last[8], ""];
+    const detail = [flatHeader, ...flatRows, totalFlat];
+    const detailSheet = xlsx.utils.aoa_to_sheet(detail);
+    detailSheet["!cols"] = [{ wch: 11 }, { wch: 9 }, { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 7 }, { wch: 30 }, { wch: 7 }, { wch: 30 }, { wch: 9 }, { wch: 50 }, { wch: 11 }];
+    applyStyles(detailSheet, (R) => R === 0 ? headerStyle : R === detail.length - 1 ? totalStyle : (R % 2 === 0 ? altStyle : bodyStyle));
+    detailSheet["!rows"] = detail.map((_, R) => ({ hpt: R === 0 ? 26 : 34 }));
+    xlsx.utils.book_append_sheet(workbook, detailSheet, isPt ? "Relatórios" : "Reports");
+
+    xlsx.writeFile(workbook, `${filename}.xlsx`);
+  } catch (error) {
+    console.error("[FEVO export] Excel export failed", error);
+    if (typeof showToast === "function") showToast(lang === "pt" ? "Falha ao exportar Excel. Tente novamente." : "Excel export failed. Please try again.", "danger");
+  }
+}
 
 function renderFevoWeeklyReportsCards(reports = [], isPt = true) {
   if (!reports || !reports.length) {
@@ -59163,35 +59241,19 @@ async function exportFevoTeamComparisonReport(format = "preview") {
 window.buildFevoTeamComparisonReport = buildFevoTeamComparisonReport;
 window.exportFevoTeamComparisonReport = exportFevoTeamComparisonReport;
 
-function visualizeFevoWeeklyReports() {
-  if (!window.CEReportVisualizer) return;
-  const isPt = lang === "pt";
-  const filter = fevoPageState.filter || {};
-  const reports = applyFevoReportFilters(scopedNested(state.fevo.reports), filter);
-  if (!reports.length) {
-    showToast(isPt ? "Não há relatórios F.E.V.O para visualizar com estes filtros." : "No F.E.V.O reports match the selected filters.", "warning");
-    return;
-  }
-  const totalLeaders = reports.reduce((s, r) => s + Number(r.leaders_present || 0), 0);
-  const totalMembers = reports.reduce((s, r) => s + Number(r.members_present || 0), 0);
-  const totalContacted = reports.reduce((s, r) => s + Number(r.souls_contacted ?? r.total_people_contacted ?? 0), 0);
-  const totalEvang = reports.reduce((s, r) => s + Number(r.souls_evangelized ?? r.people_reached ?? 0), 0);
-  const totalVisited = reports.reduce((s, r) => s + Number(r.souls_visited ?? r.people_visited ?? 0), 0);
-  const totalNc = reports.reduce((s, r) => s + Number(r.new_converts ?? r.total_new_converts ?? 0), 0);
-  const totalFt = reports.reduce((s, r) => s + Number(r.ft_in_church ?? r.total_first_timers ?? 0), 0);
+function buildFevoWeeklyReportData(reports = [], isPt = true) {
   const num = (value) => Number(value || 0);
   const shortNames = (value, max = 6) => {
     const parts = String(value || "")
       .split(/[,;\n]+/)
       .map((part) => part.replace(/^\s*\d+[.)]\s*/, "").trim())
       .filter(Boolean);
-    if (!parts.length) return "—";
+    if (!parts.length) return "";
     return parts.slice(0, max).join(", ") + (parts.length > max ? ` +${parts.length - max}` : "");
   };
-  const participantCell = (count, names) => {
-    const n = num(count);
+  const participantParts = (count, names) => {
     const list = shortNames(names);
-    return list === "—" ? String(n) : `${n} — ${list}`;
+    return { parts: [String(num(count)), list || (isPt ? "Nenhum" : "None")] };
   };
   const activityDetails = (r) => {
     const type = String(r.activity_type || "").toLowerCase();
@@ -59222,35 +59284,14 @@ function visualizeFevoWeeklyReports() {
     return lines.length ? lines.join(" · ") : "—";
   };
 
-  const headers = isPt
-    ? ["Semana", "Equipa", "Actividade", "Grupo", "Responsável", "Líderes (n)", "Membros (n)", "FT / NC", "Detalhes da Actividade", "Estado"]
-    : ["Week", "Team", "Activity", "Group", "Leader", "Leaders (n)", "Members (n)", "FT / NC", "Activity Details", "Status"];
-  const rows = reports.map((r) => [
-    String(r.semana_inicio || r.week_start_date || "—").slice(0, 10),
-    normalizeFevoReportTeam(r) || "—",
-    r.activity_type || "—",
-    r.group_name || r.cell_name || "—",
-    r.leader_name || "—",
-    participantCell(r.leaders_present, r.participating_leaders_names),
-    participantCell(r.members_present, r.participating_members_names),
-    `${num(r.ft_in_church)} / ${num(r.new_converts)}`,
-    activityDetails(r),
-    r.status || "—",
-  ]);
-  rows.push([
-    isPt ? "TOTAL" : "TOTAL",
-    "",
-    `${reports.length} ${isPt ? "relatórios" : "reports"}`,
-    `${new Set(reports.map((r) => r.group_name || r.cell_name).filter(Boolean)).size} ${isPt ? "grupos" : "groups"}`,
-    "",
-    String(totalLeaders),
-    String(totalMembers),
-    `${totalFt} / ${totalNc}`,
-    `${isPt ? "Contactados" : "Contacted"} ${totalContacted} · ${isPt ? "Evangelizados" : "Evangelized"} ${totalEvang} · ${isPt ? "Visitados" : "Visited"} ${totalVisited}`,
-    "",
-  ]);
+  const leaders = reports.reduce((s, r) => s + num(r.leaders_present), 0);
+  const members = reports.reduce((s, r) => s + num(r.members_present), 0);
+  const contacted = reports.reduce((s, r) => s + num(r.souls_contacted ?? r.total_people_contacted), 0);
+  const evang = reports.reduce((s, r) => s + num(r.souls_evangelized ?? r.people_reached), 0);
+  const visited = reports.reduce((s, r) => s + num(r.souls_visited ?? r.people_visited), 0);
+  const nc = reports.reduce((s, r) => s + num(r.new_converts ?? r.total_new_converts), 0);
+  const ft = reports.reduce((s, r) => s + num(r.ft_in_church ?? r.total_first_timers), 0);
 
-  // Per-group consolidated summary.
   const groupMap = new Map();
   reports.forEach((r) => {
     const key = r.group_name || r.cell_name || "—";
@@ -59267,6 +59308,35 @@ function visualizeFevoWeeklyReports() {
     row.visited += num(r.souls_visited);
     groupMap.set(key, row);
   });
+
+  const headers = isPt
+    ? ["Semana", "Equipa", "Actividade", "Grupo", "Responsável", { parts: ["Líderes (n)", "Nomes"] }, { parts: ["Membros (n)", "Nomes"] }, "FT / NC", "Detalhes da Actividade", "Estado"]
+    : ["Week", "Team", "Activity", "Group", "Leader", { parts: ["Leaders (n)", "Names"] }, { parts: ["Members (n)", "Names"] }, "FT / NC", "Activity Details", "Status"];
+  const rows = reports.map((r) => [
+    String(r.semana_inicio || r.week_start_date || "—").slice(0, 10),
+    normalizeFevoReportTeam(r) || "—",
+    r.activity_type || "—",
+    r.group_name || r.cell_name || "—",
+    r.leader_name || "—",
+    participantParts(r.leaders_present, r.participating_leaders_names),
+    participantParts(r.members_present, r.participating_members_names),
+    `${num(r.ft_in_church)} / ${num(r.new_converts)}`,
+    activityDetails(r),
+    r.status || "—",
+  ]);
+  rows.push([
+    "TOTAL",
+    "",
+    `${reports.length} ${isPt ? "relatórios" : "reports"}`,
+    `${groupMap.size} ${isPt ? "grupos" : "groups"}`,
+    "",
+    String(leaders),
+    String(members),
+    `${ft} / ${nc}`,
+    `${isPt ? "Contactados" : "Contacted"} ${contacted} · ${isPt ? "Evangelizados" : "Evangelized"} ${evang} · ${isPt ? "Visitados" : "Visited"} ${visited}`,
+    "",
+  ]);
+
   const summaryHeaders = isPt
     ? ["Grupo", "Relatórios", "Equipas", "Actividades", "Líderes", "Membros", "FT", "NC", "Contactados", "Evangelizados", "Visitados"]
     : ["Group", "Reports", "Teams", "Activities", "Leaders", "Members", "FT", "NC", "Contacted", "Evangelized", "Visited"];
@@ -59286,18 +59356,46 @@ function visualizeFevoWeeklyReports() {
       String(g.visited),
     ]);
   summaryRows.push([
-    isPt ? "TOTAL" : "TOTAL",
+    "TOTAL",
     String(reports.length),
     String(new Set(reports.map((r) => normalizeFevoReportTeam(r)).filter(Boolean)).size),
     String(new Set(reports.map((r) => r.activity_type).filter(Boolean)).size),
-    String(totalLeaders),
-    String(totalMembers),
-    String(totalFt),
-    String(totalNc),
-    String(totalContacted),
-    String(totalEvang),
-    String(totalVisited),
+    String(leaders),
+    String(members),
+    String(ft),
+    String(nc),
+    String(contacted),
+    String(evang),
+    String(visited),
   ]);
+
+  return {
+    headers,
+    rows,
+    summaryHeaders,
+    summaryRows,
+    totals: { reports: reports.length, groups: groupMap.size, leaders, members, ft, nc, contacted, evang, visited },
+  };
+}
+
+function visualizeFevoWeeklyReports() {
+  if (!window.CEReportVisualizer) return;
+  const isPt = lang === "pt";
+  const filter = fevoPageState.filter || {};
+  const reports = applyFevoReportFilters(scopedNested(state.fevo.reports), filter);
+  if (!reports.length) {
+    showToast(isPt ? "Não há relatórios F.E.V.O para visualizar com estes filtros." : "No F.E.V.O reports match the selected filters.", "warning");
+    return;
+  }
+  const data = buildFevoWeeklyReportData(reports, isPt);
+  const { headers, rows, summaryHeaders, summaryRows, totals } = data;
+  const groupMap = { size: totals.groups };
+  const totalLeaders = totals.leaders;
+  const totalMembers = totals.members;
+  const totalContacted = totals.contacted;
+  const totalEvang = totals.evang;
+  const totalVisited = totals.visited;
+  const totalNc = totals.nc;
 
   const churchLabel = filter.churchId ? churchName(filter.churchId) : (isPt ? "Todas as Igrejas" : "All Churches");
   const filterSubtitle = [churchLabel, filter.team, filter.week, filter.activity, filter.status, filter.search].filter(Boolean).join(" · ");
@@ -59316,7 +59414,7 @@ function visualizeFevoWeeklyReports() {
     headers,
     rows,
     rowsPerPage: 8,
-    nowrapColumns: [7],
+    nowrapColumns: [1, 7],
     isPt,
   });
   const summaryPages = window.CEReportVisualizer.buildTableReportPages({
