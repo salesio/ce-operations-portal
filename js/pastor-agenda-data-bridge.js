@@ -16,8 +16,11 @@
     participants: "ce-data-layer:pastor-agenda-participants",
     exceptions: "ce-data-layer:pastor-agenda-exceptions",
     history: "ce-data-layer:pastor-agenda-history",
+    followups: "ce-data-layer:pastor-agenda-followups",
+    followupEntries: "ce-data-layer:pastor-agenda-followup-entries",
+    notificationQueue: "ce-data-layer:pastor-agenda-notification-queue",
   };
-  var memory = { items: null, participants: null, exceptions: null, history: null };
+  var memory = { items: null, participants: null, exceptions: null, history: null, followups: null, followupEntries: null, notificationQueue: null };
 
   var STATUS = {
     PENDING: "Pending",
@@ -413,6 +416,137 @@
       createPastorAgendaHistory: function (p) {
         return create("history", "pah-", Object.assign({ action: "updated" }, p || {}));
       },
+      listPastorAgendaFollowUps: function () {
+        return list("followups");
+      },
+      getPastorAgendaFollowUpById: function (id) {
+        var row = store("followups").rows.find(function (r) { return String(r.id) === String(id); });
+        return row ? ok(row) : ok(null);
+      },
+      createPastorAgendaFollowUp: function (p) {
+        return create("followups", "paf-", Object.assign({ status: "Pending", progress_score: 0 }, p || {}));
+      },
+      updatePastorAgendaFollowUp: function (id, p) {
+        return update("followups", id, p || {});
+      },
+      deletePastorAgendaFollowUp: function (id) {
+        return remove("followups", id);
+      },
+      getPastorAgendaFollowUpsByAgendaItem: function (itemId) {
+        return ok(store("followups").rows.filter(function (r) { return String(r.agenda_item_id || "") === String(itemId); }));
+      },
+      getPastorAgendaFollowUpsByStatus: function (status) {
+        return ok(store("followups").rows.filter(function (r) { return sk(r.status) === sk(status); }));
+      },
+      getPastorAgendaFollowUpsByChurch: function (churchId) {
+        return ok(store("followups").rows.filter(function (r) { return String(r.church_id || "") === String(churchId); }));
+      },
+      getOverduePastorAgendaFollowUps: function (fromIso) {
+        var now = toMs(fromIso || nowIso());
+        return ok(store("followups").rows.filter(function (r) {
+          var due = toMs(r.next_check_at);
+          return isFinite(due) && due < now && ["Overcome", "Closed", "NoChange"].indexOf(String(r.status || "")) < 0;
+        }));
+      },
+      getPastorAgendaFollowUpsNeedingAttention: function () {
+        var now = Date.now();
+        return ok(store("followups").rows.filter(function (r) {
+          if (["Pending", "Contacted", "InProgress", "NeedsEscalation"].indexOf(String(r.status || "")) < 0) return false;
+          var due = toMs(r.next_check_at);
+          return !isFinite(due) || due <= now + 7 * 86400000;
+        }));
+      },
+      createPastorAgendaFollowUpFromItem: function (itemId, p) {
+        p = p || {};
+        var existing = store("followups").rows.find(function (r) { return String(r.agenda_item_id || "") === String(itemId); });
+        if (existing) return ok(existing);
+        var item = store("items").rows.find(function (r) { return String(r.id) === String(itemId); });
+        if (!item) return fail("Compromisso não encontrado", "NOT_FOUND");
+        var checkpoints = (p.metadata && p.metadata.checkpoints) || [7, 30, 90];
+        var due = new Date(item.start_at || nowIso());
+        due.setDate(due.getDate() + Number(checkpoints[0] || 7));
+        return create("followups", "paf-", Object.assign({
+          agenda_item_id: item.id,
+          church_id: item.church_id || null,
+          member_id: item.member_id || null,
+          person_name: item.member_name || item.contact_name || item.title || "",
+          phone: item.contact_phone || "",
+          motive_category: p.motive_category || "other",
+          expected_outcome: p.expected_outcome || "",
+          checkpoint_date: due.toISOString().slice(0, 10),
+          next_check_at: due.toISOString(),
+          status: "Pending",
+          progress_score: 0,
+          assigned_to_user_id: p.assigned_to_user_id || null,
+          assigned_to_name: p.assigned_to_name || "",
+          notes: p.notes || "",
+          metadata: Object.assign({ checkpoints: checkpoints, checkpoint_index: 0 }, p.metadata || {}),
+          created_by: p.created_by || null,
+          created_by_name: p.created_by_name || "",
+        }, p));
+      },
+      addPastorAgendaFollowUpEntry: function (followupId, p) {
+        p = p || {};
+        var parent = store("followups").rows.find(function (r) { return String(r.id) === String(followupId); });
+        if (!parent) return fail("Acompanhamento não encontrado", "NOT_FOUND");
+        var entry = create("followupEntries", "pafe-", Object.assign({ followup_id: followupId, entry_date: nowIso(), channel: "in_person", status_from: parent.status, status_to: p.status_to || parent.status }, p));
+        var checkpoints = (parent.metadata && parent.metadata.checkpoints) || [7, 30, 90];
+        var index = Math.min(Number((parent.metadata && parent.metadata.checkpoint_index) || 0) + 1, checkpoints.length - 1);
+        var next = new Date();
+        next.setDate(next.getDate() + Number(checkpoints[index] || 30));
+        update("followups", followupId, {
+          status: p.status_to || parent.status,
+          progress_score: p.score != null ? p.score : parent.progress_score,
+          last_contact_at: nowIso(),
+          next_check_at: next.toISOString(),
+          checkpoint_date: next.toISOString().slice(0, 10),
+          metadata: Object.assign({}, parent.metadata || {}, { checkpoints: checkpoints, checkpoint_index: index }),
+        });
+        return entry;
+      },
+      resolvePastorAgendaFollowUp: function (id, summary, score, actor) {
+        actor = actor || {};
+        return update("followups", id, { status: "Overcome", outcome_summary: summary, progress_score: score == null ? 100 : score, closed_at: nowIso(), updated_by: actor.updated_by || null, updated_by_name: actor.updated_by_name || "" });
+      },
+      escalatePastorAgendaFollowUp: function (id, note, actor) {
+        actor = actor || {};
+        return update("followups", id, { status: "NeedsEscalation", notes: note, updated_by: actor.updated_by || null, updated_by_name: actor.updated_by_name || "" });
+      },
+      closePastorAgendaFollowUp: function (id, note, actor) {
+        actor = actor || {};
+        return update("followups", id, { status: "Closed", outcome_summary: note || "", closed_at: nowIso(), updated_by: actor.updated_by || null, updated_by_name: actor.updated_by_name || "" });
+      },
+      reopenPastorAgendaFollowUp: function (id, actor) {
+        actor = actor || {};
+        return update("followups", id, { status: "InProgress", closed_at: null, updated_by: actor.updated_by || null, updated_by_name: actor.updated_by_name || "" });
+      },
+      listPastorAgendaFollowUpEntries: function (followupId) {
+        var rows = store("followupEntries").rows;
+        if (followupId) rows = rows.filter(function (r) { return String(r.followup_id || "") === String(followupId); });
+        return ok(rows.slice().sort(function (a, b) { return String(b.entry_date || "").localeCompare(String(a.entry_date || "")); }));
+      },
+      getPastorAgendaFollowUpStats: function () {
+        var rows = store("followups").rows;
+        var by = function (s) { return rows.filter(function (r) { return r.status === s; }).length; };
+        var terminal = by("Overcome") + by("Closed") + by("NoChange");
+        return ok({
+          total: rows.length, pending: by("Pending"), inProgress: by("InProgress") + by("Contacted"),
+          overcome: by("Overcome"), noChange: by("NoChange"), escalated: by("NeedsEscalation"), closed: by("Closed"),
+          overdue: 0, resolutionRate: terminal ? Math.round((by("Overcome") / terminal) * 100) : 0, byMotive: {},
+        });
+      },
+      listPastorAgendaNotificationQueue: function () {
+        return list("notificationQueue");
+      },
+      enqueuePastorAgendaNotification: function (p) {
+        return create("notificationQueue", "pan-", Object.assign({ channel: "whatsapp", status: "queued", attempts: 0 }, p || {}));
+      },
+      markPastorAgendaNotificationSent: function (id, providerMessageId) {
+        return update("notificationQueue", id, { status: "sent", provider_message_id: providerMessageId || "", sent_at: nowIso() });
+      },
+      markPastorAgendaNotificationFailed: function (id, error) {
+        return update("notificationQueue", id, { status: "failed", error: error || "" });
+      },
       expandPastorAgendaOccurrences: function (items, exceptions, rangeStart, rangeEnd) {
         return expand(items || [], exceptions || [], rangeStart, rangeEnd);
       },
@@ -460,6 +594,8 @@
           participants: supabase.PASTOR_AGENDA_PARTICIPANTS_SEED,
           exceptions: supabase.PASTOR_AGENDA_EXCEPTIONS_SEED,
           history: supabase.PASTOR_AGENDA_HISTORY_SEED,
+          followups: supabase.PASTOR_AGENDA_FOLLOWUPS_SEED,
+          followupEntries: supabase.PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED,
         };
         Object.keys(KEYS).forEach(function (kind) {
           var s = store(kind);
@@ -634,6 +770,28 @@
     "deletePastorAgendaException",
     "listPastorAgendaHistory",
     "createPastorAgendaHistory",
+    "listPastorAgendaFollowUps",
+    "getPastorAgendaFollowUpById",
+    "createPastorAgendaFollowUp",
+    "updatePastorAgendaFollowUp",
+    "deletePastorAgendaFollowUp",
+    "getPastorAgendaFollowUpsByAgendaItem",
+    "getPastorAgendaFollowUpsByStatus",
+    "getPastorAgendaFollowUpsByChurch",
+    "getOverduePastorAgendaFollowUps",
+    "getPastorAgendaFollowUpsNeedingAttention",
+    "createPastorAgendaFollowUpFromItem",
+    "addPastorAgendaFollowUpEntry",
+    "resolvePastorAgendaFollowUp",
+    "escalatePastorAgendaFollowUp",
+    "closePastorAgendaFollowUp",
+    "reopenPastorAgendaFollowUp",
+    "listPastorAgendaFollowUpEntries",
+    "getPastorAgendaFollowUpStats",
+    "listPastorAgendaNotificationQueue",
+    "enqueuePastorAgendaNotification",
+    "markPastorAgendaNotificationSent",
+    "markPastorAgendaNotificationFailed",
     "expandPastorAgendaOccurrences",
     "detectPastorAgendaConflicts",
     "getPastorAgendaOverviewStats",

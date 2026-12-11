@@ -81,6 +81,9 @@ import type {
   PastorAgendaHistoryEntry,
   PastorAgendaItem,
   PastorAgendaParticipant,
+  PastorAgendaFollowUp,
+  PastorAgendaFollowUpEntry,
+  PastorAgendaNotificationQueueEntry,
   NotificationSetting,
   NotificationTemplate,
   SystemSetting,
@@ -228,6 +231,9 @@ export interface DataProvider {
   pastorAgendaParticipants: EntityRepository<PastorAgendaParticipant>;
   pastorAgendaExceptions: EntityRepository<PastorAgendaException>;
   pastorAgendaHistory: EntityRepository<PastorAgendaHistoryEntry>;
+  pastorAgendaFollowUps: EntityRepository<PastorAgendaFollowUp>;
+  pastorAgendaFollowUpEntries: EntityRepository<PastorAgendaFollowUpEntry>;
+  pastorAgendaNotificationQueue: EntityRepository<PastorAgendaNotificationQueueEntry>;
   inventoryItems: EntityRepository<InventoryItem>;
   inventoryMovements: EntityRepository<InventoryMovement>;
   inventoryMaintenance: EntityRepository<InventoryMaintenanceRecord>;

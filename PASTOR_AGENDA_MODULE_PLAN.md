@@ -37,6 +37,56 @@ convenience only.
 | Participants | `ce-data-layer:pastor-agenda-participants` / `pastor_agenda_participants` |
 | Series exceptions | `ce-data-layer:pastor-agenda-exceptions` / `pastor_agenda_exceptions` |
 | History | `ce-data-layer:pastor-agenda-history` / `pastor_agenda_history` |
+| Follow-ups | `ce-data-layer:pastor-agenda-followups` / `pastor_agenda_followups` |
+| Follow-up timeline | `ce-data-layer:pastor-agenda-followup-entries` / `pastor_agenda_followup_entries` |
+| Notification queue | `ce-data-layer:pastor-agenda-notification-queue` / `pastor_agenda_notification_queue` |
+
+## Follow-up of outcomes
+
+Laiza (Agenda Manager) owns follow-up. Completing an agenda item automatically
+creates one follow-up (idempotent per item) with checkpoints at **7 / 30 / 90
+days** and the expected outcome. The follow-up tab groups them into Em curso /
+Em atraso / Resolvidos / Todos, with a timeline of contacts (call, WhatsApp,
+visit, in person), progress score and final outcome (Resolvido, Em progresso,
+Sem alteração, Precisa escalar, Fechado). Status: `Pending`, `Contacted`,
+`InProgress`, `Overcome`, `NoChange`, `NeedsEscalation`, `Closed`.
+
+## Reports
+
+The Relatórios tab filters by period, church, type, origin and status and shows
+activity by type, item status, audience origin, church totals and follow-up
+outcomes. Exports: **CSV** and **Excel (XLSX)** through the existing lazy vendor
+loader. Exports are permission-gated by `pastorAgenda` and audited.
+
+## WhatsApp notifications
+
+| Event | Recipient |
+|-------|-----------|
+| Item created | Pastor |
+| Approved / rejected / rescheduled | Requester (agenda manager) |
+| Approved | Person involved (member/visitor) |
+
+Super Admin receives only the in-app Notification Center entry, unless they
+are the requester or the person involved. Sends go through
+`POST /api/whatsapp/send` and are recorded in
+`pastor_agenda_notification_queue` with `queued` / `sent` / `failed` status.
+Phone numbers come from the users/members records; visitors use the contact
+phone captured on the form.
+
+## Code map
+
+| Piece | Path |
+|-------|------|
+| Types | `src/data/types/entities.ts` (`PastorAgenda*`) |
+| Repository | `src/data/repositories/pastorAgendaRepository.ts` |
+| Seeds | `src/data/seeds/pastorAgenda*Seed.ts` |
+| Supabase adapter | `src/data/adapters/supabase/pastorAgendaSupabaseAdapter.ts` |
+| API adapter | `src/data/adapters/api/pastorAgendaApiAdapter.ts` |
+| Bridge | `js/pastor-agenda-data-bridge.js` (`window.CEPastorAgenda`) |
+| UI | `js/pastor-agenda-module.js` (`window.renderPastorAgenda`) |
+| Dashboard routes | `js/dashboard.js` (`PASTOR_AGENDA_NAV`, `pastorOffice`) |
+| RBAC | `js/access-control.js` (`pastorAgenda`, `Agenda Manager`) |
+| Migrations | `supabase/migrations/0082_pastor_agenda.sql`, `0083_appoint_pastor_agenda_users.sql`, `0084_pastor_agenda_followups_reports.sql` |
 
 ## Status flow
 

@@ -21,6 +21,9 @@ const TABLES = {
   participants: "pastor_agenda_participants",
   exceptions: "pastor_agenda_exceptions",
   history: "pastor_agenda_history",
+  followups: "pastor_agenda_followups",
+  followupEntries: "pastor_agenda_followup_entries",
+  notificationQueue: "pastor_agenda_notification_queue",
 } as const;
 
 const COLUMNS: Record<Table, string[]> = {
@@ -29,6 +32,7 @@ const COLUMNS: Record<Table, string[]> = {
     "start_at", "end_at", "all_day", "audience_kind", "member_id", "member_name",
     "cell_id", "cell_name", "cell_group_id", "cell_group_name", "target_church_id",
     "target_church_name", "program_id", "program_name", "include_group_cells",
+    "contact_name", "contact_phone",
     "expected_people", "recurrence_rule", "recurrence_until", "series_id",
     "is_series_template", "status", "requested_by", "requested_by_name", "decided_by",
     "decided_by_name", "decided_at", "decision_note", "proposed_start_at",
@@ -50,6 +54,24 @@ const COLUMNS: Record<Table, string[]> = {
     "to_start_at", "from_end_at", "to_end_at", "note", "actor_user_id",
     "actor_name", "created_at",
   ],
+  followups: [
+    "id", "agenda_item_id", "church_id", "member_id", "person_name", "phone",
+    "motive_category", "expected_outcome", "outcome_summary", "checkpoint_date",
+    "next_check_at", "status", "progress_score", "assigned_to_user_id",
+    "assigned_to_name", "last_contact_at", "closed_at", "notes", "metadata",
+    "created_by", "created_by_name", "updated_by", "updated_by_name",
+    "created_at", "updated_at",
+  ],
+  followupEntries: [
+    "id", "followup_id", "entry_date", "channel", "notes", "status_from",
+    "status_to", "score", "author_id", "author_name", "created_at",
+  ],
+  notificationQueue: [
+    "id", "agenda_item_id", "followup_id", "event_type", "channel",
+    "recipient_user_id", "recipient_name", "phone", "message", "payload",
+    "status", "attempts", "provider_message_id", "error", "sent_at",
+    "created_at", "updated_at",
+  ],
 };
 
 const UUID_COLUMNS: Record<Table, string[]> = {
@@ -61,6 +83,9 @@ const UUID_COLUMNS: Record<Table, string[]> = {
   participants: ["id", "agenda_item_id", "member_id"],
   exceptions: ["id", "series_id", "created_by"],
   history: ["id", "agenda_item_id", "actor_user_id"],
+  followups: ["id", "agenda_item_id", "church_id", "member_id", "assigned_to_user_id", "created_by", "updated_by"],
+  followupEntries: ["id", "followup_id", "author_id"],
+  notificationQueue: ["id", "agenda_item_id", "followup_id", "recipient_user_id"],
 };
 
 function ok<T>(data: T): DataResult<T> { return { ok: true, data }; }
@@ -166,6 +191,29 @@ export const deletePastorAgendaException = (id: EntityId) => remove("exceptions"
 export const listPastorAgendaHistory = () => list("history", {}, "created_at");
 export const getPastorAgendaHistoryByItem = (itemId: EntityId) => list("history", { agenda_item_id: String(itemId) }, "created_at");
 export const createPastorAgendaHistory = (input: PastorAgendaRecord) => create("history", input);
+
+// Follow-ups -----------------------------------------------------------------
+
+export const listPastorAgendaFollowUps = () => list("followups", {}, "next_check_at");
+export const getPastorAgendaFollowUpById = (id: EntityId) => get("followups", id);
+export const createPastorAgendaFollowUp = (input: PastorAgendaRecord) =>
+  create("followups", { status: "Pending", progress_score: 0, ...input });
+export const updatePastorAgendaFollowUp = (id: EntityId, input: PastorAgendaRecord) => update("followups", id, input);
+export const deletePastorAgendaFollowUp = (id: EntityId) => remove("followups", id);
+export const getPastorAgendaFollowUpsByAgendaItem = (itemId: EntityId) => list("followups", { agenda_item_id: String(itemId) }, "next_check_at");
+export const getPastorAgendaFollowUpsByStatus = (status: string) => list("followups", { status }, "next_check_at");
+export const getPastorAgendaFollowUpsByChurch = (churchId: EntityId) => list("followups", { church_id: String(churchId) }, "next_check_at");
+export const getPastorAgendaFollowUpsAssignedTo = (userId: EntityId) => list("followups", { assigned_to_user_id: String(userId) }, "next_check_at");
+
+export const listPastorAgendaFollowUpEntries = () => list("followupEntries", {}, "entry_date");
+export const getPastorAgendaFollowUpEntriesByFollowUp = (followupId: EntityId) => list("followupEntries", { followup_id: String(followupId) }, "entry_date");
+export const createPastorAgendaFollowUpEntry = (input: PastorAgendaRecord) => create("followupEntries", input);
+
+// Notification queue ---------------------------------------------------------
+
+export const listPastorAgendaNotificationQueue = () => list("notificationQueue", {}, "created_at");
+export const createPastorAgendaNotification = (input: PastorAgendaRecord) => create("notificationQueue", { status: "queued", attempts: 0, ...input });
+export const updatePastorAgendaNotification = (id: EntityId, input: PastorAgendaRecord) => update("notificationQueue", id, input);
 
 // Stats / info ---------------------------------------------------------------
 

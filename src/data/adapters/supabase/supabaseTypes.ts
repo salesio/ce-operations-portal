@@ -105,7 +105,10 @@ export type SupabaseTableName =
   | "pastor_agenda_items"
   | "pastor_agenda_participants"
   | "pastor_agenda_exceptions"
-  | "pastor_agenda_history";
+  | "pastor_agenda_history"
+  | "pastor_agenda_followups"
+  | "pastor_agenda_followup_entries"
+  | "pastor_agenda_notification_queue";
 
 export type SupabaseRow = Record<string, unknown> & {
   id?: string;

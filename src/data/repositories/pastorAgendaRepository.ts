@@ -3,8 +3,11 @@ import { getDataSource } from "../config";
 import type {
   EntityId,
   PastorAgendaException,
+  PastorAgendaFollowUp,
+  PastorAgendaFollowUpEntry,
   PastorAgendaHistoryEntry,
   PastorAgendaItem,
+  PastorAgendaNotificationQueueEntry,
   PastorAgendaParticipant,
 } from "../types/entities";
 import type { DataResult } from "../types/repository";
@@ -12,6 +15,7 @@ import { PASTOR_AGENDA_ITEMS_SEED } from "../seeds/pastorAgendaItemsSeed";
 import { PASTOR_AGENDA_PARTICIPANTS_SEED } from "../seeds/pastorAgendaParticipantsSeed";
 import { PASTOR_AGENDA_EXCEPTIONS_SEED } from "../seeds/pastorAgendaExceptionsSeed";
 import { PASTOR_AGENDA_HISTORY_SEED } from "../seeds/pastorAgendaHistorySeed";
+import { PASTOR_AGENDA_FOLLOWUPS_SEED, PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED } from "../seeds/pastorAgendaFollowUpsSeed";
 
 /**
  * Pastor's Agenda / Gabinete Pastoral.
@@ -662,6 +666,403 @@ export async function createPastorAgendaHistory(payload: Partial<PastorAgendaHis
 }
 
 // ---------------------------------------------------------------------------
+// Follow-up of outcomes (owner: agenda manager)
+// ---------------------------------------------------------------------------
+
+export const PASTOR_AGENDA_FOLLOWUP_STATUS = {
+  PENDING: "Pending",
+  CONTACTED: "Contacted",
+  IN_PROGRESS: "InProgress",
+  OVERCOME: "Overcome",
+  NO_CHANGE: "NoChange",
+  NEEDS_ESCALATION: "NeedsEscalation",
+  CLOSED: "Closed",
+} as const;
+
+export const PASTOR_AGENDA_CHECKPOINT_DAYS = [7, 30, 90];
+
+export function normalizePastorAgendaFollowUp(
+  input: Partial<PastorAgendaFollowUp> & { id?: string },
+): PastorAgendaFollowUp {
+  return {
+    ...input,
+    id: input.id || `paf-${Date.now()}`,
+    motive_category: input.motive_category || "other",
+    status: input.status || PASTOR_AGENDA_FOLLOWUP_STATUS.PENDING,
+    progress_score: Math.max(0, Math.min(100, Number(input.progress_score ?? 0))),
+    metadata:
+      input.metadata && typeof input.metadata === "object"
+        ? input.metadata
+        : { checkpoints: PASTOR_AGENDA_CHECKPOINT_DAYS, checkpoint_index: 0 },
+    created_at: input.created_at || nowIso(),
+    updated_at: input.updated_at || nowIso(),
+  };
+}
+
+export function normalizePastorAgendaFollowUpEntry(
+  input: Partial<PastorAgendaFollowUpEntry> & { id?: string },
+): PastorAgendaFollowUpEntry {
+  return {
+    ...input,
+    id: input.id || `pafe-${Date.now()}`,
+    channel: input.channel || "in_person",
+    entry_date: input.entry_date || nowIso(),
+    created_at: input.created_at || nowIso(),
+  };
+}
+
+export function normalizePastorAgendaNotification(
+  input: Partial<PastorAgendaNotificationQueueEntry> & { id?: string },
+): PastorAgendaNotificationQueueEntry {
+  return {
+    ...input,
+    id: input.id || `pan-${Date.now()}`,
+    channel: input.channel || "whatsapp",
+    event_type: input.event_type || "agenda_event",
+    status: input.status || "queued",
+    attempts: Number(input.attempts ?? 0),
+    payload: input.payload && typeof input.payload === "object" ? input.payload : {},
+    created_at: input.created_at || nowIso(),
+    updated_at: input.updated_at || nowIso(),
+  };
+}
+
+function addDaysIso(base: string | Date | null | undefined, days: number): string {
+  const date = base ? new Date(base) : new Date();
+  const start = Number.isFinite(date.getTime()) ? date : new Date();
+  start.setDate(start.getDate() + days);
+  return start.toISOString();
+}
+
+function motiveForItem(itemType: string | null | undefined): string {
+  const type = String(itemType || "");
+  if (type === "cell_visit" || type === "group_meeting") return "cell_growth";
+  if (type === "counseling") return "counseling";
+  if (type === "prayer") return "spiritual_growth";
+  if (type === "masterclass" || type === "preaching" || type === "conference") return "leadership";
+  if (type === "member_visit" || type === "church_visit") return "other";
+  return "other";
+}
+
+export async function listPastorAgendaFollowUps() {
+  try {
+    const r = await getDataProvider().pastorAgendaFollowUps.list();
+    if (!r.ok) return r as DataResult<PastorAgendaFollowUp[]>;
+    return ok((r.data || []).map((x) => normalizePastorAgendaFollowUp(x as PastorAgendaFollowUp)));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "listPastorAgendaFollowUps failed");
+  }
+}
+
+export async function getPastorAgendaFollowUpById(id: EntityId) {
+  try {
+    const r = await getDataProvider().pastorAgendaFollowUps.getById(id);
+    if (!r.ok) return r as DataResult<PastorAgendaFollowUp | null>;
+    return ok(r.data ? normalizePastorAgendaFollowUp(r.data as PastorAgendaFollowUp) : null);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "getPastorAgendaFollowUpById failed");
+  }
+}
+
+export async function createPastorAgendaFollowUp(payload: Partial<PastorAgendaFollowUp>) {
+  try {
+    const row = normalizePastorAgendaFollowUp(payload);
+    const created = await getDataProvider().pastorAgendaFollowUps.create!(row);
+    if (!created.ok) return created as DataResult<PastorAgendaFollowUp>;
+    await softAudit("create_agenda_followup", row.agenda_item_id || row.id, row.person_name || "");
+    return ok(normalizePastorAgendaFollowUp(created.data as PastorAgendaFollowUp));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "createPastorAgendaFollowUp failed");
+  }
+}
+
+export async function updatePastorAgendaFollowUp(id: EntityId, payload: Partial<PastorAgendaFollowUp>) {
+  try {
+    const existing = await getPastorAgendaFollowUpById(id);
+    if (!existing.ok || !existing.data) return fail("Acompanhamento não encontrado", "NOT_FOUND");
+    const merged = normalizePastorAgendaFollowUp({ ...existing.data, ...payload, id, updated_at: nowIso() });
+    const r = await getDataProvider().pastorAgendaFollowUps.update!(id, merged);
+    if (!r.ok) return r as DataResult<PastorAgendaFollowUp>;
+    return ok(normalizePastorAgendaFollowUp(r.data as PastorAgendaFollowUp));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "updatePastorAgendaFollowUp failed");
+  }
+}
+
+export async function deletePastorAgendaFollowUp(id: EntityId) {
+  try {
+    const r = await getDataProvider().pastorAgendaFollowUps.remove!(id);
+    if (!r.ok) return r as DataResult<boolean>;
+    await softAudit("delete_agenda_followup", id);
+    return ok(true);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "deletePastorAgendaFollowUp failed");
+  }
+}
+
+export async function getPastorAgendaFollowUpsByAgendaItem(itemId: EntityId) {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  return ok(list.data.filter((f) => String(f.agenda_item_id || "") === String(itemId)));
+}
+
+export async function getPastorAgendaFollowUpsByStatus(status: string) {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  return ok(list.data.filter((f) => sk(f.status) === sk(status)));
+}
+
+export async function getPastorAgendaFollowUpsByChurch(churchId: EntityId) {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  return ok(list.data.filter((f) => String(f.church_id || "") === String(churchId)));
+}
+
+export async function getOverduePastorAgendaFollowUps(fromIso?: string) {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  const now = toMs(fromIso || nowIso());
+  const terminal = [
+    PASTOR_AGENDA_FOLLOWUP_STATUS.OVERCOME,
+    PASTOR_AGENDA_FOLLOWUP_STATUS.CLOSED,
+    PASTOR_AGENDA_FOLLOWUP_STATUS.NO_CHANGE,
+  ];
+  return ok(
+    list.data.filter((f) => {
+      const due = toMs(f.next_check_at);
+      return Number.isFinite(due) && due < now && !terminal.includes((f.status || "") as never);
+    }),
+  );
+}
+
+export async function getPastorAgendaFollowUpsNeedingAttention() {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  const now = Date.now();
+  const active = ["Pending", "Contacted", "InProgress", "NeedsEscalation"];
+  return ok(
+    list.data.filter((f) => {
+      if (!active.includes(String(f.status || ""))) return false;
+      const due = toMs(f.next_check_at);
+      return !Number.isFinite(due) || due <= now + 7 * 86400000;
+    }),
+  );
+}
+
+/** Idempotent: completing an item creates its follow-up once. */
+export async function createPastorAgendaFollowUpFromItem(itemId: EntityId, payload: Partial<PastorAgendaFollowUp> = {}) {
+  const existing = await getPastorAgendaFollowUpsByAgendaItem(itemId);
+  if (existing.ok && existing.data.length) {
+    return ok(existing.data[0]);
+  }
+  const itemResult = await getPastorAgendaItemById(itemId);
+  if (!itemResult.ok || !itemResult.data) return fail("Compromisso não encontrado", "NOT_FOUND");
+  const item = itemResult.data;
+  const checkpoints = Array.isArray((payload.metadata as Record<string, unknown>)?.checkpoints)
+    ? ((payload.metadata as Record<string, unknown>).checkpoints as number[])
+    : PASTOR_AGENDA_CHECKPOINT_DAYS;
+  const first = Number(checkpoints[0] || 7);
+  return createPastorAgendaFollowUp({
+    agenda_item_id: item.id,
+    church_id: item.church_id || null,
+    member_id: item.member_id || null,
+    person_name: item.member_name || item.contact_name || item.title || "",
+    phone: item.contact_phone || "",
+    motive_category: payload.motive_category || motiveForItem(item.item_type),
+    expected_outcome: payload.expected_outcome || "",
+    checkpoint_date: addDaysIso(item.start_at || nowIso(), first).slice(0, 10),
+    next_check_at: addDaysIso(item.start_at || nowIso(), first),
+    status: PASTOR_AGENDA_FOLLOWUP_STATUS.PENDING,
+    progress_score: 0,
+    assigned_to_user_id: payload.assigned_to_user_id || null,
+    assigned_to_name: payload.assigned_to_name || "",
+    notes: payload.notes || "",
+    metadata: { ...(payload.metadata || {}), checkpoints, checkpoint_index: 0 },
+    created_by: payload.created_by || null,
+    created_by_name: payload.created_by_name || "",
+  });
+}
+
+export async function addPastorAgendaFollowUpEntry(followupId: EntityId, payload: Partial<PastorAgendaFollowUpEntry> & Partial<PastorAgendaFollowUp> = {}) {
+  try {
+    const parent = await getPastorAgendaFollowUpById(followupId);
+    if (!parent.ok || !parent.data) return fail("Acompanhamento não encontrado", "NOT_FOUND");
+    const before = parent.data;
+    const entry = normalizePastorAgendaFollowUpEntry({
+      ...payload,
+      followup_id: followupId,
+      status_from: before.status,
+      status_to: payload.status_to || before.status,
+    });
+    const created = await getDataProvider().pastorAgendaFollowUpEntries.create!(entry);
+    if (!created.ok) return created as DataResult<PastorAgendaFollowUpEntry>;
+
+    const checkpoints = Array.isArray((before.metadata as Record<string, unknown>)?.checkpoints)
+      ? ((before.metadata as Record<string, unknown>).checkpoints as number[])
+      : PASTOR_AGENDA_CHECKPOINT_DAYS;
+    const index = Math.min(
+      Number((before.metadata as Record<string, unknown>)?.checkpoint_index ?? 0) + 1,
+      checkpoints.length - 1,
+    );
+    const nextDays = Number(checkpoints[index] || checkpoints[checkpoints.length - 1] || 30);
+    const terminal = ["Overcome", "Closed", "NoChange"].includes(String(payload.status_to || before.status || ""));
+    await updatePastorAgendaFollowUp(followupId, {
+      status: payload.status_to || before.status,
+      progress_score: payload.score ?? before.progress_score,
+      last_contact_at: entry.entry_date,
+      next_check_at: terminal ? before.next_check_at : addDaysIso(entry.entry_date, nextDays),
+      checkpoint_date: terminal ? before.checkpoint_date : addDaysIso(entry.entry_date, nextDays).slice(0, 10),
+      metadata: { ...(before.metadata || {}), checkpoints, checkpoint_index: index },
+      updated_by: payload.author_id || null,
+      updated_by_name: payload.author_name || "",
+    });
+    return ok(normalizePastorAgendaFollowUpEntry(created.data as PastorAgendaFollowUpEntry));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "addPastorAgendaFollowUpEntry failed");
+  }
+}
+
+export async function resolvePastorAgendaFollowUp(
+  id: EntityId,
+  outcomeSummary: string,
+  score = 100,
+  actor: Partial<PastorAgendaFollowUp> = {},
+) {
+  const result = await updatePastorAgendaFollowUp(id, {
+    status: PASTOR_AGENDA_FOLLOWUP_STATUS.OVERCOME,
+    outcome_summary: outcomeSummary,
+    progress_score: score,
+    closed_at: nowIso(),
+    updated_by: actor.updated_by || actor.assigned_to_user_id || null,
+    updated_by_name: actor.updated_by_name || actor.assigned_to_name || "",
+  });
+  if (result.ok) await softAudit("resolve_agenda_followup", id, outcomeSummary);
+  return result;
+}
+
+export async function escalatePastorAgendaFollowUp(id: EntityId, note: string, actor: Partial<PastorAgendaFollowUp> = {}) {
+  return updatePastorAgendaFollowUp(id, {
+    status: PASTOR_AGENDA_FOLLOWUP_STATUS.NEEDS_ESCALATION,
+    notes: note,
+    updated_by: actor.updated_by || null,
+    updated_by_name: actor.updated_by_name || "",
+  });
+}
+
+export async function closePastorAgendaFollowUp(id: EntityId, note = "", actor: Partial<PastorAgendaFollowUp> = {}) {
+  return updatePastorAgendaFollowUp(id, {
+    status: PASTOR_AGENDA_FOLLOWUP_STATUS.CLOSED,
+    outcome_summary: note,
+    closed_at: nowIso(),
+    updated_by: actor.updated_by || null,
+    updated_by_name: actor.updated_by_name || "",
+  });
+}
+
+export async function reopenPastorAgendaFollowUp(id: EntityId, actor: Partial<PastorAgendaFollowUp> = {}) {
+  return updatePastorAgendaFollowUp(id, {
+    status: PASTOR_AGENDA_FOLLOWUP_STATUS.IN_PROGRESS,
+    closed_at: null,
+    updated_by: actor.updated_by || null,
+    updated_by_name: actor.updated_by_name || "",
+  });
+}
+
+export async function listPastorAgendaFollowUpEntries(followupId?: EntityId) {
+  try {
+    const r = await getDataProvider().pastorAgendaFollowUpEntries.list();
+    if (!r.ok) return r as DataResult<PastorAgendaFollowUpEntry[]>;
+    const rows = (r.data || []).map((x) => normalizePastorAgendaFollowUpEntry(x as PastorAgendaFollowUpEntry));
+    const filtered = followupId ? rows.filter((x) => String(x.followup_id || "") === String(followupId)) : rows;
+    return ok(filtered.sort((a, b) => String(b.entry_date || "").localeCompare(String(a.entry_date || ""))));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "listPastorAgendaFollowUpEntries failed");
+  }
+}
+
+export async function getPastorAgendaFollowUpStats() {
+  const list = await listPastorAgendaFollowUps();
+  if (!list.ok) return list;
+  const rows = list.data;
+  const count = (status: string) => rows.filter((f) => f.status === status).length;
+  const terminal = count("Overcome") + count("Closed") + count("NoChange");
+  const byMotive: Record<string, number> = {};
+  rows.forEach((f) => {
+    const key = f.motive_category || "other";
+    byMotive[key] = (byMotive[key] || 0) + 1;
+  });
+  const now = Date.now();
+  return ok({
+    total: rows.length,
+    pending: count("Pending"),
+    inProgress: count("InProgress") + count("Contacted"),
+    overcome: count("Overcome"),
+    noChange: count("NoChange"),
+    escalated: count("NeedsEscalation"),
+    closed: count("Closed"),
+    overdue: rows.filter((f) => {
+      const due = toMs(f.next_check_at);
+      return Number.isFinite(due) && due < now && !["Overcome", "Closed", "NoChange"].includes(String(f.status || ""));
+    }).length,
+    resolutionRate: terminal ? Math.round((count("Overcome") / terminal) * 100) : 0,
+    byMotive,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Notification queue (WhatsApp / in-app mirror)
+// ---------------------------------------------------------------------------
+
+export async function listPastorAgendaNotificationQueue() {
+  try {
+    const r = await getDataProvider().pastorAgendaNotificationQueue.list();
+    if (!r.ok) return r as DataResult<PastorAgendaNotificationQueueEntry[]>;
+    return ok((r.data || []).map((x) => normalizePastorAgendaNotification(x as PastorAgendaNotificationQueueEntry)));
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "listPastorAgendaNotificationQueue failed");
+  }
+}
+
+export async function enqueuePastorAgendaNotification(payload: Partial<PastorAgendaNotificationQueueEntry>) {
+  try {
+    const row = normalizePastorAgendaNotification(payload);
+    const created = await getDataProvider().pastorAgendaNotificationQueue.create!(row);
+    return created.ok
+      ? ok(normalizePastorAgendaNotification(created.data as PastorAgendaNotificationQueueEntry))
+      : (created as DataResult<PastorAgendaNotificationQueueEntry>);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "enqueuePastorAgendaNotification failed");
+  }
+}
+
+export async function markPastorAgendaNotificationSent(id: EntityId, providerMessageId = "") {
+  try {
+    const r = await getDataProvider().pastorAgendaNotificationQueue.update!(id, {
+      status: "sent",
+      provider_message_id: providerMessageId,
+      sent_at: nowIso(),
+      updated_at: nowIso(),
+    });
+    return r.ok ? ok(normalizePastorAgendaNotification(r.data as PastorAgendaNotificationQueueEntry)) : (r as DataResult<PastorAgendaNotificationQueueEntry>);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "markPastorAgendaNotificationSent failed");
+  }
+}
+
+export async function markPastorAgendaNotificationFailed(id: EntityId, error: string) {
+  try {
+    const r = await getDataProvider().pastorAgendaNotificationQueue.update!(id, {
+      status: "failed",
+      error,
+      updated_at: nowIso(),
+    });
+    return r.ok ? ok(normalizePastorAgendaNotification(r.data as PastorAgendaNotificationQueueEntry)) : (r as DataResult<PastorAgendaNotificationQueueEntry>);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "markPastorAgendaNotificationFailed failed");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Recurrence expansion
 // ---------------------------------------------------------------------------
 
@@ -855,6 +1256,8 @@ export async function ensurePastorAgendaSeeded(): Promise<DataResult<boolean>> {
     await seed(listPastorAgendaParticipants, (r) => p.pastorAgendaParticipants.create!(normalizePastorAgendaParticipant(r)), PASTOR_AGENDA_PARTICIPANTS_SEED as PastorAgendaParticipant[]);
     await seed(listPastorAgendaExceptions, (r) => p.pastorAgendaExceptions.create!(normalizePastorAgendaException(r)), PASTOR_AGENDA_EXCEPTIONS_SEED as PastorAgendaException[]);
     await seed(listPastorAgendaHistory, (r) => p.pastorAgendaHistory.create!(normalizePastorAgendaHistory(r)), PASTOR_AGENDA_HISTORY_SEED as PastorAgendaHistoryEntry[]);
+    await seed(listPastorAgendaFollowUps, (r) => p.pastorAgendaFollowUps.create!(normalizePastorAgendaFollowUp(r)), PASTOR_AGENDA_FOLLOWUPS_SEED as PastorAgendaFollowUp[]);
+    await seed(listPastorAgendaFollowUpEntries, (r) => p.pastorAgendaFollowUpEntries.create!(normalizePastorAgendaFollowUpEntry(r)), PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED as PastorAgendaFollowUpEntry[]);
     return ok(true);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "ensurePastorAgendaSeeded failed");
@@ -882,6 +1285,8 @@ export {
   PASTOR_AGENDA_PARTICIPANTS_SEED,
   PASTOR_AGENDA_EXCEPTIONS_SEED,
   PASTOR_AGENDA_HISTORY_SEED,
+  PASTOR_AGENDA_FOLLOWUPS_SEED,
+  PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED,
 };
 
 export const pastorAgendaRepository = {
@@ -919,6 +1324,28 @@ export const pastorAgendaRepository = {
   createPastorAgendaHistory,
   expandPastorAgendaOccurrences,
   detectPastorAgendaConflicts,
+  listPastorAgendaFollowUps,
+  getPastorAgendaFollowUpById,
+  createPastorAgendaFollowUp,
+  updatePastorAgendaFollowUp,
+  deletePastorAgendaFollowUp,
+  getPastorAgendaFollowUpsByAgendaItem,
+  getPastorAgendaFollowUpsByStatus,
+  getPastorAgendaFollowUpsByChurch,
+  getOverduePastorAgendaFollowUps,
+  getPastorAgendaFollowUpsNeedingAttention,
+  createPastorAgendaFollowUpFromItem,
+  addPastorAgendaFollowUpEntry,
+  resolvePastorAgendaFollowUp,
+  escalatePastorAgendaFollowUp,
+  closePastorAgendaFollowUp,
+  reopenPastorAgendaFollowUp,
+  listPastorAgendaFollowUpEntries,
+  getPastorAgendaFollowUpStats,
+  listPastorAgendaNotificationQueue,
+  enqueuePastorAgendaNotification,
+  markPastorAgendaNotificationSent,
+  markPastorAgendaNotificationFailed,
   getPastorAgendaOverviewStats,
   ensurePastorAgendaSeeded,
   getPastorAgendaDataSourceInfo,

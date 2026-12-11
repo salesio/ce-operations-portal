@@ -187,6 +187,20 @@ if (api?.createPastorAgendaItem) {
   const cancelled = await api.cancelPastorAgendaItem(id, "Smoke cancel");
   ok("cancelPastorAgendaItem ok", !!cancelled?.ok && cancelled.data.status === "Cancelled", cancelled?.error || "");
 
+  const follow = await api.createPastorAgendaFollowUpFromItem(id, { assigned_to_name: "Smoke Manager" });
+  ok("createPastorAgendaFollowUpFromItem ok", !!follow?.ok, follow?.error || "");
+  const followId = follow?.ok ? follow.data.id : null;
+  const entry = await api.addPastorAgendaFollowUpEntry(followId, { channel: "call", notes: "Smoke contact", status_to: "InProgress", score: 50 });
+  ok("addPastorAgendaFollowUpEntry ok", !!entry?.ok, entry?.error || "");
+  const resolved = await api.resolvePastorAgendaFollowUp(followId, "Smoke resolved", 100, { updated_by_name: "Smoke Manager" });
+  ok("resolvePastorAgendaFollowUp ok", !!resolved?.ok && resolved.data.status === "Overcome", resolved?.error || "");
+  const followList = await api.listPastorAgendaFollowUps();
+  ok("follow-up listed", !!followList?.ok && followList.data.some((f) => String(f.id) === String(followId)));
+  const followStats = await api.getPastorAgendaFollowUpStats();
+  ok("follow-up stats ok", !!followStats?.ok && typeof followStats.data.total === "number");
+  const queued = await api.enqueuePastorAgendaNotification({ agenda_item_id: id, event_type: "smoke", phone: "+258840000000", message: "Smoke" });
+  ok("enqueuePastorAgendaNotification ok", !!queued?.ok, queued?.error || "");
+
   const stats = await api.getPastorAgendaOverviewStats();
   ok("stats ok", !!stats?.ok && typeof stats.data.total === "number");
 }

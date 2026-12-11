@@ -67,8 +67,11 @@ import type {
   MinistryMaterial,
   Program,
   PastorAgendaException,
+  PastorAgendaFollowUp,
+  PastorAgendaFollowUpEntry,
   PastorAgendaHistoryEntry,
   PastorAgendaItem,
+  PastorAgendaNotificationQueueEntry,
   PastorAgendaParticipant,
   ProgramBudget,
   ProgramChecklist,
@@ -207,6 +210,9 @@ function storageKeyFor(key: EntityCollectionName): string {
   if (key === "pastor_agenda_participants") return `${STORAGE_PREFIX}pastor-agenda-participants`;
   if (key === "pastor_agenda_exceptions") return `${STORAGE_PREFIX}pastor-agenda-exceptions`;
   if (key === "pastor_agenda_history") return `${STORAGE_PREFIX}pastor-agenda-history`;
+  if (key === "pastor_agenda_followups") return `${STORAGE_PREFIX}pastor-agenda-followups`;
+  if (key === "pastor_agenda_followup_entries") return `${STORAGE_PREFIX}pastor-agenda-followup-entries`;
+  if (key === "pastor_agenda_notification_queue") return `${STORAGE_PREFIX}pastor-agenda-notification-queue`;
   if (key === "notifications") return `${STORAGE_PREFIX}notifications`;
   if (key === "notification_templates") return `${STORAGE_PREFIX}notification-templates`;
   if (key === "system_settings") return `${STORAGE_PREFIX}system-settings`;
@@ -399,6 +405,12 @@ export function createLocalStorageProvider(): DataProvider {
     createPersistedRepository<PastorAgendaException>("pastor_agenda_exceptions");
   const pastorAgendaHistory =
     createPersistedRepository<PastorAgendaHistoryEntry>("pastor_agenda_history");
+  const pastorAgendaFollowUps =
+    createPersistedRepository<PastorAgendaFollowUp>("pastor_agenda_followups");
+  const pastorAgendaFollowUpEntries =
+    createPersistedRepository<PastorAgendaFollowUpEntry>("pastor_agenda_followup_entries");
+  const pastorAgendaNotificationQueue =
+    createPersistedRepository<PastorAgendaNotificationQueueEntry>("pastor_agenda_notification_queue");
   const programSessions = createPersistedRepository<ProgramSession>("program_sessions");
   const programTeams = createPersistedRepository<ProgramTeam>("program_teams");
   const programParticipants =
@@ -515,6 +527,9 @@ export function createLocalStorageProvider(): DataProvider {
     pastor_agenda_participants: pastorAgendaParticipants as EntityRepository<unknown>,
     pastor_agenda_exceptions: pastorAgendaExceptions as EntityRepository<unknown>,
     pastor_agenda_history: pastorAgendaHistory as EntityRepository<unknown>,
+    pastor_agenda_followups: pastorAgendaFollowUps as EntityRepository<unknown>,
+    pastor_agenda_followup_entries: pastorAgendaFollowUpEntries as EntityRepository<unknown>,
+    pastor_agenda_notification_queue: pastorAgendaNotificationQueue as EntityRepository<unknown>,
     inventory_items: inventoryItems as EntityRepository<unknown>,
     inventory_movements: inventoryMovements as EntityRepository<unknown>,
     inventory_maintenance: inventoryMaintenance as EntityRepository<unknown>,
@@ -625,6 +640,9 @@ export function createLocalStorageProvider(): DataProvider {
     pastorAgendaParticipants,
     pastorAgendaExceptions,
     pastorAgendaHistory,
+    pastorAgendaFollowUps,
+    pastorAgendaFollowUpEntries,
+    pastorAgendaNotificationQueue,
     inventoryItems,
     inventoryMovements,
     inventoryMaintenance,

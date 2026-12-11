@@ -65,8 +65,11 @@ import type {
   MediaTechnician,
   Program,
   PastorAgendaException,
+  PastorAgendaFollowUp,
+  PastorAgendaFollowUpEntry,
   PastorAgendaHistoryEntry,
   PastorAgendaItem,
+  PastorAgendaNotificationQueueEntry,
   PastorAgendaParticipant,
   ProgramBudget,
   ProgramChecklist,
@@ -562,6 +565,9 @@ const COLLECTION_NAMES: EntityCollectionName[] = [
   "pastor_agenda_participants",
   "pastor_agenda_exceptions",
   "pastor_agenda_history",
+  "pastor_agenda_followups",
+  "pastor_agenda_followup_entries",
+  "pastor_agenda_notification_queue",
   "inventory_items",
   "inventory_movements",
   "inventory_maintenance",
@@ -974,6 +980,9 @@ function sanitizeCandidateRow(record: any): Record<string, unknown> {
   map.pastor_agenda_participants = createPilotRepository<PastorAgendaParticipant>({ list: pastorAgendaSb.listPastorAgendaParticipants, create: pastorAgendaSb.createPastorAgendaParticipant, update: pastorAgendaSb.updatePastorAgendaParticipant, remove: pastorAgendaSb.deletePastorAgendaParticipant }) as EntityRepository<unknown>;
   map.pastor_agenda_exceptions = createPilotRepository<PastorAgendaException>({ list: pastorAgendaSb.listPastorAgendaExceptions, create: pastorAgendaSb.createPastorAgendaException, remove: pastorAgendaSb.deletePastorAgendaException }) as EntityRepository<unknown>;
   map.pastor_agenda_history = createPilotRepository<PastorAgendaHistoryEntry>({ list: pastorAgendaSb.listPastorAgendaHistory, create: pastorAgendaSb.createPastorAgendaHistory }) as EntityRepository<unknown>;
+  map.pastor_agenda_followups = createPilotRepository<PastorAgendaFollowUp>({ list: pastorAgendaSb.listPastorAgendaFollowUps, create: pastorAgendaSb.createPastorAgendaFollowUp, update: pastorAgendaSb.updatePastorAgendaFollowUp, remove: pastorAgendaSb.deletePastorAgendaFollowUp }) as EntityRepository<unknown>;
+  map.pastor_agenda_followup_entries = createPilotRepository<PastorAgendaFollowUpEntry>({ list: pastorAgendaSb.listPastorAgendaFollowUpEntries, create: pastorAgendaSb.createPastorAgendaFollowUpEntry }) as EntityRepository<unknown>;
+  map.pastor_agenda_notification_queue = createPilotRepository<PastorAgendaNotificationQueueEntry>({ list: pastorAgendaSb.listPastorAgendaNotificationQueue, create: pastorAgendaSb.createPastorAgendaNotification, update: pastorAgendaSb.updatePastorAgendaNotification }) as EntityRepository<unknown>;
   map.media_technicians = createPilotRepository<MediaTechnician>({ list: mediaSb.listMediaTeamMembers, create: mediaSb.createMediaTeamMember, update: mediaSb.updateMediaTeamMember, remove: mediaSb.deleteMediaTeamMember }) as EntityRepository<unknown>;
   map.media_roles = createPilotRepository<MediaRole>({ list: mediaSb.listMediaRoles, create: mediaSb.createMediaRole, update: mediaSb.updateMediaRole, remove: mediaSb.deleteMediaRole }) as EntityRepository<unknown>;
   map.media_services = createPilotRepository<MediaService>({ list: mediaSb.listMediaServices, create: mediaSb.createMediaService, update: mediaSb.updateMediaService, remove: mediaSb.deleteMediaService }) as EntityRepository<unknown>;
@@ -1147,6 +1156,9 @@ function sanitizeCandidateRow(record: any): Record<string, unknown> {
     pastorAgendaParticipants: map.pastor_agenda_participants as EntityRepository<never>,
     pastorAgendaExceptions: map.pastor_agenda_exceptions as EntityRepository<never>,
     pastorAgendaHistory: map.pastor_agenda_history as EntityRepository<never>,
+    pastorAgendaFollowUps: map.pastor_agenda_followups as EntityRepository<never>,
+    pastorAgendaFollowUpEntries: map.pastor_agenda_followup_entries as EntityRepository<never>,
+    pastorAgendaNotificationQueue: map.pastor_agenda_notification_queue as EntityRepository<never>,
     inventoryItems: map.inventory_items as EntityRepository<InventoryItem>,
     inventoryMovements: map.inventory_movements as EntityRepository<InventoryMovement>,
     inventoryMaintenance: map.inventory_maintenance as EntityRepository<InventoryMaintenanceRecord>,

@@ -4113,6 +4113,8 @@ export interface PastorAgendaItem {
   target_church_name?: string | null;
   program_id?: EntityId | null;
   program_name?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
   include_group_cells?: boolean | null;
   expected_people?: number | null;
   recurrence_rule?: string | null;
@@ -4188,6 +4190,71 @@ export interface PastorAgendaHistoryEntry {
   actor_user_id?: EntityId | null;
   actor_name?: string | null;
   created_at?: IsoDate | IsoDateTime;
+}
+
+/** Outcome follow-up of an agenda item (owner: agenda manager). */
+export interface PastorAgendaFollowUp {
+  id: EntityId;
+  agenda_item_id?: EntityId | null;
+  church_id?: EntityId | null;
+  member_id?: EntityId | null;
+  person_name?: string | null;
+  phone?: string | null;
+  motive_category?: string | null;
+  expected_outcome?: string | null;
+  outcome_summary?: string | null;
+  checkpoint_date?: IsoDate | null;
+  next_check_at?: IsoDateTime | null;
+  status?: string | null;
+  progress_score?: number | null;
+  assigned_to_user_id?: EntityId | null;
+  assigned_to_name?: string | null;
+  last_contact_at?: IsoDateTime | null;
+  closed_at?: IsoDateTime | null;
+  notes?: string | null;
+  metadata?: Record<string, unknown> | null;
+  created_by?: EntityId | null;
+  created_by_name?: string | null;
+  updated_by?: EntityId | null;
+  updated_by_name?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+  updated_at?: IsoDate | IsoDateTime;
+}
+
+/** Timeline entry for a follow-up. */
+export interface PastorAgendaFollowUpEntry {
+  id: EntityId;
+  followup_id?: EntityId | null;
+  entry_date?: IsoDateTime | null;
+  channel?: string | null;
+  notes?: string | null;
+  status_from?: string | null;
+  status_to?: string | null;
+  score?: number | null;
+  author_id?: EntityId | null;
+  author_name?: string | null;
+  created_at?: IsoDate | IsoDateTime;
+}
+
+/** Audited WhatsApp/in-app notification queue entry. */
+export interface PastorAgendaNotificationQueueEntry {
+  id: EntityId;
+  agenda_item_id?: EntityId | null;
+  followup_id?: EntityId | null;
+  event_type?: string | null;
+  channel?: string | null;
+  recipient_user_id?: EntityId | null;
+  recipient_name?: string | null;
+  phone?: string | null;
+  message?: string | null;
+  payload?: Record<string, unknown> | null;
+  status?: string | null;
+  attempts?: number | null;
+  provider_message_id?: string | null;
+  error?: string | null;
+  sent_at?: IsoDateTime | null;
+  created_at?: IsoDate | IsoDateTime;
+  updated_at?: IsoDate | IsoDateTime;
 }
 
 /** Map of collection names used by repositories / adapters. */
@@ -4302,4 +4369,7 @@ export type EntityCollectionName =
   | "pastor_agenda_items"
   | "pastor_agenda_participants"
   | "pastor_agenda_exceptions"
-  | "pastor_agenda_history";
+  | "pastor_agenda_history"
+  | "pastor_agenda_followups"
+  | "pastor_agenda_followup_entries"
+  | "pastor_agenda_notification_queue";

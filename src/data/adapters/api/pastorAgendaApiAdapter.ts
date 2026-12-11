@@ -64,6 +64,23 @@ export const listPastorAgendaHistory = () => list("history");
 export const getPastorAgendaHistoryByItem = (itemId: EntityId) => list("history", { agenda_item_id: itemId });
 export const createPastorAgendaHistory = (p: PastorAgendaRecord) => create("history", p);
 
+export const listPastorAgendaFollowUps = () => list("followups");
+export const getPastorAgendaFollowUpById = async (id: EntityId) => result(await apiClient.get<PastorAgendaRecord | null>(`${ROOT}/followups/${id}`));
+export const createPastorAgendaFollowUp = (p: PastorAgendaRecord) => create("followups", p);
+export const updatePastorAgendaFollowUp = (id: EntityId, p: PastorAgendaRecord) => update("followups", id, p);
+export const deletePastorAgendaFollowUp = (id: EntityId) => remove("followups", id);
+export const getPastorAgendaFollowUpsByAgendaItem = (itemId: EntityId) => list("followups", { agenda_item_id: itemId });
+export const getPastorAgendaFollowUpsByStatus = (status: string) => list("followups", { status });
+export const getPastorAgendaFollowUpsByChurch = (churchId: EntityId) => list("followups", { church_id: churchId });
+
+export const listPastorAgendaFollowUpEntries = () => list("followup-entries");
+export const getPastorAgendaFollowUpEntriesByFollowUp = (followupId: EntityId) => list("followup-entries", { followup_id: followupId });
+export const createPastorAgendaFollowUpEntry = (p: PastorAgendaRecord) => create("followup-entries", p);
+
+export const listPastorAgendaNotificationQueue = () => list("notification-queue");
+export const createPastorAgendaNotification = (p: PastorAgendaRecord) => create("notification-queue", p);
+export const updatePastorAgendaNotification = (id: EntityId, p: PastorAgendaRecord) => update("notification-queue", id, p);
+
 export const getPastorAgendaOverviewStats = () => action("stats/overview");
 
 export function getPastorAgendaApiInfo() {

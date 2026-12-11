@@ -42,6 +42,8 @@
     exceptions: [],
     participants: [],
     history: [],
+    followups: [],
+    followupEntries: [],
     occurrences: [],
     stats: null,
     loading: false,
@@ -285,12 +287,16 @@
       call("listPastorAgendaParticipants"),
       call("listPastorAgendaHistory"),
       call("getPastorAgendaOverviewStats"),
+      call("listPastorAgendaFollowUps"),
+      call("listPastorAgendaFollowUpEntries"),
     ]);
     state.items = rows(results[0]);
     state.exceptions = rows(results[1]);
     state.participants = rows(results[2]);
     state.history = rows(results[3]);
     state.stats = results[4] && results[4].ok ? results[4].data : null;
+    state.followups = rows(results[5]);
+    state.followupEntries = rows(results[6]);
     if (!results[0].ok) state.error = results[0].error || t("Falha ao carregar a agenda.", "Failed to load the agenda.");
     var range = rangeBounds();
     var expanded = await call("expandPastorAgendaOccurrences", state.items, state.exceptions, range.start, range.end);
@@ -364,6 +370,8 @@
     var entries = [
       ["agenda", "bi-calendar3", t("Agenda", "Agenda")],
       ["approvals", "bi-check2-square", t("Aprovações", "Approvals")],
+      ["followups", "bi-arrow-repeat", t("Acompanhamentos", "Follow-ups")],
+      ["reports", "bi-bar-chart-line", t("Relatórios", "Reports")],
       ["history", "bi-clock-history", t("Histórico", "History")],
     ];
     return (
@@ -570,6 +578,10 @@
       body = decided.length
         ? decided.map(function (item) { return itemCard(item, null); }).join("")
         : '<div class="pa-empty"><i class="bi bi-clock-history"></i><p>' + t("Ainda sem decisões registadas.", "No decisions recorded yet.") + "</p></div>";
+    } else if (state.view === "followups") {
+      body = renderFollowUpsView();
+    } else if (state.view === "reports") {
+      body = renderAgendaReports();
     } else if (state.mode === "month") {
       body = monthGrid();
     } else {
@@ -990,6 +1002,7 @@
                   .join("") + "</select></label>" +
               '<div id="pa-visitor-fields" class="pa-span-2 pa-form-grid" hidden>' +
                 '<label class="pa-field pa-span-2"><span>' + t("Nome do visitante", "Visitor name") + '</span><input id="pa-visitor-name" maxlength="160"></label>' +
+                '<label class="pa-field pa-span-2"><span>' + t("Telefone de contacto", "Contact phone") + '</span><input id="pa-contact-phone" type="tel" maxlength="40" placeholder="+258..."></label>' +
                 '<label class="pa-field pa-span-2"><span>' + t("Visitante de", "Visitor from") + '</span><select id="pa-visitor-from">' +
                   [["other_church", t("Outra igreja", "Another church")], ["street", t("Rua / Evangelismo", "Street / Evangelism")], ["invited", t("Convidado por membro", "Invited by a member")], ["online", t("Online", "Online")], ["other", t("Outro", "Other")]]
                     .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; })
@@ -1062,6 +1075,8 @@
       var visitorFrom = document.getElementById("pa-visitor-from");
       if (visitorName && item.audience_kind === "visitor") visitorName.value = item.member_name || "";
       if (visitorFrom && item.metadata && item.metadata.visitor_from) visitorFrom.value = String(item.metadata.visitor_from);
+      var contactPhone = document.getElementById("pa-contact-phone");
+      if (contactPhone && item.contact_phone) contactPhone.value = item.contact_phone;
     }
   }
 
@@ -1127,6 +1142,13 @@
       audience_kind: isVisitor ? "visitor" : memberId ? "member" : "other",
       member_id: memberId || null,
       member_name: isVisitor ? visitorName || null : memberSearchText || null,
+      contact_name: isVisitor ? visitorName || null : memberSearchText || null,
+      contact_phone: isVisitor
+        ? (document.getElementById("pa-contact-phone") || {}).value || null
+        : (function () {
+            var record = memberId ? allMemberRows().find(function (m) { return String(m.id) === String(memberId); }) : null;
+            return (record && (record.phone || record.telefone || record.whatsapp)) || null;
+          })(),
       cell_id: cellId || null,
       cell_name: selectedLabel("pa-cell", cellId) || null,
       cell_group_id: groupId || null,
@@ -1169,6 +1191,21 @@
     if (!result.ok) {
       toast(result.error || t("Não foi possível guardar.", "Could not save."), "danger");
       return;
+    }
+    var saved = Object.assign({}, payload, result.data || {});
+    if (!id) {
+      var pastor = pastorUser();
+      if (pastor) {
+        void dispatchWhatsApp(
+          { name: pastor.name || pastor.full_name, phone: userPhone(pastor), user_id: pastor.id },
+          "agenda_created",
+          t("🗓️ *Novo compromisso no Gabinete Pastoral*", "🗓️ *New appointment in the Pastoral Office*") + "\n\n" +
+            agendaItemSummary(saved) + "\n\n" +
+            "👤 " + t("Solicitado por: ", "Requested by: ") + (payload.requested_by_name || "") + "\n" +
+            "🔗 portal.embaixadadecristo.org",
+          saved,
+        );
+      }
     }
     notify("pastor_agenda_submitted", {
       title: payload.title,
@@ -1271,6 +1308,30 @@
         closeDialog();
         if (!result.ok) return toast(result.error || "Erro", "danger");
         notify("pastor_agenda_approved", { item_id: id, title: item.title });
+        var approved = Object.assign({}, item, result.data || {});
+        var requester = requesterUser(approved);
+        if (requester) {
+          void dispatchWhatsApp(
+            { name: requester.name || requester.full_name, phone: userPhone(requester), user_id: requester.id },
+            "agenda_approved",
+            "✅ *" + t("Compromisso aprovado", "Appointment approved") + "*\n\n" +
+              agendaItemSummary(approved) + "\n\n" +
+              "📝 " + t("Nota do Pastor: ", "Pastor's note: ") + (values.note || "—"),
+            approved,
+          );
+        }
+        var person = involvedPerson(approved);
+        if (person.phone) {
+          void dispatchWhatsApp(
+            { name: person.name, phone: person.phone },
+            "agenda_confirmed",
+            t("Olá ", "Hello ") + (person.name || "") + ",\n\n" +
+              t("O seu encontro com o Pastor foi confirmado.", "Your meeting with the Pastor is confirmed.") + "\n\n" +
+              agendaItemSummary(approved) + "\n\n" +
+              t("Por favor chegue a horas. Deus abençoe!", "Please arrive on time. God bless!"),
+            approved,
+          );
+        }
         toast(t("Compromisso aprovado.", "Item approved."));
         await renderPastorAgenda(state.view);
       },
@@ -1292,10 +1353,25 @@
       onConfirm: async function () {
         var values = dialogValues();
         if (!values.date) return toast(t("Escolha uma data.", "Choose a date."), "danger");
-        var result = await call("proposePastorAgendaReschedule", id, dialogStart(), dialogEnd(), values.note, Object.assign(actorPayload(), { proposed_by: userId(), proposed_by_name: userName() }));
+        var proposedStart = dialogStart();
+        var proposedEnd = dialogEnd();
+        var result = await call("proposePastorAgendaReschedule", id, proposedStart, proposedEnd, values.note, Object.assign(actorPayload(), { proposed_by: userId(), proposed_by_name: userName() }));
         closeDialog();
         if (!result.ok) return toast(result.error || "Erro", "danger");
-        notify("pastor_agenda_rescheduled", { item_id: id, title: item.title, proposed_start_at: dialogStart() });
+        notify("pastor_agenda_rescheduled", { item_id: id, title: item.title, proposed_start_at: proposedStart });
+        var proposedItem = Object.assign({}, item, result.data || {});
+        var proposeRequester = requesterUser(proposedItem);
+        if (proposeRequester) {
+          void dispatchWhatsApp(
+            { name: proposeRequester.name || proposeRequester.full_name, phone: userPhone(proposeRequester), user_id: proposeRequester.id },
+            "agenda_rescheduled",
+            "🔁 *" + t("O Pastor propôs outro horário", "The Pastor proposed another time") + "*\n\n" +
+              agendaItemSummary(proposedItem) + "\n\n" +
+              "🕒 " + t("Novo horário: ", "New time: ") + fmtDate(proposedStart) + " " + fmtTime(proposedStart) + "\n" +
+              "📝 " + (values.note || "—"),
+            proposedItem,
+          );
+        }
         toast(t("Proposta enviada.", "Proposal sent."));
         await renderPastorAgenda(state.view);
       },
@@ -1318,6 +1394,18 @@
         closeDialog();
         if (!result.ok) return toast(result.error || "Erro", "danger");
         notify("pastor_agenda_rejected", { item_id: id, title: item.title, note: values.note });
+        var rejectedItem = Object.assign({}, item, result.data || {});
+        var rejectRequester = requesterUser(rejectedItem);
+        if (rejectRequester) {
+          void dispatchWhatsApp(
+            { name: rejectRequester.name || rejectRequester.full_name, phone: userPhone(rejectRequester), user_id: rejectRequester.id },
+            "agenda_rejected",
+            "❌ *" + t("Compromisso rejeitado", "Appointment rejected") + "*\n\n" +
+              agendaItemSummary(rejectedItem) + "\n\n" +
+              "📝 " + t("Motivo: ", "Reason: ") + (values.note || "—"),
+            rejectedItem,
+          );
+        }
         toast(t("Compromisso rejeitado.", "Item rejected."));
         await renderPastorAgenda(state.view);
       },
@@ -1383,8 +1471,16 @@
   async function pastorAgendaComplete(id) {
     var result = await call("completePastorAgendaItem", id, actorPayload());
     if (!result.ok) return toast(result.error || "Erro", "danger");
-    toast(t("Compromisso concluído.", "Item completed."));
+    var follow = await call("createPastorAgendaFollowUpFromItem", id, {
+      assigned_to_user_id: userId(),
+      assigned_to_name: userName(),
+      created_by: userId(),
+      created_by_name: userName(),
+    });
+    notify("pastor_agenda_completed", { item_id: id });
+    toast(t("Compromisso concluído. Acompanhamento criado.", "Item completed. Follow-up created."));
     await renderPastorAgenda(state.view);
+    if (follow && follow.ok && follow.data) openPastorAgendaFollowUp(follow.data.id);
   }
 
   // -------------------------------------------------------------------------
@@ -1462,17 +1558,45 @@
       return;
     }
     var exceptionsRes = await call("listPastorAgendaExceptions");
+    var items = rows(itemsRes);
+    var exceptions = rows(exceptionsRes);
     var bounds = todayBounds();
     var occurrences = asArray(
-      await call("expandPastorAgendaOccurrences", rows(itemsRes), rows(exceptionsRes), bounds.start, bounds.end),
-    ).sort(function (a, b) {
+      await call("expandPastorAgendaOccurrences", items, exceptions, bounds.start, bounds.end),
+    );
+    var label = "";
+    if (!occurrences.length) {
+      // Nothing today: show the next upcoming appointments instead of a bare zero.
+      var weekEnd = new Date();
+      weekEnd.setDate(weekEnd.getDate() + 7);
+      occurrences = asArray(
+        await call("expandPastorAgendaOccurrences", items, exceptions, new Date().toISOString(), weekEnd.toISOString()),
+      ).slice(0, 3);
+      label = t("Próximos compromissos", "Upcoming appointments");
+    }
+    occurrences = occurrences.sort(function (a, b) {
       return String(a.occurrence_start_at).localeCompare(String(b.occurrence_start_at));
     });
+
+    var overdue = 0;
+    var overdueRes = await call("getOverduePastorAgendaFollowUps");
+    if (overdueRes && overdueRes.ok && Array.isArray(overdueRes.data)) overdue = overdueRes.data.length;
+
+    var html = "";
+    if (overdue) {
+      html +=
+        '<div class="alert alert-warning py-1 px-2 mb-2 d-flex justify-content-between align-items-center" style="font-size:.8rem">' +
+          '<span><i class="bi bi-exclamation-triangle me-1"></i>' + overdue + " " + t("acompanhamento(s) em atraso", "overdue follow-up(s)") + "</span>" +
+          '<button type="button" class="btn btn-sm btn-outline-warning py-0" onclick="window.setRoute(\'pastorAgenda\'); setTimeout(function(){ window.renderPastorAgenda(\'followups\'); }, 60);">' + t("Ver", "View") + "</button>" +
+        "</div>";
+    }
     if (!occurrences.length) {
-      host.innerHTML = '<span class="text-secondary"><i class="bi bi-calendar-check me-1"></i>' + t("Sem compromissos agendados para hoje.", "No appointments scheduled for today.") + "</span>";
+      html += '<span class="text-secondary"><i class="bi bi-calendar-check me-1"></i>' + t("Sem compromissos agendados para hoje.", "No appointments scheduled for today.") + "</span>";
+      host.innerHTML = html;
       return;
     }
-    host.innerHTML = occurrences
+    if (label) html += '<div class="pa-hint mb-1">' + label + "</div>";
+    html += occurrences
       .map(function (occurrence) {
         var item = occurrence.item || {};
         var time = item.all_day ? t("Dia inteiro", "All day") : fmtTime(occurrence.occurrence_start_at);
@@ -1490,11 +1614,542 @@
         );
       })
       .join("");
+    host.innerHTML = html;
   }
 
   // -------------------------------------------------------------------------
-  // Styles
+  // Follow-up of outcomes
   // -------------------------------------------------------------------------
+
+  var FOLLOWUP_STATUS_LABELS = {
+    Pending: { pt: "Pendente", en: "Pending" },
+    Contacted: { pt: "Contactado", en: "Contacted" },
+    InProgress: { pt: "Em progresso", en: "In progress" },
+    Overcome: { pt: "Resolvido", en: "Overcome" },
+    NoChange: { pt: "Sem alteração", en: "No change" },
+    NeedsEscalation: { pt: "Precisa escalar", en: "Needs escalation" },
+    Closed: { pt: "Fechado", en: "Closed" },
+  };
+  var MOTIVE_LABELS = {
+    couple: { pt: "Casal", en: "Couple" },
+    business: { pt: "Negócio", en: "Business" },
+    health: { pt: "Saúde", en: "Health" },
+    spiritual_growth: { pt: "Crescimento espiritual", en: "Spiritual growth" },
+    cell_growth: { pt: "Crescimento da célula", en: "Cell growth" },
+    leadership: { pt: "Liderança", en: "Leadership" },
+    counseling: { pt: "Aconselhamento", en: "Counseling" },
+    other: { pt: "Outro", en: "Other" },
+  };
+  var followUpFilter = "active";
+
+  function followupStatusLabel(status) {
+    var entry = FOLLOWUP_STATUS_LABELS[status] || FOLLOWUP_STATUS_LABELS.Pending;
+    return isPt() ? entry.pt : entry.en;
+  }
+  function followupStatusClass(status) {
+    if (status === "Overcome") return "badge-approved";
+    if (status === "NeedsEscalation") return "badge-rejected";
+    if (status === "InProgress" || status === "Contacted") return "badge-proposed";
+    if (status === "Closed" || status === "NoChange") return "badge-cancelled";
+    return "badge-pending";
+  }
+  function motiveLabel(motive) {
+    var entry = MOTIVE_LABELS[motive] || MOTIVE_LABELS.other;
+    return isPt() ? entry.pt : entry.en;
+  }
+  function isFollowUpTerminal(f) {
+    return ["Overcome", "Closed", "NoChange"].indexOf(String(f.status || "")) >= 0;
+  }
+  function isFollowUpOverdue(f) {
+    var due = f.next_check_at ? new Date(f.next_check_at).getTime() : NaN;
+    return isFinite(due) && due < Date.now() && !isFollowUpTerminal(f);
+  }
+  function followupItem(f) {
+    return itemById(f.agenda_item_id);
+  }
+  function setFollowUpFilter(filter) {
+    followUpFilter = filter;
+    renderPastorAgenda("followups");
+  }
+  function renderFollowUpsView() {
+    var rowsAll = state.followups || [];
+    var overdue = rowsAll.filter(isFollowUpOverdue);
+    var active = rowsAll.filter(function (f) { return !isFollowUpTerminal(f); });
+    var resolved = rowsAll.filter(function (f) { return f.status === "Overcome"; });
+    var list = rowsAll;
+    if (followUpFilter === "active") list = active;
+    else if (followUpFilter === "overdue") list = overdue;
+    else if (followUpFilter === "resolved") list = resolved;
+    list = list.slice().sort(function (a, b) {
+      return String(a.next_check_at || "").localeCompare(String(b.next_check_at || ""));
+    });
+    var chips = [
+      ["active", t("Em curso", "Active"), active.length],
+      ["overdue", t("Em atraso", "Overdue"), overdue.length],
+      ["resolved", t("Resolvidos", "Resolved"), resolved.length],
+      ["all", t("Todos", "All"), rowsAll.length],
+    ];
+    return (
+      '<div class="pa-followup-summary">' +
+        kpi(t("Acompanhamentos", "Follow-ups"), rowsAll.length, "bi-arrow-repeat", "info") +
+        kpi(t("Em curso", "Active"), active.length, "bi-hourglass-split", "warn") +
+        kpi(t("Em atraso", "Overdue"), overdue.length, "bi-exclamation-triangle", "warn") +
+        kpi(t("Resolvidos", "Resolved"), resolved.length, "bi-check2-circle", "good") +
+      "</div>" +
+      '<div class="pa-chips">' +
+        chips.map(function (chip) {
+          return '<button type="button" class="pa-chip ' + (followUpFilter === chip[0] ? "active" : "") + '" onclick="window.setPastorAgendaFollowUpFilter(\'' + chip[0] + '\')">' + chip[1] + " (" + chip[2] + ")</button>";
+        }).join("") +
+      "</div>" +
+      (list.length
+        ? '<div class="pa-day-grid">' + list.map(followUpCard).join("") + "</div>"
+        : '<div class="pa-empty"><i class="bi bi-arrow-repeat"></i><p>' + t("Sem acompanhamentos neste filtro.", "No follow-ups in this filter.") + "</p></div>")
+    );
+  }
+  function followUpCard(f) {
+    var item = followupItem(f) || {};
+    var overdue = isFollowUpOverdue(f);
+    var score = Math.max(0, Math.min(100, Number(f.progress_score || 0)));
+    return (
+      '<article class="pa-card pa-followup-card">' +
+        '<div class="pa-card-time"><span class="pa-card-hour">' + escapeHtml(f.next_check_at ? fmtDate(f.next_check_at).split(" ").slice(0, 3).join(" ") : "—") + "</span>" +
+          (f.next_check_at ? '<span class="pa-card-end">' + escapeHtml(fmtTime(f.next_check_at)) + "</span>" : "") +
+          (overdue ? '<span class="pa-countdown" style="background:var(--pa-danger-soft);color:var(--pa-danger)">' + t("Em atraso", "Overdue") + "</span>" : "") +
+        "</div>" +
+        '<div class="pa-card-body">' +
+          '<div class="pa-card-title"><i class="bi bi-person me-1"></i>' + escapeHtml(f.person_name || item.member_name || item.title || "—") + "</div>" +
+          '<div class="pa-card-meta">' +
+            '<span class="pa-badge ' + followupStatusClass(f.status) + '">' + escapeHtml(followupStatusLabel(f.status)) + "</span>" +
+            '<span class="pa-meta"><i class="bi bi-tag me-1"></i>' + escapeHtml(motiveLabel(f.motive_category)) + "</span>" +
+            (item.title ? '<span class="pa-meta"><i class="bi bi-calendar-event me-1"></i>' + escapeHtml(item.title) + "</span>" : "") +
+          "</div>" +
+          (f.expected_outcome ? '<div class="pa-note"><i class="bi bi-bullseye me-1"></i>' + escapeHtml(f.expected_outcome) + "</div>" : "") +
+          '<div class="pa-progress" title="' + score + '%"><span style="width:' + score + '%"></span></div>' +
+          '<div class="pa-card-actions">' +
+            actionButton(t("Abrir", "Open"), "bi-eye", "window.openPastorAgendaFollowUp('" + f.id + "')", "primary") +
+            actionButton(t("Registar contacto", "Log contact"), "bi-telephone", "window.pastorAgendaFollowUpEntry('" + f.id + "')", "ghost") +
+          "</div>" +
+        "</div>" +
+      "</article>"
+    );
+  }
+  function openPastorAgendaFollowUp(id) {
+    var f = (state.followups || []).find(function (row) { return String(row.id) === String(id); });
+    if (!f) return;
+    var item = followupItem(f) || {};
+    var entries = (state.followupEntries || []).filter(function (e) { return String(e.followup_id) === String(id); });
+    var actions = [];
+    if (!isFollowUpTerminal(f)) {
+      actions.push(actionButton(t("Registar contacto", "Log contact"), "bi-telephone", "window.pastorAgendaFollowUpEntry('" + id + "')", "primary"));
+      actions.push(actionButton(t("Marcar resolvido", "Mark resolved"), "bi-check2-circle", "window.pastorAgendaResolveFollowUp('" + id + "')", "ghost"));
+      actions.push(actionButton(t("Escalar", "Escalate"), "bi-exclamation-triangle", "window.pastorAgendaEscalateFollowUp('" + id + "')", "danger"));
+      actions.push(actionButton(t("Fechar", "Close"), "bi-x-circle", "window.pastorAgendaCloseFollowUp('" + id + "')", "ghost"));
+    } else {
+      actions.push(actionButton(t("Reabrir", "Reopen"), "bi-arrow-counterclockwise", "window.pastorAgendaReopenFollowUp('" + id + "')", "ghost"));
+    }
+    var details = [
+      [t("Pessoa", "Person"), f.person_name || "—"],
+      [t("Telefone", "Phone"), f.phone || "—"],
+      [t("Motivo", "Motive"), motiveLabel(f.motive_category)],
+      [t("Resultado esperado", "Expected outcome"), f.expected_outcome || "—"],
+      [t("Próxima verificação", "Next check"), f.next_check_at ? fmtDate(f.next_check_at) + " " + fmtTime(f.next_check_at) : "—"],
+      [t("Responsável", "Owner"), f.assigned_to_name || "—"],
+      [t("Último contacto", "Last contact"), f.last_contact_at ? fmtDate(f.last_contact_at) + " " + fmtTime(f.last_contact_at) : "—"],
+      [t("Resultado", "Outcome"), f.outcome_summary || "—"],
+      [t("Notas", "Notes"), f.notes || "—"],
+      [t("Compromisso", "Agenda item"), item.title || "—"],
+    ];
+    var drawer =
+      '<div class="pa-drawer-backdrop pa-followup-drawer-backdrop" onclick="window.closePastorAgendaFollowUp(event)">' +
+        '<aside class="pa-drawer" onclick="event.stopPropagation()">' +
+          '<div class="pa-drawer-head"><div>' +
+            '<div class="pa-drawer-kicker">' + t("Acompanhamento", "Follow-up") + "</div>" +
+            '<h2 class="pa-drawer-title">' + escapeHtml(f.person_name || "—") + "</h2></div>" +
+            '<button type="button" class="pa-close" onclick="window.closePastorAgendaFollowUp()"><i class="bi bi-x-lg"></i></button></div>' +
+          '<div class="pa-drawer-status"><span class="pa-badge ' + followupStatusClass(f.status) + '">' + escapeHtml(followupStatusLabel(f.status)) + "</span> " +
+            '<span class="pa-muted small">' + t("Progresso", "Progress") + ": " + Number(f.progress_score || 0) + "%</span></div>" +
+          '<dl class="pa-detail-list">' +
+            details.map(function (row) { return "<div><dt>" + escapeHtml(row[0]) + "</dt><dd>" + escapeHtml(row[1]) + "</dd></div>"; }).join("") +
+          "</dl>" +
+          '<h3 class="pa-section-title">' + t("Contactos", "Contacts") + "</h3>" +
+          (entries.length
+            ? '<ul class="pa-timeline">' + entries.map(function (e) {
+                return "<li><span class=\"pa-timeline-dot\"></span><div><strong>" + escapeHtml(e.channel || "") + "</strong> <span class=\"pa-muted\">" + escapeHtml(fmtDate(e.entry_date) + " " + fmtTime(e.entry_date)) + "</span>" +
+                  (e.status_to ? " · " + escapeHtml(followupStatusLabel(e.status_to)) : "") +
+                  (e.notes ? "<div>" + escapeHtml(e.notes) + "</div>" : "") + "</div></li>";
+              }).join("") + "</ul>"
+            : '<p class="pa-muted small">' + t("Sem contactos registados.", "No contacts logged.") + "</p>") +
+          '<div class="pa-drawer-actions">' + actions.join("") + "</div>" +
+        "</aside>" +
+      "</div>";
+    var existing = document.querySelector(".pa-followup-drawer-backdrop");
+    if (existing) existing.remove();
+    document.body.insertAdjacentHTML("beforeend", drawer);
+  }
+  function closePastorAgendaFollowUp(event) {
+    if (event && event.target !== event.currentTarget) return;
+    var el = document.querySelector(".pa-followup-drawer-backdrop");
+    if (el) el.remove();
+  }
+  function followUpDialog(title, html, onConfirm, confirmLabel, tone) {
+    var existing = document.getElementById("paFollowUpDialog");
+    if (existing) existing.remove();
+    document.body.insertAdjacentHTML("beforeend",
+      '<div class="pa-modal-backdrop" id="paFollowUpDialog" onclick="if(event.target===this)this.remove()">' +
+        '<div class="pa-modal pa-modal-sm" onclick="event.stopPropagation()">' +
+          '<div class="pa-modal-head"><h2>' + escapeHtml(title) + '</h2><button type="button" class="pa-close" onclick="document.getElementById(\'paFollowUpDialog\').remove()"><i class="bi bi-x-lg"></i></button></div>' +
+          '<div class="pa-dialog-body">' + html + "</div>" +
+          '<div class="pa-modal-actions"><button type="button" class="pa-action ghost" onclick="document.getElementById(\'paFollowUpDialog\').remove()">' + t("Cancelar", "Cancel") + "</button>" +
+          '<button type="button" class="pa-action ' + (tone || "primary") + '" id="pa-followup-confirm">' + escapeHtml(confirmLabel) + "</button></div>" +
+        "</div></div>");
+    document.getElementById("pa-followup-confirm").onclick = onConfirm;
+  }
+  function pastorAgendaFollowUpEntry(id) {
+    var statusOptions = Object.keys(FOLLOWUP_STATUS_LABELS).map(function (key) {
+      return '<option value="' + key + '">' + escapeHtml(followupStatusLabel(key)) + "</option>";
+    }).join("");
+    followUpDialog(
+      t("Registar contacto", "Log contact"),
+      '<label class="pa-field"><span>' + t("Canal", "Channel") + '</span><select id="paf-channel">' +
+        [["call", t("Telefone", "Call")], ["whatsapp", "WhatsApp"], ["visit", t("Visita", "Visit")], ["in_person", t("Presencial", "In person")]]
+          .map(function (c) { return '<option value="' + c[0] + '">' + c[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pa-field"><span>' + t("Novo estado", "New status") + '</span><select id="paf-status">' + statusOptions + "</select></label>" +
+      '<label class="pa-field"><span>' + t("Progresso (0-100)", "Progress (0-100)") + '</span><input type="number" id="paf-score" min="0" max="100" value="50"></label>' +
+      '<label class="pa-field pa-span-2"><span>' + t("Notas", "Notes") + '</span><textarea id="paf-notes" rows="3" maxlength="1000"></textarea></label>',
+      async function () {
+        var result = await call("addPastorAgendaFollowUpEntry", id, {
+          channel: (document.getElementById("paf-channel") || {}).value || "in_person",
+          status_to: (document.getElementById("paf-status") || {}).value || "InProgress",
+          score: Number((document.getElementById("paf-score") || {}).value || 0),
+          notes: (document.getElementById("paf-notes") || {}).value || "",
+          author_id: userId(),
+          author_name: userName(),
+        });
+        document.getElementById("paFollowUpDialog")?.remove();
+        if (!result.ok) return toast(result.error || "Erro", "danger");
+        toast(t("Contacto registado.", "Contact logged."));
+        await renderPastorAgenda("followups");
+        openPastorAgendaFollowUp(id);
+      },
+      t("Guardar", "Save"),
+    );
+  }
+  function pastorAgendaResolveFollowUp(id) {
+    followUpDialog(
+      t("Marcar como resolvido", "Mark as resolved"),
+      '<label class="pa-field pa-span-2"><span>' + t("Resultado", "Outcome") + '</span><textarea id="paf-outcome" rows="3" maxlength="1000"></textarea></label>' +
+      '<label class="pa-field"><span>' + t("Progresso final", "Final progress") + '</span><input type="number" id="paf-final-score" min="0" max="100" value="100"></label>',
+      async function () {
+        var result = await call("resolvePastorAgendaFollowUp", id,
+          (document.getElementById("paf-outcome") || {}).value || "",
+          Number((document.getElementById("paf-final-score") || {}).value || 100),
+          actorPayload());
+        document.getElementById("paFollowUpDialog")?.remove();
+        if (!result.ok) return toast(result.error || "Erro", "danger");
+        toast(t("Acompanhamento resolvido.", "Follow-up resolved."));
+        await renderPastorAgenda("followups");
+        openPastorAgendaFollowUp(id);
+      },
+      t("Marcar resolvido", "Mark resolved"),
+    );
+  }
+  function pastorAgendaEscalateFollowUp(id) {
+    followUpDialog(
+      t("Escalar acompanhamento", "Escalate follow-up"),
+      '<label class="pa-field pa-span-2"><span>' + t("Motivo", "Reason") + '</span><textarea id="paf-escalate-note" rows="3" maxlength="1000"></textarea></label>',
+      async function () {
+        var result = await call("escalatePastorAgendaFollowUp", id,
+          (document.getElementById("paf-escalate-note") || {}).value || "", actorPayload());
+        document.getElementById("paFollowUpDialog")?.remove();
+        if (!result.ok) return toast(result.error || "Erro", "danger");
+        toast(t("Acompanhamento escalado.", "Follow-up escalated."));
+        await renderPastorAgenda("followups");
+        openPastorAgendaFollowUp(id);
+      },
+      t("Escalar", "Escalate"),
+      "danger",
+    );
+  }
+  function pastorAgendaCloseFollowUp(id) {
+    followUpDialog(
+      t("Fechar acompanhamento", "Close follow-up"),
+      '<label class="pa-field pa-span-2"><span>' + t("Nota", "Note") + '</span><textarea id="paf-close-note" rows="3" maxlength="1000"></textarea></label>',
+      async function () {
+        var result = await call("closePastorAgendaFollowUp", id,
+          (document.getElementById("paf-close-note") || {}).value || "", actorPayload());
+        document.getElementById("paFollowUpDialog")?.remove();
+        if (!result.ok) return toast(result.error || "Erro", "danger");
+        toast(t("Acompanhamento fechado.", "Follow-up closed."));
+        await renderPastorAgenda("followups");
+        openPastorAgendaFollowUp(id);
+      },
+      t("Fechar", "Close"),
+    );
+  }
+  async function pastorAgendaReopenFollowUp(id) {
+    var result = await call("reopenPastorAgendaFollowUp", id, actorPayload());
+    if (!result.ok) return toast(result.error || "Erro", "danger");
+    toast(t("Acompanhamento reaberto.", "Follow-up reopened."));
+    await renderPastorAgenda("followups");
+    openPastorAgendaFollowUp(id);
+  }
+
+  // -------------------------------------------------------------------------
+  // Reports
+  // -------------------------------------------------------------------------
+
+  var reportFilters = { range: "30", church: "", type: "", origin: "", status: "" };
+
+  function setAgendaReportFilter(key, value) {
+    reportFilters[key] = value;
+    renderPastorAgenda("reports");
+  }
+  function agendaReportRange() {
+    if (reportFilters.range === "all") return { from: -Infinity, to: Infinity };
+    var days = Number(reportFilters.range || 30);
+    return { from: Date.now() - days * 86400000, to: Date.now() + 86400000 };
+  }
+  function originLabel(kind) {
+    var map = {
+      member: { pt: "Membro da Igreja", en: "Church member" },
+      visitor: { pt: "Visitante / Fora da Igreja", en: "Visitor / outside" },
+      cell: { pt: "Célula", en: "Cell" },
+      cell_group: { pt: "Grupo de Células", en: "Cell group" },
+      church: { pt: "Igreja", en: "Church" },
+      group: { pt: "Grupo / Equipa", en: "Group / team" },
+      other: { pt: "Outro", en: "Other" },
+    };
+    var entry = map[kind] || map.other;
+    return isPt() ? entry.pt : entry.en;
+  }
+  function agendaReportItems() {
+    var range = agendaReportRange();
+    return (state.items || []).filter(function (item) {
+      var start = new Date(item.start_at || 0).getTime();
+      if (!(start >= range.from && start <= range.to)) return false;
+      if (reportFilters.church && String(item.church_id || "") !== String(reportFilters.church)) return false;
+      if (reportFilters.type && String(item.item_type || "") !== String(reportFilters.type)) return false;
+      if (reportFilters.origin && String(item.audience_kind || "") !== String(reportFilters.origin)) return false;
+      if (reportFilters.status && String(item.status || "") !== String(reportFilters.status)) return false;
+      return true;
+    });
+  }
+  function countBy(list, keyFn) {
+    var out = {};
+    list.forEach(function (row) {
+      var key = keyFn(row) || "—";
+      out[key] = (out[key] || 0) + 1;
+    });
+    return out;
+  }
+  function reportTable(headers, rows) {
+    return '<div class="table-responsive"><table class="table table-sm align-middle pa-report-table"><thead><tr>' +
+      headers.map(function (h) { return "<th>" + escapeHtml(h) + "</th>"; }).join("") +
+      "</tr></thead><tbody>" +
+      (rows.length
+        ? rows.map(function (row) { return "<tr>" + row.map(function (cell) { return "<td>" + escapeHtml(cell) + "</td>"; }).join("") + "</tr>"; }).join("")
+        : '<tr><td colspan="' + headers.length + '" class="pa-muted">' + t("Sem dados.", "No data.") + "</td></tr>") +
+      "</tbody></table></div>";
+  }
+  function renderAgendaReports() {
+    var items = agendaReportItems();
+    var itemIds = {};
+    items.forEach(function (i) { itemIds[String(i.id)] = true; });
+    var followups = (state.followups || []).filter(function (f) { return itemIds[String(f.agenda_item_id)]; });
+    var resolved = followups.filter(function (f) { return f.status === "Overcome"; });
+    var byType = countBy(items, function (i) { return typeLabel(i.item_type); });
+    var byOrigin = countBy(items, function (i) { return originLabel(i.audience_kind); });
+    var byChurch = countBy(items, function (i) { return i.church_name || i.church_id || "—"; });
+    var byStatus = countBy(items, function (i) { return statusLabel(i.status); });
+    var byMotive = countBy(followups, function (f) { return motiveLabel(f.motive_category); });
+    var churchOptions = ((window.state && window.state.churches) || []).slice(0, 300);
+    var typeOptions = Object.keys(TYPE_LABELS);
+    var originOptions = ["member", "visitor", "cell", "cell_group", "church", "group", "other"];
+    var statusOptions = ["Pending", "Approved", "Reschedule Proposed", "Rejected", "Cancelled", "Completed"];
+    var select = function (id, label, options, current) {
+      return '<label class="pa-field"><span>' + escapeHtml(label) + '</span><select onchange="window.setAgendaReportFilter(\'' + id + '\', this.value)">' +
+        '<option value="">' + t("Todos", "All") + "</option>" +
+        options.map(function (option) {
+          var value = option[0];
+          var text = option[1];
+          return '<option value="' + escapeAttr(value) + '"' + (String(current) === String(value) ? " selected" : "") + ">" + escapeHtml(text) + "</option>";
+        }).join("") + "</select></label>";
+    };
+    return (
+      '<div class="pa-report-filters">' +
+        '<label class="pa-field"><span>' + t("Período", "Period") + '</span><select onchange="window.setAgendaReportFilter(\'range\', this.value)">' +
+          [["30", t("Últimos 30 dias", "Last 30 days")], ["90", t("Últimos 90 dias", "Last 90 days")], ["365", t("Último ano", "Last year")], ["all", t("Tudo", "All")]]
+            .map(function (o) { return '<option value="' + o[0] + '"' + (reportFilters.range === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
+        "</select></label>" +
+        select("church", t("Igreja", "Church"), churchOptions.map(function (c) { return [c.id, c.church_name || c.name || c.id]; }), reportFilters.church) +
+        select("type", t("Tipo", "Type"), typeOptions.map(function (key) { return [key, typeLabel(key)]; }), reportFilters.type) +
+        select("origin", t("Origem", "Origin"), originOptions.map(function (key) { return [key, originLabel(key)]; }), reportFilters.origin) +
+        select("status", t("Estado", "Status"), statusOptions.map(function (key) { return [key, statusLabel(key)]; }), reportFilters.status) +
+      "</div>" +
+      '<div class="pa-header-actions mb-2">' +
+        actionButton(t("Exportar CSV", "Export CSV"), "bi-download", "window.exportAgendaReport('csv')", "ghost") +
+        actionButton(t("Exportar Excel", "Export Excel"), "bi-file-earmark-excel", "window.exportAgendaReport('xlsx')", "primary") +
+      "</div>" +
+      '<div class="pa-kpis">' +
+        kpi(t("Compromissos", "Items"), items.length, "bi-calendar3", "") +
+        kpi(t("Aprovados", "Approved"), items.filter(function (i) { return i.status === "Approved"; }).length, "bi-check2-circle", "good") +
+        kpi(t("Concluídos", "Completed"), items.filter(function (i) { return i.status === "Completed"; }).length, "bi-check-all", "info") +
+        kpi(t("Acompanhamentos", "Follow-ups"), followups.length, "bi-arrow-repeat", "warn") +
+        kpi(t("Resolvidos", "Resolved"), resolved.length, "bi-trophy", "good") +
+      "</div>" +
+      '<div class="pa-report-grid">' +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Atividade por tipo", "Activity by type") + "</h3>" + reportTable([t("Tipo", "Type"), t("Total", "Total")], Object.keys(byType).map(function (key) { return [key, byType[key]]; })) + "</section>" +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Estado dos compromissos", "Item status") + "</h3>" + reportTable([t("Estado", "Status"), t("Total", "Total")], Object.keys(byStatus).map(function (key) { return [key, byStatus[key]]; })) + "</section>" +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Origem do público", "Audience origin") + "</h3>" + reportTable([t("Origem", "Origin"), t("Total", "Total")], Object.keys(byOrigin).map(function (key) { return [key, byOrigin[key]]; })) + "</section>" +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Por igreja", "By church") + "</h3>" + reportTable([t("Igreja", "Church"), t("Total", "Total")], Object.keys(byChurch).map(function (key) { return [key, byChurch[key]]; })) + "</section>" +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Resultados dos acompanhamentos", "Follow-up outcomes") + "</h3>" + reportTable([t("Motivo", "Motive"), t("Total", "Total")], Object.keys(byMotive).map(function (key) { return [key, byMotive[key]]; })) + "</section>" +
+        '<section class="pa-report-card"><h3 class="pa-section-title">' + t("Acompanhamentos por estado", "Follow-ups by status") + "</h3>" + reportTable([t("Estado", "Status"), t("Total", "Total")], Object.keys(countBy(followups, function (f) { return followupStatusLabel(f.status); })).map(function (key) { return [key, countBy(followups, function (f) { return followupStatusLabel(f.status); })[key]]; })) + "</section>" +
+      "</div>"
+    );
+  }
+  function downloadTextFile(name, content, mime) {
+    try {
+      var blob = new Blob([content], { type: mime || "text/plain;charset=utf-8" });
+      var link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 1500);
+    } catch (e) {
+      toast(t("Não foi possível gerar o ficheiro.", "Could not generate the file."), "danger");
+    }
+  }
+  function agendaReportCsv() {
+    var items = agendaReportItems();
+    var itemIds = {};
+    items.forEach(function (i) { itemIds[String(i.id)] = true; });
+    var followups = (state.followups || []).filter(function (f) { return itemIds[String(f.agenda_item_id)]; });
+    var csv = function (rows) {
+      return rows.map(function (row) { return row.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
+    };
+    return [
+      "AGENDA, " + new Date().toISOString(),
+      "",
+      csv([["Data", "Hora", "Titulo", "Tipo", "Estado", "Origem", "Igreja", "Pessoa", "Local"]]),
+      csv(items.map(function (i) { return [String(i.start_at || "").slice(0, 10), fmtTime(i.start_at), i.title || "", typeLabel(i.item_type), statusLabel(i.status), originLabel(i.audience_kind), i.church_name || i.church_id || "", i.member_name || "", i.location || ""]; })),
+      "",
+      csv([["Acompanhamento", "Pessoa", "Motivo", "Estado", "Progresso", "Proxima verificacao", "Resultado"]]),
+      csv(followups.map(function (f) { return [f.id, f.person_name || "", motiveLabel(f.motive_category), followupStatusLabel(f.status), f.progress_score || 0, f.next_check_at || "", f.outcome_summary || ""]; })),
+    ].join("\n");
+  }
+  async function exportAgendaReport(format) {
+    var items = agendaReportItems();
+    var itemIds = {};
+    items.forEach(function (i) { itemIds[String(i.id)] = true; });
+    var followups = (state.followups || []).filter(function (f) { return itemIds[String(f.agenda_item_id)]; });
+    if (format === "xlsx") {
+      var XLSXlib = window.CELazyVendor && window.CELazyVendor.ensureXlsx ? await window.CELazyVendor.ensureXlsx() : window.XLSX;
+      if (!XLSXlib) {
+        toast(t("Módulo Excel não disponível; a exportar CSV.", "Excel module unavailable; exporting CSV."), "warning");
+        return exportAgendaReport("csv");
+      }
+      var wb = XLSXlib.utils.book_new();
+      var agendaRows = items.map(function (i) {
+        return { Data: String(i.start_at || "").slice(0, 10), Hora: fmtTime(i.start_at), Titulo: i.title || "", Tipo: typeLabel(i.item_type), Estado: statusLabel(i.status), Origem: originLabel(i.audience_kind), Igreja: i.church_name || i.church_id || "", Pessoa: i.member_name || "", Local: i.location || "" };
+      });
+      var followRows = followups.map(function (f) {
+        return { Pessoa: f.person_name || "", Motivo: motiveLabel(f.motive_category), Estado: followupStatusLabel(f.status), Progresso: f.progress_score || 0, Proxima: f.next_check_at || "", Resultado: f.outcome_summary || "" };
+      });
+      XLSXlib.utils.book_append_sheet(wb, XLSXlib.utils.json_to_sheet(agendaRows), "Agenda");
+      XLSXlib.utils.book_append_sheet(wb, XLSXlib.utils.json_to_sheet(followRows), "Acompanhamentos");
+      XLSXlib.writeFile(wb, "relatorio-agenda-" + new Date().toISOString().slice(0, 10) + ".xlsx");
+      return;
+    }
+    downloadTextFile("relatorio-agenda-" + new Date().toISOString().slice(0, 10) + ".csv", agendaReportCsv(), "text/csv;charset=utf-8");
+  }
+
+  // -------------------------------------------------------------------------
+  // WhatsApp dispatch (audited in the notification queue)
+  // -------------------------------------------------------------------------
+
+  function normalizePhone(value) {
+    var digits = String(value || "").replace(/[^\d]/g, "");
+    if (!digits) return "";
+    if (digits.length === 9 && digits[0] === "8") digits = "258" + digits;
+    return digits;
+  }
+  function userPhone(user) {
+    return normalizePhone(user && (user.phone || user.whatsapp || user.telefone || user.mobile));
+  }
+  function findUser(predicate) {
+    return ((window.state && window.state.users) || []).find(predicate) || null;
+  }
+  function pastorUser() {
+    return findUser(function (u) {
+      return /main pastor|group pastor|pastor do grupo/i.test(String(u.role || u.role_name || "")) ||
+        String(u.email || "").toLowerCase() === "pr@embaixadadecristo.org";
+    });
+  }
+  function requesterUser(item) {
+    return findUser(function (u) {
+      return item && item.requested_by && String(u.id) === String(item.requested_by);
+    }) || findUser(function (u) {
+      return /laiza/i.test(String(u.name || u.full_name || "")) || /laiza/i.test(String(u.email || ""));
+    });
+  }
+  function involvedPerson(item, extra) {
+    if (extra && (extra.phone || extra.name)) return { name: extra.name || "", phone: normalizePhone(extra.phone) };
+    var member = item && item.member_id
+      ? ((window.state && window.state.members) || []).find(function (m) { return String(m.id) === String(item.member_id); })
+      : null;
+    var phone = member ? (member.phone || member.telefone || member.whatsapp) : "";
+    return {
+      name: (member && (member.nome || member.name || member.full_name)) || (item && item.member_name) || (item && item.contact_name) || "",
+      phone: normalizePhone(phone || (item && item.contact_phone)),
+    };
+  }
+  function agendaItemSummary(item) {
+    var lines = [
+      "📅 *" + (item.title || typeLabel(item.item_type)) + "*",
+      "🗓️ " + fmtDate(item.start_at) + (item.all_day ? " · " + t("dia inteiro", "all day") : " · " + fmtTime(item.start_at) + " - " + fmtTime(item.end_at)),
+      item.location ? "📍 " + item.location : "",
+      item.member_name ? "👤 " + item.member_name : "",
+      "📌 " + t("Estado: ", "Status: ") + statusLabel(item.status),
+    ];
+    return lines.filter(Boolean).join("\n");
+  }
+  async function dispatchWhatsApp(recipient, eventType, message, item) {
+    var phone = normalizePhone(recipient && recipient.phone);
+    if (!phone) return { skipped: "no_phone" };
+    var queueRow = null;
+    try {
+      var queued = await call("enqueuePastorAgendaNotification", {
+        agenda_item_id: item ? item.id : null,
+        event_type: eventType,
+        channel: "whatsapp",
+        recipient_user_id: (recipient && recipient.user_id) || null,
+        recipient_name: (recipient && recipient.name) || "",
+        phone: phone,
+        message: message,
+        status: "queued",
+      });
+      if (queued && queued.ok) queueRow = queued.data;
+    } catch (_) {}
+    try {
+      var response = await fetch("/api/whatsapp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: phone, phone: phone, message: message, recipientName: (recipient && recipient.name) || "", category: eventType }),
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (queueRow) {
+        if (payload && payload.ok) await call("markPastorAgendaNotificationSent", queueRow.id, payload.messageId || payload.id || "");
+        else await call("markPastorAgendaNotificationFailed", queueRow.id, (payload && payload.error) || "WhatsApp send failed");
+      }
+      return payload;
+    } catch (error) {
+      if (queueRow) await call("markPastorAgendaNotificationFailed", queueRow.id, String(error && error.message || error));
+      return { ok: false, error: String(error && error.message || error) };
+    }
+  }
+
 
   function injectStyles() {
     if (document.getElementById("paStyles")) return;
@@ -1651,7 +2306,16 @@
       ".pa-member-name{font-weight:600;font-size:.88rem}" +
       ".pa-member-contact{font-size:.75rem;color:var(--pa-text-muted)}" +
       ".pa-member-empty{padding:10px 12px;font-size:.8rem;color:var(--pa-text-muted)}" +
-      ".pa-hint{font-size:.76rem;color:var(--pa-text-muted);min-height:1em}";
+      ".pa-hint{font-size:.76rem;color:var(--pa-text-muted);min-height:1em}" +
+      ".pa-followup-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}" +
+      ".pa-followup-card .pa-progress{height:6px;border-radius:999px;background:var(--pa-hover);overflow:hidden;margin-top:8px}" +
+      ".pa-progress span{display:block;height:100%;background:var(--pa-accent)}" +
+      ".pa-report-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}" +
+      ".pa-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}" +
+      ".pa-report-card{background:var(--pa-surface);border:1px solid var(--pa-border);border-radius:12px;padding:12px}" +
+      ".pa-report-table{margin:0;color:var(--pa-text)}" +
+      ".pa-report-table th{color:var(--pa-text-muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;border-bottom-color:var(--pa-border)}" +
+      ".pa-report-table td{border-bottom-color:var(--pa-border);font-size:.86rem}";
     var style = document.createElement("style");
     style.id = "paStyles";
     style.textContent = css;
@@ -1688,6 +2352,16 @@
   window.pastorAgendaTodayWidget = pastorAgendaTodayWidget;
   window.pastorAgendaChurchChanged = pastorAgendaChurchChanged;
   window.pastorAgendaGroupChanged = pastorAgendaGroupChanged;
+  window.setPastorAgendaFollowUpFilter = setFollowUpFilter;
+  window.openPastorAgendaFollowUp = openPastorAgendaFollowUp;
+  window.closePastorAgendaFollowUp = closePastorAgendaFollowUp;
+  window.pastorAgendaFollowUpEntry = pastorAgendaFollowUpEntry;
+  window.pastorAgendaResolveFollowUp = pastorAgendaResolveFollowUp;
+  window.pastorAgendaEscalateFollowUp = pastorAgendaEscalateFollowUp;
+  window.pastorAgendaCloseFollowUp = pastorAgendaCloseFollowUp;
+  window.pastorAgendaReopenFollowUp = pastorAgendaReopenFollowUp;
+  window.setAgendaReportFilter = setAgendaReportFilter;
+  window.exportAgendaReport = exportAgendaReport;
 
   window.CEPastorAgendaUI = {
     render: renderPastorAgenda,

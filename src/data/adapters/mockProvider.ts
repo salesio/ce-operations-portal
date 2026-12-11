@@ -66,8 +66,11 @@ import type {
   MinistryMaterial,
   Program,
   PastorAgendaException,
+  PastorAgendaFollowUp,
+  PastorAgendaFollowUpEntry,
   PastorAgendaHistoryEntry,
   PastorAgendaItem,
+  PastorAgendaNotificationQueueEntry,
   PastorAgendaParticipant,
   ProgramBudget,
   ProgramChecklist,
@@ -191,6 +194,7 @@ import { PASTOR_AGENDA_ITEMS_SEED } from "../seeds/pastorAgendaItemsSeed";
 import { PASTOR_AGENDA_PARTICIPANTS_SEED } from "../seeds/pastorAgendaParticipantsSeed";
 import { PASTOR_AGENDA_EXCEPTIONS_SEED } from "../seeds/pastorAgendaExceptionsSeed";
 import { PASTOR_AGENDA_HISTORY_SEED } from "../seeds/pastorAgendaHistorySeed";
+import { PASTOR_AGENDA_FOLLOWUPS_SEED, PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED } from "../seeds/pastorAgendaFollowUpsSeed";
 import { SYSTEM_SETTINGS_SEED } from "../seeds/systemSettingsSeed";
 import { GLOBAL_CATEGORIES_SEED } from "../seeds/globalCategoriesSeed";
 import { STATUS_DEFINITIONS_SEED } from "../seeds/statusDefinitionsSeed";
@@ -407,6 +411,13 @@ export function createMockProvider(): DataProvider {
   const pastorAgendaHistory = createMemoryRepository<PastorAgendaHistoryEntry>(
     PASTOR_AGENDA_HISTORY_SEED.map((r) => ({ ...r })),
   );
+  const pastorAgendaFollowUps = createMemoryRepository<PastorAgendaFollowUp>(
+    PASTOR_AGENDA_FOLLOWUPS_SEED.map((r) => ({ ...r })),
+  );
+  const pastorAgendaFollowUpEntries = createMemoryRepository<PastorAgendaFollowUpEntry>(
+    PASTOR_AGENDA_FOLLOWUP_ENTRIES_SEED.map((r) => ({ ...r })),
+  );
+  const pastorAgendaNotificationQueue = createMemoryRepository<PastorAgendaNotificationQueueEntry>([]);
   const programSessions = createMemoryRepository<ProgramSession>(
     PROGRAM_SESSIONS_SEED.map((r) => ({ ...r })),
   );
@@ -560,6 +571,9 @@ export function createMockProvider(): DataProvider {
     pastor_agenda_participants: pastorAgendaParticipants as EntityRepository<unknown>,
     pastor_agenda_exceptions: pastorAgendaExceptions as EntityRepository<unknown>,
     pastor_agenda_history: pastorAgendaHistory as EntityRepository<unknown>,
+    pastor_agenda_followups: pastorAgendaFollowUps as EntityRepository<unknown>,
+    pastor_agenda_followup_entries: pastorAgendaFollowUpEntries as EntityRepository<unknown>,
+    pastor_agenda_notification_queue: pastorAgendaNotificationQueue as EntityRepository<unknown>,
     inventory_items: inventoryItems as EntityRepository<unknown>,
     inventory_movements: inventoryMovements as EntityRepository<unknown>,
     inventory_maintenance: inventoryMaintenance as EntityRepository<unknown>,
@@ -669,6 +683,9 @@ export function createMockProvider(): DataProvider {
     pastorAgendaParticipants,
     pastorAgendaExceptions,
     pastorAgendaHistory,
+    pastorAgendaFollowUps,
+    pastorAgendaFollowUpEntries,
+    pastorAgendaNotificationQueue,
     inventoryItems,
     inventoryMovements,
     inventoryMaintenance,
