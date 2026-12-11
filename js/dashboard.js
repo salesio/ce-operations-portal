@@ -36504,6 +36504,119 @@ window.onCellAttendanceCellChange = function (cellId) {
   }
 };
 
+function getCellAttendanceScope() {
+  const cells = getAuthorizedCellsForUser(activeUser?.id) || [];
+  const national = typeof publicCellReportNationalScope === "function" ? publicCellReportNationalScope(activeUser) : false;
+  const churchOptions = getReportChurchOptions(cells);
+  const userChurchId = String(activeUser?.church_id || "");
+  const lockedChurchId = national
+    ? ""
+    : (churchOptions.some((church) => String(church.id) === userChurchId) ? userChurchId : (churchOptions[0]?.id || ""));
+  return { cells, national, churchOptions, lockedChurchId };
+}
+
+function getCellAttendanceGroupKey(cell) {
+  const groupId = getReportCellGroupId(cell);
+  if (groupId) return groupId;
+  const name = String(cell?.group_name || cell?.cell_group_name || "").trim();
+  return name ? `name:${name.toLowerCase()}` : "";
+}
+
+function getCellAttendanceGroupOptions(cells = []) {
+  const catalog = getReportGroupCatalog();
+  const map = new Map();
+  (cells || []).forEach((cell) => {
+    const key = getCellAttendanceGroupKey(cell);
+    if (!key) return;
+    const groupId = getReportCellGroupId(cell);
+    const group = groupId ? (catalog.get(groupId) || {}) : {};
+    const name = getReportGroupDisplayName(group, cell) || String(cell?.group_name || cell?.cell_group_name || "");
+    if (!name) return;
+    if (!map.has(key)) map.set(key, { id: key, name });
+  });
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function filterCellAttendanceCells(cells = [], churchId = "", groupKey = "") {
+  return (cells || []).filter((cell) => {
+    if (churchId && String(cell?.church_id || "") !== String(churchId)) return false;
+    if (groupKey && getCellAttendanceGroupKey(cell) !== String(groupKey)) return false;
+    return true;
+  });
+}
+
+function refreshCellAttendanceCascade(churchId = "", groupId = "", preferredCellId = "") {
+  const modal = document.getElementById("entryModal") || document;
+  const isPt = lang === "pt";
+  const scope = getCellAttendanceScope();
+  const national = scope.national;
+  let activeChurch = national ? String(churchId || "").trim() : String(scope.lockedChurchId || "");
+  if (national && !activeChurch) {
+    groupId = "";
+    preferredCellId = "";
+  }
+
+  const churchSelect = modal.querySelector('[data-attendance-field="churchId"]');
+  if (churchSelect) {
+    churchSelect.innerHTML = reportSelectOptions(
+      scope.churchOptions,
+      activeChurch,
+      isPt ? "— Seleccione a Igreja —" : "— Select Church —"
+    );
+    churchSelect.value = activeChurch;
+    churchSelect.disabled = !national;
+    churchSelect.classList.toggle("bg-light", !national);
+  }
+
+  const churchCells = filterReportCells(scope.cells, activeChurch);
+  const groupSelect = modal.querySelector('[data-attendance-field="groupId"]');
+  let activeGroup = String(groupId || "");
+  if (groupSelect) {
+    const groups = national && !activeChurch ? [] : getCellAttendanceGroupOptions(churchCells);
+    if (!groups.some((group) => String(group.id) === activeGroup)) {
+      activeGroup = !national && groups.length === 1 ? String(groups[0].id) : "";
+    }
+    groupSelect.innerHTML = reportSelectOptions(
+      groups,
+      activeGroup,
+      isPt ? "— Seleccione o Grupo —" : "— Select Group —"
+    );
+    groupSelect.value = activeGroup;
+    groupSelect.disabled = national ? !activeChurch : (!activeChurch || groups.length <= 1);
+    groupSelect.classList.toggle("bg-light", groupSelect.disabled);
+  }
+  if (national && !activeChurch) activeGroup = "";
+
+  const groupCount = groupSelect ? Math.max(0, groupSelect.options.length - 1) : 0;
+  const cellSelect = modal.querySelector('[data-attendance-field="cellId"]');
+  if (cellSelect && cellSelect.tagName === "SELECT") {
+    const cells = national && (!activeChurch || !activeGroup)
+      ? []
+      : filterCellAttendanceCells(churchCells, activeChurch, activeGroup);
+    const keepCell = cells.some((cell) => String(cell.id) === String(preferredCellId)) ? String(preferredCellId) : "";
+    cellSelect.innerHTML = reportSelectOptions(
+      cells.map((cell) => ({ id: cell.id, name: cell.cell_name || cell.name || cell.id })),
+      keepCell,
+      isPt ? "— Seleccione a Célula do Grupo —" : "— Select Group Cell —"
+    );
+    cellSelect.value = keepCell;
+    cellSelect.disabled = national
+      ? (!activeChurch || !activeGroup)
+      : (!activeChurch || (groupCount > 1 && !activeGroup));
+    if (typeof window.onCellAttendanceCellChange === "function") {
+      window.onCellAttendanceCellChange(keepCell);
+    }
+  }
+}
+window.onCellAttendanceChurchChange = function (churchId) {
+  refreshCellAttendanceCascade(churchId, "", "");
+};
+window.onCellAttendanceGroupChange = function (groupId) {
+  const modal = document.getElementById("entryModal") || document;
+  const churchId = modal.querySelector('[data-attendance-field="churchId"]')?.value || "";
+  refreshCellAttendanceCascade(churchId, groupId, "");
+};
+
 function openCellAttendanceModal() {
   try {
     const context = getCellLeaderContext(activeUser?.id, cellPortalPageState.cellId);
@@ -36512,7 +36625,14 @@ function openCellAttendanceModal() {
     const lockedCellId = context?.cell_id || (authorized[0]?.id) || "cell-1";
     const lockedCellObj = findCellSafe(lockedCellId) || authorized[0] || {};
     const lockedCellName = lockedCellObj?.cell_name || lockedCellObj?.name || context?.cell_name || "Célula";
-    const initialCellId = canPickGroupCell ? "" : lockedCellId;
+    const nationalScope = typeof publicCellReportNationalScope === "function" ? publicCellReportNationalScope(activeUser) : false;
+    const initialPreferredCellId = canPickGroupCell ? (nationalScope ? "" : lockedCellId) : lockedCellId;
+    const initialCellId = initialPreferredCellId;
+    const initialPreferredCell = initialCellId
+      ? (findCellSafe(initialCellId) || authorized.find((c) => String(c.id) === String(initialCellId)) || {})
+      : {};
+    const initialChurchId = nationalScope ? "" : String(initialPreferredCell?.church_id || activeUser?.church_id || "");
+    const initialGroupId = nationalScope ? "" : getCellAttendanceGroupKey(initialPreferredCell);
     const members = initialCellId ? (getCellMembersProfile(initialCellId, {}) || []) : [];
     currentSessionVisitors = [];
     currentSessionOnlineAttendees = [];
@@ -36530,11 +36650,22 @@ function openCellAttendanceModal() {
 
     const cellSelectorHtml = canPickGroupCell
       ? `
-        <div class="col-12">
+        <div class="col-md-4">
+          <label class="form-label fw-bold text-warning"><i class="bi bi-building me-1"></i>${isPt ? "Igreja *" : "Church *"}</label>
+          <select class="form-select fw-bold" name="church_id" data-attendance-field="churchId" required onchange="window.onCellAttendanceChurchChange && window.onCellAttendanceChurchChange(this.value);">
+            <option value="">${isPt ? "— Seleccione a Igreja —" : "— Select Church —"}</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-bold text-warning"><i class="bi bi-people me-1"></i>${isPt ? "Grupo de Célula *" : "Cell Group *"}</label>
+          <select class="form-select fw-bold" name="cell_group_id" data-attendance-field="groupId" required onchange="window.onCellAttendanceGroupChange && window.onCellAttendanceGroupChange(this.value);">
+            <option value="">${isPt ? "— Seleccione o Grupo —" : "— Select Group —"}</option>
+          </select>
+        </div>
+        <div class="col-md-4">
           <label class="form-label fw-bold text-warning"><i class="bi bi-diagram-3-fill me-1"></i>${isPt ? "Célula do Grupo *" : "Group Cell *"}</label>
           <select class="form-select fw-bold" name="cell_id" data-attendance-field="cellId" required onchange="window.onCellAttendanceCellChange && window.onCellAttendanceCellChange(this.value);">
             <option value="">${isPt ? "— Seleccione a Célula do Grupo —" : "— Select Group Cell —"}</option>
-            ${authorized.map((c) => `<option value="${escapeAttr(c.id)}">${escapeAttr(c.cell_name || c.name)}</option>`).join("")}
           </select>
         </div>`
       : `
@@ -36726,6 +36857,9 @@ function openCellAttendanceModal() {
           <textarea class="form-control" name="attendanceNotes" rows="2" placeholder="${isPt ? "Notas sobre a reunião ou culto..." : "Notes regarding the service or meeting..."}" data-attendance-field="attendanceNotes"></textarea>
         </div>
       `;
+      if (canPickGroupCell) {
+        refreshCellAttendanceCascade(initialChurchId, initialGroupId, initialCellId);
+      }
     }
 
     const submitButton = byId("entryForm")?.querySelector('button[type="submit"]');
