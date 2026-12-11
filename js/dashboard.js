@@ -59316,6 +59316,7 @@ function visualizeFevoWeeklyReports() {
     headers,
     rows,
     rowsPerPage: 8,
+    nowrapColumns: [7],
     isPt,
   });
   const summaryPages = window.CEReportVisualizer.buildTableReportPages({
