@@ -59242,6 +59242,15 @@ window.buildFevoTeamComparisonReport = buildFevoTeamComparisonReport;
 window.exportFevoTeamComparisonReport = exportFevoTeamComparisonReport;
 
 function buildFevoWeeklyReportData(reports = [], isPt = true) {
+  // Default order: TEAM, then Submitted items first, then most recent.
+  reports = [...reports].sort((a, b) => {
+    const teamCmp = String(normalizeFevoReportTeam(a) || "").localeCompare(String(normalizeFevoReportTeam(b) || ""), undefined, { sensitivity: "base" });
+    if (teamCmp) return teamCmp;
+    const aSubmitted = /submitted/i.test(String(a.status || "")) ? 0 : 1;
+    const bSubmitted = /submitted/i.test(String(b.status || "")) ? 0 : 1;
+    if (aSubmitted !== bSubmitted) return aSubmitted - bSubmitted;
+    return String(b.submitted_at || b.semana_inicio || "").localeCompare(String(a.submitted_at || a.semana_inicio || ""));
+  });
   const num = (value) => Number(value || 0);
   const shortNames = (value, max = 6) => {
     const parts = String(value || "")
