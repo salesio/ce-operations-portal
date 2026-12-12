@@ -16,7 +16,7 @@
     },
     "CapacitorUpdater": {
       "appId": "org.embaixadadecristo.portal",
-      "version": "0.2.7",
+      "version": "0.2.9",
       "updateUrl": "https://portal.embaixadadecristo.org/api/mobile/live-update",
       "autoUpdate": "onLaunch",
       "autoSplashscreen": false,

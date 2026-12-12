@@ -258,6 +258,11 @@
     // checks fail with "downloadId is required". Detect that and switch to
     // SHA-verify tracking, which works on every build.
     var useVerifyFallback = !state.downloadId;
+    var resumableHandles = [];
+    var removeResumableHandles = function () {
+      resumableHandles.forEach(function (h) { try { if (h && h.remove) h.remove(); } catch (_) {} });
+      resumableHandles = [];
+    };
 
     var stopPolling = function () {
       if (state.pollTimer) {
@@ -270,6 +275,7 @@
       if (finished) return;
       finished = true;
       stopPolling();
+      removeResumableHandles();
       state.downloading = false;
       console.warn("[CE AppUpdater] download attempt " + (attempt + 1) + " failed:", detail);
       if (attempt < MAX_ATTEMPTS - 1) {
@@ -283,7 +289,8 @@
       showDownloadError(modal, manifest, new Error(detail || "download failed"));
     };
 
-    try {
+    var useResumable = typeof UpdaterPlugin.startResumableDownload === "function";
+    if (!useResumable) try {
       var started = await UpdaterPlugin.startDownload({
         url: manifest.apkUrl,
         fileName: fileName,
@@ -301,6 +308,7 @@
     var finishSuccess = async function () {
       finished = true;
       stopPolling();
+      removeResumableHandles();
       state.downloading = false;
       label.textContent = isPt ? "A verificar transferência…" : "Verifying download…";
       try {
@@ -330,6 +338,39 @@
       primary.click(); // proceed straight to the Android installer (user still confirms there)
     };
 
+    if (useResumable) {
+      // Preferred path (plugin >= 0.2.9): resumable engine with progress
+      // events. Partial bytes persist on disk and resume after drops.
+      try {
+        if (typeof UpdaterPlugin.addListener === "function") {
+          resumableHandles.push(await UpdaterPlugin.addListener("downloadProgress", function (e) {
+            if (finished || !e) return;
+            var downloaded = e.downloadedBytes || 0;
+            var total = e.totalBytes || 0;
+            if (total > 0) {
+              bar.style.width = Math.min(100, Math.round((downloaded / total) * 100)) + "%";
+              label.textContent = fmtMB(downloaded) + " / " + fmtMB(total);
+            } else {
+              label.textContent = fmtMB(downloaded) + " …";
+            }
+          }));
+          resumableHandles.push(await UpdaterPlugin.addListener("downloadComplete", function () { finishSuccess(); }));
+          resumableHandles.push(await UpdaterPlugin.addListener("downloadFailed", function (e) {
+            handleFailure("download failed" + (e && e.error ? ": " + e.error : ""));
+          }));
+        }
+        await UpdaterPlugin.startResumableDownload({
+          url: manifest.apkUrl,
+          fileName: fileName,
+          sha256: manifest.sha256 || "",
+          title: isPt ? "Actualização CE Ops Portal " + manifest.versionName : "CE Ops Portal update " + manifest.versionName
+        });
+      } catch (e) {
+        handleFailure("resumable start failed: " + (e && e.message ? e.message : String(e)));
+      }
+      return;
+    }
+
     state.pollTimer = setInterval(async function () {
       if (finished) return;
       // Fallback tracking for builds whose plugin doesn't return a usable
@@ -348,7 +389,7 @@
             }
           } catch (e) { /* progress is cosmetic here */ }
         }
-        if (Date.now() - startedAt > 4 * 60 * 1000) {
+        if (Date.now() - startedAt > 15 * 60 * 1000) {
           handleFailure("download timed out");
         }
         return;
