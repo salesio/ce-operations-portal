@@ -10236,6 +10236,23 @@ nav.module-tabs {
   to { transform: translate(-50%, 0); opacity: 1; }
 }
 
+/* Hard hide for the batch bar: never depends on framework utility classes */
+.batch-action-bar.batch-force-hidden {
+  display: none !important;
+}
+
+@media (max-width: 576px) {
+  .batch-action-bar {
+    left: 0.75rem;
+    right: 0.75rem;
+    transform: none;
+    min-width: 0;
+    border-radius: 1rem;
+    padding: 0.65rem 0.9rem;
+    animation: none;
+  }
+}
+
 /* Audit History Drawer Timeline */
 .timeline {
   position: relative;

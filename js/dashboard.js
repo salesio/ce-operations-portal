@@ -83738,35 +83738,56 @@ function initBatchSelection() {
   const countEl = byId("batchSelectedCount");
   if (!bar) return;
 
+  const setBarVisible = (visible) => {
+    bar.classList.toggle("d-none", !visible);
+    bar.classList.toggle("batch-force-hidden", !visible);
+    bar.style.display = visible ? "" : "none";
+  };
+
+  // Never resurrect a stale selection on boot (e.g. after an app update or
+  // restart): the bar must only appear from an explicit row toggle made in
+  // this session, and hiding must never depend on framework CSS alone.
+  batchSelectedIds.clear();
+  setBarVisible(false);
+
   window.toggleBatchRow = function(id) {
     if (batchSelectedIds.has(id)) batchSelectedIds.delete(id);
     else batchSelectedIds.add(id);
 
     if (batchSelectedIds.size > 0) {
-      bar.classList.remove("d-none");
+      setBarVisible(true);
       const isEn = (typeof lang !== "undefined" ? lang : "pt") === "en";
-      countEl.textContent = `${batchSelectedIds.size} ${isEn ? "selected" : "seleccionados"}`;
+      if (countEl) countEl.textContent = `${batchSelectedIds.size} ${isEn ? "selected" : "seleccionados"}`;
     } else {
-      bar.classList.add("d-none");
+      setBarVisible(false);
     }
   };
 
   window.clearBatchSelection = function() {
     batchSelectedIds.clear();
-    bar.classList.add("d-none");
+    setBarVisible(false);
     document.querySelectorAll(".batch-row-checkbox").forEach(cb => cb.checked = false);
   };
 
-  bar.querySelector('[data-batch-action="clear"]')?.addEventListener("click", window.clearBatchSelection);
-  bar.querySelector('[data-batch-action="export"]')?.addEventListener("click", (e) => {
-    const btn = e.currentTarget;
-    const isEn = (typeof lang !== "undefined" ? lang : "pt") === "en";
-    if (typeof setButtonLoading === "function") setButtonLoading(btn, true, isEn ? "Exporting..." : "A exportar...");
-    window.setTimeout(() => {
-      if (typeof setButtonLoading === "function") setButtonLoading(btn, false);
-      if (typeof showQuickFeedback === "function") showQuickFeedback(isEn ? `${batchSelectedIds.size} records exported successfully!` : `${batchSelectedIds.size} registos exportados com sucesso!`, "success");
+  if (bar.getAttribute("data-ce-batch-wired") === "1") return;
+  bar.setAttribute("data-ce-batch-wired", "1");
+  bar.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-batch-action]") : null;
+    if (!btn || !bar.contains(btn)) return;
+    const action = btn.getAttribute("data-batch-action");
+    if (action === "clear") {
       window.clearBatchSelection();
-    }, 700);
+      return;
+    }
+    if (action === "export") {
+      const isEn = (typeof lang !== "undefined" ? lang : "pt") === "en";
+      if (typeof setButtonLoading === "function") setButtonLoading(btn, true, isEn ? "Exporting..." : "A exportar...");
+      window.setTimeout(() => {
+        if (typeof setButtonLoading === "function") setButtonLoading(btn, false);
+        if (typeof showQuickFeedback === "function") showQuickFeedback(isEn ? `${batchSelectedIds.size} records exported successfully!` : `${batchSelectedIds.size} registos exportados com sucesso!`, "success");
+        window.clearBatchSelection();
+      }, 700);
+    }
   });
 }
 

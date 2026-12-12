@@ -540,6 +540,17 @@
     } catch (e) {
       console.warn("[CE LiveUpdate] notifyAppReady failed", e);
     }
+    // Never let a stale batch selection resurrect this bar after an update.
+    try {
+      if (window.batchSelectedIds && typeof window.batchSelectedIds.clear === "function") {
+        window.batchSelectedIds.clear();
+      }
+      var bb = document.getElementById("batchActionBar");
+      if (bb) {
+        bb.classList.add("d-none", "batch-force-hidden");
+        bb.style.display = "none";
+      }
+    } catch (_) {}
     injectMenuItem();
     // Native live-update (Capgo) events — informational only.
     try {
