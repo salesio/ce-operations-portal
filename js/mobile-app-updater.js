@@ -221,7 +221,8 @@
     }
   }
 
-  async function downloadAndInstall(manifest, modal) {
+  async function downloadAndInstall(manifest, modal, attempt) {
+    attempt = attempt || 0;
     if (!UpdaterPlugin) {
       toast(txt("Plugin de actualização indisponível nesta versão.", "Update plugin unavailable in this version."), "danger");
       return;
@@ -238,9 +239,43 @@
 
     state.downloading = true;
     primary.disabled = true;
-    primary.textContent = isPt ? "A transferir…" : "Downloading…";
+    primary.textContent = attempt > 0
+      ? (isPt ? "A transferir… (tentativa " + (attempt + 1) + ")" : "Downloading… (attempt " + (attempt + 1) + ")")
+      : (isPt ? "A transferir…" : "Downloading…");
     progress.classList.remove("d-none");
     error.classList.add("d-none");
+    bar.style.width = "0%";
+
+    // DownloadManager itself retries/resumes network hiccups; on top of that we
+    // tolerate transient status-poll errors and automatically restart a failed
+    // download up to 2 extra times before surfacing an error to the user.
+    var MAX_ATTEMPTS = 3;
+    var finished = false;
+    var consecutiveErrors = 0;
+
+    var stopPolling = function () {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+      }
+    };
+
+    var handleFailure = function (detail) {
+      if (finished) return;
+      finished = true;
+      stopPolling();
+      state.downloading = false;
+      console.warn("[CE AppUpdater] download attempt " + (attempt + 1) + " failed:", detail);
+      if (attempt < MAX_ATTEMPTS - 1) {
+        var nextAttempt = attempt + 1;
+        var waitMs = nextAttempt * 2000;
+        label.textContent = (isPt ? "Ligação instável — nova tentativa em instantes (" : "Unstable connection — retrying shortly (") + nextAttempt + "/" + (MAX_ATTEMPTS - 1) + ")…";
+        primary.textContent = isPt ? "A tentar novamente…" : "Retrying…";
+        setTimeout(function () { downloadAndInstall(manifest, modal, nextAttempt); }, waitMs);
+        return;
+      }
+      showDownloadError(modal, manifest, new Error(detail || "download failed"));
+    };
 
     try {
       var started = await UpdaterPlugin.startDownload({
@@ -250,21 +285,20 @@
       });
       state.downloadId = started && started.downloadId;
     } catch (e) {
-      state.downloading = false;
-      showDownloadError(modal, manifest, e);
+      handleFailure("start failed: " + (e && e.message ? e.message : String(e)));
       return;
     }
 
-    var finish = async function (ok) {
-      clearInterval(state.pollTimer);
-      state.pollTimer = null;
+    var finishSuccess = async function () {
+      finished = true;
+      stopPolling();
       state.downloading = false;
-      if (!ok) { showDownloadError(modal, manifest, null); return; }
       label.textContent = isPt ? "A verificar transferência…" : "Verifying download…";
       try {
         var verified = await UpdaterPlugin.verifyDownload({ fileName: fileName, sha256: manifest.sha256 || "" });
         if (verified && verified.ok === false && manifest.sha256) {
-          showDownloadError(modal, manifest, new Error("SHA-256 mismatch"));
+          finished = false; // allow handleFailure/retry path
+          handleFailure("SHA-256 mismatch");
           return;
         }
       } catch (e) {
@@ -288,22 +322,39 @@
     };
 
     state.pollTimer = setInterval(async function () {
+      if (finished) return;
+      var st;
       try {
-        var st = await UpdaterPlugin.getDownloadStatus({ downloadId: state.downloadId });
-        var downloaded = st.downloadedBytes || 0;
-        var total = st.totalBytes || 0;
-        if (total > 0) {
-          bar.style.width = Math.min(100, Math.round((downloaded / total) * 100)) + "%";
-          label.textContent = fmtMB(downloaded) + " / " + fmtMB(total);
-        } else {
-          label.textContent = fmtMB(downloaded) + " …";
-        }
-        if (st.status === 8) finish(true);        // STATUS_SUCCESSFUL
-        else if (st.status === 16) finish(false); // STATUS_FAILED
-        else if (st.status === -1) finish(false);
+        st = await UpdaterPlugin.getDownloadStatus({ downloadId: state.downloadId });
       } catch (e) {
-        finish(false);
+        consecutiveErrors++;
+        if (consecutiveErrors >= 10) {
+          handleFailure("status check failed: " + (e && e.message ? e.message : String(e)));
+        }
+        return;
       }
+      if (!st || st.status === undefined || st.status === -1) {
+        consecutiveErrors++;
+        if (consecutiveErrors >= 10) {
+          handleFailure("download status unavailable" + (st && st.error ? ": " + st.error : ""));
+        }
+        return;
+      }
+      consecutiveErrors = 0;
+      var downloaded = st.downloadedBytes || 0;
+      var total = st.totalBytes || 0;
+      if (total > 0) {
+        bar.style.width = Math.min(100, Math.round((downloaded / total) * 100)) + "%";
+        label.textContent = fmtMB(downloaded) + " / " + fmtMB(total);
+      } else {
+        label.textContent = fmtMB(downloaded) + " …";
+      }
+      if (st.status === 8) {
+        finishSuccess();
+      } else if (st.status === 16) {
+        handleFailure("DownloadManager error " + (st.reason !== undefined ? st.reason : "?"));
+      }
+      // 1=PENDING 2=RUNNING 4=PAUSED -> keep waiting; DownloadManager retries/resumes itself.
     }, DOWNLOAD_POLL_MS);
   }
 

@@ -77,6 +77,10 @@ public class AppUpdaterPlugin extends Plugin {
         request.setDescription("Christ Embassy Mozambique Portal");
         request.setMimeType("application/vnd.android.package-archive");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
+        // Defence in depth: never let a proxy/server gzip the APK (breaks resume
+        // accounting in DownloadManager), and allow downloads while roaming.
+        request.addRequestHeader("Accept-Encoding", "identity");
+        request.setAllowedOverRoaming(true);
         request.setDestinationInExternalFilesDir(getContext(), "updates", fileName);
         long id = downloadManager.enqueue(request);
 
