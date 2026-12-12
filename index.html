@@ -85,7 +85,7 @@
       box-sizing: border-box;
     }
   </style>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261206-cell-report-mobile-v1">
+  <link rel="stylesheet" href="css/dashboard.css?v=20261212-sidebar-update-btn-v1">
 </head>
 <body>
   <!-- Full-screen Dark Theme Initial Loader with Pulsating Glowing LoveWorld Logo -->
@@ -204,6 +204,12 @@
         </div>
       </div>
       <nav id="sidebarNav" class="sidebar-nav" aria-label="Dashboard navigation"></nav>
+      <div class="sidebar-foot">
+        <button id="ceCheckUpdatesBtn" type="button" class="nav-item-btn w-100" title="Verificar actualizações">
+          <i class="bi bi-cloud-arrow-down-fill me-2"></i><span>Verificar actualizações</span>
+        </button>
+        <small id="ceAppVersionLabel" class="ce-app-version-label d-none"></small>
+      </div>
     </aside>
 
     <div class="ops-main">
@@ -485,7 +491,7 @@
   <script defer src="js/auto-update-manager.js?v=20261128-auto-update-v1"></script>
   <script defer src="js/alec-public-forms-module.js?v=20261204-alec-phase1-aula4-key-v1"></script>
   <script defer src="js/dashboard.js?v=20261211-cell-attendance-cascade-v5"></script>
-  <script defer src="js/mobile-app-updater.js?v=20261212-app-update-v1"></script>
+  <script defer src="js/mobile-app-updater.js?v=20261212-app-update-v2"></script>
   <!-- UMD build (classic script) — ESM CDN breaks without type="module" -->
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script defer src="js/supabase-bridge.js?v=20261013-real-data-sync-v5"></script>

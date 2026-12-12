@@ -1,5 +1,5 @@
 /**
- * CE Ops Portal — mobile self-update (Capacitor native only).
+ * CE Ops Portal — app update check (sidebar button everywhere; self-update in the native app).
  *
  * Flow:
  * 1) Fetch https://portal.embaixadadecristo.org/mobile/version.json (no-store)
@@ -32,7 +32,7 @@
     }
   }
 
-  if (!isNative()) return;
+  var NATIVE = isNative();
 
   var Plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
   var AppPlugin = Plugins.App || null;
@@ -312,6 +312,7 @@
     try {
       var installed = await getInstalledVersion();
       state.installed = installed;
+      updateVersionLabel(installed);
       var manifest = await fetchManifest();
       state.manifest = manifest;
       state.lastCheckAt = Date.now();
@@ -402,14 +403,59 @@
     } catch (_) {}
   }
 
+  function updateVersionLabel(installed) {
+    var el = document.getElementById("ceAppVersionLabel");
+    if (!el) return;
+    if (NATIVE && installed && installed.versionName) {
+      el.textContent = "CE Ops Portal v" + installed.versionName;
+      el.classList.remove("d-none");
+    }
+  }
+
+  function webCheck() {
+    // Web portal has no install step: it always serves the latest version.
+    return fetchManifest()
+      .then(function () {
+        toast(txt("Está a usar a versão web — sempre actualizada, sem instalação.", "You're on the web version — always up to date, nothing to install."), "success");
+      })
+      .catch(function () {
+        toast(txt("A versão web actualiza automaticamente ao recarregar.", "The web version updates automatically on reload."), "info");
+      });
+  }
+
+  function wireSidebarButton() {
+    var btn = document.getElementById("ceCheckUpdatesBtn");
+    if (!btn || btn.getAttribute("data-ce-wired") === "1") return;
+    btn.setAttribute("data-ce-wired", "1");
+    var label = btn.querySelector("span");
+    if (label) label.textContent = txt("Verificar actualizações", "Check for updates");
+    btn.title = txt("Verificar actualizações", "Check for updates");
+    btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      var done = function () { btn.disabled = false; };
+      try {
+        var p = NATIVE ? checkForUpdates({ manual: true }) : webCheck();
+        if (p && typeof p.finally === "function") p.finally(done); else done();
+      } catch (_) {
+        done();
+      }
+    });
+  }
+
   window.CEAppUpdater = {
-    checkNow: function () { return checkForUpdates({ manual: true }); },
+    checkNow: function () { return NATIVE ? checkForUpdates({ manual: true }) : webCheck(); },
     getState: function () { return state; }
   };
 
+  function boot() {
+    wireSidebarButton();
+    if (NATIVE) init();
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    init();
+    boot();
   }
 })();
