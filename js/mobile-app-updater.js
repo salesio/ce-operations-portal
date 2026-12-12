@@ -378,6 +378,17 @@
   }
 
   async function init() {
+    // REQUIRED by @capgo/capacitor-updater: without notifyAppReady() the
+    // plugin treats a newly applied web bundle as failed and rolls it back
+    // on the next launch. Call it as early as possible on every boot.
+    try {
+      var LU0 = Plugins.CapacitorUpdater;
+      if (LU0 && typeof LU0.notifyAppReady === "function") {
+        await LU0.notifyAppReady();
+      }
+    } catch (e) {
+      console.warn("[CE LiveUpdate] notifyAppReady failed", e);
+    }
     injectMenuItem();
     // Native live-update (Capgo) events — informational only.
     try {
@@ -385,7 +396,13 @@
       if (LU && typeof LU.addListener === "function") {
         LU.addListener("updateAvailable", function (e) { console.log("[CE LiveUpdate] bundle available", e); });
         LU.addListener("downloadComplete", function (e) { console.log("[CE LiveUpdate] bundle downloaded", e); });
-        LU.addListener("downloadFailed", function (e) { console.warn("[CE LiveUpdate] download failed", e); });
+        LU.addListener("downloadFailed", function (e) {
+          console.warn("[CE LiveUpdate] download failed", e);
+          toast(txt("Falha ao baixar a actualização da app. Tentaremos novamente.", "App update download failed. We'll retry automatically."), "warning");
+        });
+        if (typeof LU.addListener === "function") {
+          LU.addListener("updateFailed", function (e) { console.warn("[CE LiveUpdate] bundle rolled back", e); });
+        }
       }
     } catch (_) {}
     await checkForUpdates({ manual: false });

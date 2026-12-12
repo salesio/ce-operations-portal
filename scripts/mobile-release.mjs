@@ -87,8 +87,8 @@ capConfig.plugins.CapacitorUpdater = {
   appId: "org.embaixadadecristo.portal",
   version: bundleOnly ? (capConfig.plugins.CapacitorUpdater?.version || version) : version,
   updateUrl: "https://portal.embaixadadecristo.org/api/mobile/live-update",
-  autoUpdate: true,
-  directUpdate: "onLaunch",
+  // Capgo v9: autoUpdate mode string ("onLaunch"); the old directUpdate key was removed.
+  autoUpdate: "onLaunch",
   autoSplashscreen: false,
   resetWhenUpdate: true,
 };

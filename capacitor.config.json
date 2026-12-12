@@ -15,8 +15,7 @@
       "appId": "org.embaixadadecristo.portal",
       "version": "0.2.1",
       "updateUrl": "https://portal.embaixadadecristo.org/api/mobile/live-update",
-      "autoUpdate": true,
-      "directUpdate": "onLaunch",
+      "autoUpdate": "onLaunch",
       "autoSplashscreen": false,
       "resetWhenUpdate": true
     }
