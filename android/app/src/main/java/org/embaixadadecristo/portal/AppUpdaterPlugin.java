@@ -140,6 +140,15 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getDownloadedFileSize(PluginCall call) {
+        String fileName = call.getString("fileName", "update.apk");
+        File file = new File(updatesDir(), fileName);
+        JSObject ret = new JSObject();
+        ret.put("size", file.exists() ? file.length() : 0L);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void verifyDownload(PluginCall call) {
         String fileName = call.getString("fileName", "update.apk");
         String expected = call.getString("sha256", "");

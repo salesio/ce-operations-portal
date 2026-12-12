@@ -253,6 +253,11 @@
     var finished = false;
     var consecutiveErrors = 0;
     var startedAt = Date.now();
+    // Builds ≤0.2.5: JS receives the downloadId number, but their native
+    // plugin drops it (PluginCall.getLong rejects Integer values), so status
+    // checks fail with "downloadId is required". Detect that and switch to
+    // SHA-verify tracking, which works on every build.
+    var useVerifyFallback = !state.downloadId;
 
     var stopPolling = function () {
       if (state.pollTimer) {
@@ -286,6 +291,7 @@
       });
       state.downloadId = started && started.downloadId != null ? parseInt(String(started.downloadId), 10) : null;
       if (!Number.isFinite(state.downloadId)) state.downloadId = null;
+      useVerifyFallback = !state.downloadId;
       startedAt = Date.now();
     } catch (e) {
       handleFailure("start failed: " + (e && e.message ? e.message : String(e)));
@@ -329,11 +335,19 @@
       // Fallback tracking for builds whose plugin doesn't return a usable
       // downloadId (fixed natively in 0.2.7+): poll the file's SHA-256 —
       // when it matches, the download is complete.
-      if (!state.downloadId) {
+      if (useVerifyFallback) {
         try {
           var v = await UpdaterPlugin.verifyDownload({ fileName: fileName, sha256: manifest.sha256 || "" });
           if (v && v.ok) { finishSuccess(); return; }
         } catch (e) { /* keep waiting */ }
+        if (typeof UpdaterPlugin.getDownloadedFileSize === "function" && manifest.size) {
+          try {
+            var sz = await UpdaterPlugin.getDownloadedFileSize({ fileName: fileName });
+            if (sz && sz.size != null) {
+              label.textContent = fmtMB(Number(sz.size) || 0) + " / " + fmtMB(manifest.size);
+            }
+          } catch (e) { /* progress is cosmetic here */ }
+        }
         if (Date.now() - startedAt > 4 * 60 * 1000) {
           handleFailure("download timed out");
         }
@@ -343,17 +357,26 @@
       try {
         st = await UpdaterPlugin.getDownloadStatus({ downloadId: state.downloadId });
       } catch (e) {
+        var msg = e && e.message ? e.message : String(e);
+        if (msg.indexOf("downloadId") !== -1) {
+          useVerifyFallback = true;
+          state.downloadId = null;
+          consecutiveErrors = 0;
+          startedAt = Date.now();
+          return;
+        }
         consecutiveErrors++;
         if (consecutiveErrors >= 10) {
-          handleFailure("status check failed: " + (e && e.message ? e.message : String(e)));
+          handleFailure("status check failed: " + msg);
         }
         return;
       }
       if (!st || st.status === undefined || st.status === -1) {
-        consecutiveErrors++;
-        if (consecutiveErrors >= 10) {
-          handleFailure("download status unavailable" + (st && st.error ? ": " + st.error : ""));
-        }
+        // No row returned: don't declare failure — track by file SHA instead.
+        useVerifyFallback = true;
+        state.downloadId = null;
+        consecutiveErrors = 0;
+        startedAt = Date.now();
         return;
       }
       consecutiveErrors = 0;
