@@ -11,6 +11,9 @@
     "cleartext": false
   },
   "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
     "CapacitorUpdater": {
       "appId": "org.embaixadadecristo.portal",
       "version": "0.2.1",

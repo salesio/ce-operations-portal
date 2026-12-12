@@ -54,3 +54,8 @@ npm run mobile:release -- 0.2.2 --bundle-only --notes "web fixes only"
 
 > First-time note: builds ≤ 0.2.0 predate the updater, so install the first
 > updater-enabled APK (0.2.1+) manually once — after that, updates are automatic.
+
+> Server note: `/mobile/*` must be served with `Access-Control-Allow-Origin: *`
+> (see the `/mobile/*` handle in `/etc/caddy/Caddyfile`), because the app
+> WebView origin is `https://localhost`. The app also fetches the manifest via
+> CapacitorHttp as a fallback.

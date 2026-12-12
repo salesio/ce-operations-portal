@@ -76,6 +76,25 @@
   }
 
   async function fetchManifest() {
+    // Native: CapacitorHttp runs outside the WebView, so the https://localhost
+    // page origin doesn't hit CORS. Fall back to fetch (web / older builds;
+    // the server also sends Access-Control-Allow-Origin for /mobile/*).
+    if (NATIVE && Plugins.CapacitorHttp && typeof Plugins.CapacitorHttp.get === "function") {
+      try {
+        var nativeRes = await Plugins.CapacitorHttp.get({
+          url: VERSION_URL,
+          responseType: "json",
+          connectTimeout: 10000,
+          readTimeout: 15000
+        });
+        if (nativeRes && nativeRes.status >= 200 && nativeRes.status < 300) {
+          return typeof nativeRes.data === "string" ? JSON.parse(nativeRes.data) : nativeRes.data;
+        }
+        throw new Error("HTTP " + (nativeRes && nativeRes.status));
+      } catch (e) {
+        console.warn("[CE AppUpdater] native manifest fetch failed, falling back to fetch", e);
+      }
+    }
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 10000);
     try {
@@ -352,7 +371,8 @@
     } catch (e) {
       console.warn("[CE AppUpdater] check failed", e);
       if (opts.manual) {
-        toast(txt("Não foi possível verificar actualizações. Verifique a ligação.", "Couldn't check for updates. Check your connection."), "warning");
+        var detail = e && (e.name || e.message) ? " (" + String(e.name || e.message).slice(0, 60) + ")" : "";
+        toast(txt("Não foi possível verificar actualizações. Verifique a ligação.", "Couldn't check for updates. Check your connection.") + detail, "warning");
       }
     } finally {
       state.checking = false;
