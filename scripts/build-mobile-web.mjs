@@ -15,6 +15,9 @@ const out = join(root, "mobile-web");
 
 const BOOTSTRAP_CSS = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css";
 const BOOTSTRAP_JS = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js";
+const ICONS_CSS = "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css";
+const ICONS_WOFF2 = "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2";
+const ICONS_WOFF = "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff";
 
 async function download(url, dest) {
   const res = await fetch(url);
@@ -54,6 +57,12 @@ for (const rel of [
 console.log("Downloading Bootstrap assets…");
 await download(BOOTSTRAP_CSS, join(out, "vendor/bootstrap.min.css"));
 await download(BOOTSTRAP_JS, join(out, "vendor/bootstrap.bundle.min.js"));
+// Localize Bootstrap Icons too: the webfont is essential (empty boxes
+// otherwise) and must not depend on a slow CDN fetch on mobile data.
+console.log("Downloading Bootstrap Icons assets…");
+await download(ICONS_CSS, join(out, "vendor/bootstrap-icons/bootstrap-icons.min.css"));
+await download(ICONS_WOFF2, join(out, "vendor/bootstrap-icons/fonts/bootstrap-icons.woff2"));
+await download(ICONS_WOFF, join(out, "vendor/bootstrap-icons/fonts/bootstrap-icons.woff"));
 
 const indexPath = join(out, "index.html");
 let html = readFileSync(indexPath, "utf8");
@@ -65,6 +74,11 @@ html = html
   .replace(
     /<script[^>]*src="https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5\.3\.8\/dist\/js\/bootstrap\.bundle\.min\.js"[^>]*><\/script>/,
     '<script src="vendor/bootstrap.bundle.min.js"></script>'
+  )
+  // Point Bootstrap Icons (CSS + bundled fonts) at the local copy.
+  .replaceAll(
+    "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+    "vendor/bootstrap-icons/bootstrap-icons.min.css"
   );
 // Preconnects to CDN/fonts are harmless offline; leave them.
 writeFileSync(indexPath, html);
