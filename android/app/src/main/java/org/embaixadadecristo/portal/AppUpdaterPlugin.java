@@ -29,6 +29,7 @@ import java.security.MessageDigest;
 public class AppUpdaterPlugin extends Plugin {
 
     private DownloadManager downloadManager;
+    private Long lastDownloadId;
 
     @Override
     public void load() {
@@ -83,15 +84,31 @@ public class AppUpdaterPlugin extends Plugin {
         request.setAllowedOverRoaming(true);
         request.setDestinationInExternalFilesDir(getContext(), "updates", fileName);
         long id = downloadManager.enqueue(request);
+        lastDownloadId = id;
 
         JSObject ret = new JSObject();
-        ret.put("downloadId", id);
+        // Return as string: JS numbers can lose/alter type over the bridge
+        // (and PluginCall.getLong only accepts JSON Long, not Integer).
+        ret.put("downloadId", String.valueOf(id));
         call.resolve(ret);
     }
 
     @PluginMethod
     public void getDownloadStatus(PluginCall call) {
+        // PluginCall.getLong() only returns a value for JSON Longs; JS numbers
+        // arrive as Integer (small ids) and get dropped. Parse defensively.
         Long id = call.getLong("downloadId");
+        if (id == null) {
+            Integer intId = call.getInt("downloadId");
+            if (intId != null) id = intId.longValue();
+        }
+        if (id == null) {
+            String s = call.getString("downloadId");
+            if (s != null) {
+                try { id = Long.parseLong(s.trim()); } catch (Exception ignored) {}
+            }
+        }
+        if (id == null) id = lastDownloadId;
         if (id == null) {
             call.reject("downloadId is required");
             return;

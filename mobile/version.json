@@ -1,13 +1,14 @@
 {
-  "versionCode": 205,
-  "versionName": "0.2.5",
-  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-0.2.5.apk",
-  "sha256": "e72eea220afef9875d9a8c6777f8189ce35e4ea697881e66e2a09b9f0c4c7206",
-  "size": 11931810,
+  "versionCode": 207,
+  "versionName": "0.2.7",
+  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-0.2.7.apk",
+  "sha256": "60aff73d50e25a674e2d19a830f7326ddb8809c740f37cd1fbc504ef8fbac5cf",
+  "size": 12467527,
   "minSupportedVersionCode": 0,
   "releaseNotes": [
-    "Actualização de teste",
-    "Por favor confirme que a instalação conclui sem erros"
+    "Corrigido: transferência de actualizações",
+    "Ecrã inicial com o logótipo",
+    "Download fix + branded splash"
   ],
-  "publishedAt": "2026-12-12T06:12:24.515Z"
+  "publishedAt": "2026-12-12T07:10:43.265Z"
 }

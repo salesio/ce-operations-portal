@@ -252,6 +252,7 @@
     var MAX_ATTEMPTS = 3;
     var finished = false;
     var consecutiveErrors = 0;
+    var startedAt = Date.now();
 
     var stopPolling = function () {
       if (state.pollTimer) {
@@ -283,7 +284,9 @@
         fileName: fileName,
         title: isPt ? "Actualização CE Ops Portal " + manifest.versionName : "CE Ops Portal update " + manifest.versionName
       });
-      state.downloadId = started && started.downloadId;
+      state.downloadId = started && started.downloadId != null ? parseInt(String(started.downloadId), 10) : null;
+      if (!Number.isFinite(state.downloadId)) state.downloadId = null;
+      startedAt = Date.now();
     } catch (e) {
       handleFailure("start failed: " + (e && e.message ? e.message : String(e)));
       return;
@@ -323,6 +326,19 @@
 
     state.pollTimer = setInterval(async function () {
       if (finished) return;
+      // Fallback tracking for builds whose plugin doesn't return a usable
+      // downloadId (fixed natively in 0.2.7+): poll the file's SHA-256 —
+      // when it matches, the download is complete.
+      if (!state.downloadId) {
+        try {
+          var v = await UpdaterPlugin.verifyDownload({ fileName: fileName, sha256: manifest.sha256 || "" });
+          if (v && v.ok) { finishSuccess(); return; }
+        } catch (e) { /* keep waiting */ }
+        if (Date.now() - startedAt > 4 * 60 * 1000) {
+          handleFailure("download timed out");
+        }
+        return;
+      }
       var st;
       try {
         st = await UpdaterPlugin.getDownloadStatus({ downloadId: state.downloadId });
