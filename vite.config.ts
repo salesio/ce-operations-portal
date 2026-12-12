@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import { resolve } from "path";
+import { readFileSync } from "fs";
 
 /**
  * Dual-purpose Vite config:
@@ -101,6 +102,26 @@ export default defineConfig(({ mode, command }) => {
               .catch(() => {});
             server.middlewares.use((req, res, next) => {
               const url = req.url || "";
+              // Android live web-bundle updates (Capgo protocol, self-hosted):
+              // POST from @capgo/capacitor-updater -> JSON from mobile/live.json
+              if (url.split("?", 1)[0] === "/api/mobile/live-update") {
+                const sendJson = (obj: any) => {
+                  res.statusCode = 200;
+                  res.setHeader("Content-Type", "application/json; charset=utf-8");
+                  res.setHeader("Cache-Control", "no-store");
+                  res.end(JSON.stringify(obj));
+                };
+                try {
+                  const payload = JSON.parse(
+                    readFileSync(resolve(process.cwd(), "mobile/live.json"), "utf8")
+                  );
+                  if (payload && payload.version && payload.url) sendJson(payload);
+                  else sendJson({ message: "No new version available" });
+                } catch {
+                  sendJson({ message: "No new version available" });
+                }
+                return;
+              }
               if (url.split("?", 1)[0] === "/@ce-runtime-env.js") {
                 res.statusCode = 200;
                 res.setHeader("Content-Type", "application/javascript; charset=utf-8");

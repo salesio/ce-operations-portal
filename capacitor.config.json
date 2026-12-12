@@ -9,5 +9,16 @@
   "server": {
     "androidScheme": "https",
     "cleartext": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "appId": "org.embaixadadecristo.portal",
+      "version": "0.2.1",
+      "updateUrl": "https://portal.embaixadadecristo.org/api/mobile/live-update",
+      "autoUpdate": true,
+      "directUpdate": "onLaunch",
+      "autoSplashscreen": false,
+      "resetWhenUpdate": true
+    }
   }
 }

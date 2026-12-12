@@ -29,3 +29,28 @@ Release builds are signed with a keystore kept **outside** the repo:
 - The app loads the same static portal from the APK bundle (`https://localhost` origin in WebView) and talks to the live Supabase API (`https://api.embaixadadecristo.org`) — login works as on the web.
 - Version: `versionName` in `android/app/build.gradle` (currently `0.2.0`), `versionCode` 200. Bump both for each upload; code must always increase.
 - Debug build: `./gradlew assembleDebug` (signed with the standard debug key).
+
+## Self-hosted updates (APK + live web bundles)
+
+Two layers, both served from this VPS (`/var/www/ce-portal/mobile/`, no Play Store):
+
+1. **APK self-update** — `mobile/version.json` describes the latest APK. The app
+   checks it at launch (and every 6h), compares `versionCode`, downloads via
+   Android `DownloadManager` (background notification + progress), verifies
+   SHA-256, then opens the Android installer. Builds below
+   `minSupportedVersionCode` get a forced-update modal (no "Later").
+   Logic: `js/mobile-app-updater.js` + native `AppUpdaterPlugin.java`.
+2. **Live web updates** — `@capgo/capacitor-updater` polls
+   `POST /api/mobile/live-update` (Vite middleware reading `mobile/live.json`),
+   downloads the zip bundle in the background and applies it on next launch.
+   Use this for portal-only changes so leaders don't reinstall.
+
+Publish a release with:
+
+```bash
+npm run mobile:release -- 0.2.1 --notes "notes|separated|by|pipes"
+npm run mobile:release -- 0.2.2 --bundle-only --notes "web fixes only"
+```
+
+> First-time note: builds ≤ 0.2.0 predate the updater, so install the first
+> updater-enabled APK (0.2.1+) manually once — after that, updates are automatic.

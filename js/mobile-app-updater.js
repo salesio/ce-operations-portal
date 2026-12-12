@@ -1,0 +1,415 @@
+/**
+ * CE Ops Portal — mobile self-update (Capacitor native only).
+ *
+ * Flow:
+ * 1) Fetch https://portal.embaixadadecristo.org/mobile/version.json (no-store)
+ * 2) Compare versionCode with the installed build (via @capacitor/app)
+ * 3) If newer: modal with release notes. "Forced" when the installed build is
+ *    below minSupportedVersionCode (no Later/close).
+ * 4) Download in the background with Android DownloadManager (custom native
+ *    AppUpdater plugin), poll progress, verify SHA-256, then open installer.
+ *    Android always shows its install confirmation — silent install is not
+ *    possible for sideloaded apps.
+ * 5) Checks: at launch, every 6h while open, and manually via
+ *    window.CEAppUpdater.checkNow() (also injected into the user menu).
+ *
+ * Web-bundle live updates are handled natively by @capgo/capacitor-updater
+ * (see capacitor.config.json + /api/mobile/live-update on the server).
+ */
+(function () {
+  "use strict";
+
+  var VERSION_URL = "https://portal.embaixadadecristo.org/mobile/version.json";
+  var CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+  var DOWNLOAD_POLL_MS = 700;
+
+  function isNative() {
+    try {
+      var cap = window.Capacitor;
+      return Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  if (!isNative()) return;
+
+  var Plugins = (window.Capacitor && window.Capacitor.Plugins) || {};
+  var AppPlugin = Plugins.App || null;
+  var UpdaterPlugin = Plugins.AppUpdater || null;
+
+  var state = {
+    checking: false,
+    lastCheckAt: 0,
+    manifest: null,
+    installed: null, // { versionName, versionCode }
+    downloading: false,
+    downloadId: null,
+    pollTimer: null
+  };
+
+  function toast(msg, type) {
+    try {
+      if (typeof window.showToast === "function") {
+        window.showToast(msg, type || "info");
+        return;
+      }
+    } catch (_) {}
+    console.log("[CE AppUpdater] " + msg);
+  }
+
+  function txt(pt, en) {
+    try {
+      return typeof lang !== "undefined" && lang === "en" ? en : pt;
+    } catch (_) {
+      return pt;
+    }
+  }
+
+  async function getInstalledVersion() {
+    if (AppPlugin && typeof AppPlugin.getInfo === "function") {
+      var info = await AppPlugin.getInfo();
+      var code = parseInt(String(info.build || "0"), 10);
+      return { versionName: String(info.version || ""), versionCode: Number.isFinite(code) ? code : 0 };
+    }
+    return { versionName: "", versionCode: 0 };
+  }
+
+  async function fetchManifest() {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 10000);
+    try {
+      var res = await fetch(VERSION_URL, { cache: "no-store", signal: ctrl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function ensureModal() {
+    if ($("ceAppUpdateModal")) return $("ceAppUpdateModal");
+    var wrap = document.createElement("div");
+    wrap.className = "modal fade";
+    wrap.id = "ceAppUpdateModal";
+    wrap.setAttribute("tabindex", "-1");
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML =
+      '<div class="modal-dialog modal-dialog-centered">' +
+      '  <div class="modal-content" style="background:#0b1b33;color:#f1f5f9;border:1px solid rgba(148,163,184,.35);border-radius:14px;">' +
+      '    <div class="modal-header" style="border-bottom:1px solid rgba(148,163,184,.25);">' +
+      '      <h5 class="modal-title fw-bold"><i class="bi bi-cloud-arrow-down-fill text-warning me-2"></i><span data-role="title"></span></h5>' +
+      '      <button type="button" class="btn-close btn-close-white" data-role="close" aria-label="Close"></button>' +
+      "    </div>" +
+      '    <div class="modal-body">' +
+      '      <div data-role="notes" class="small mb-3" style="white-space:pre-line;"></div>' +
+      '      <div data-role="progress" class="d-none">' +
+      '        <div class="progress" style="height:10px;">' +
+      '          <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" data-role="bar" style="width:0%"></div>' +
+      "        </div>" +
+      '        <div class="small mt-2 text-secondary" data-role="progressLabel"></div>' +
+      "      </div>" +
+      '      <div data-role="error" class="alert alert-danger small d-none mt-3 mb-0"></div>' +
+      "    </div>" +
+      '    <div class="modal-footer" style="border-top:1px solid rgba(148,163,184,.25);">' +
+      '      <button type="button" class="btn btn-outline-light" data-role="later"></button>' +
+      '      <button type="button" class="btn btn-warning fw-bold" data-role="primary"></button>' +
+      "    </div>" +
+      "  </div>" +
+      "</div>";
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+
+  function showModal(opts) {
+    var modal = ensureModal();
+    var isPt = txt("pt", "en") === "pt";
+    modal.querySelector("[data-role='title']").textContent = opts.title;
+    modal.querySelector("[data-role='notes']").innerHTML = opts.notesHtml || "";
+    var later = modal.querySelector("[data-role='later']");
+    var primary = modal.querySelector("[data-role='primary']");
+    var closeBtn = modal.querySelector("[data-role='close']");
+    var progress = modal.querySelector("[data-role='progress']");
+    var error = modal.querySelector("[data-role='error']");
+    progress.classList.add("d-none");
+    error.classList.add("d-none");
+    error.textContent = "";
+
+    if (opts.forced) {
+      later.classList.add("d-none");
+      closeBtn.classList.add("d-none");
+      modal.setAttribute("data-bs-backdrop", "static");
+      modal.setAttribute("data-bs-keyboard", "false");
+    } else {
+      later.classList.remove("d-none");
+      closeBtn.classList.remove("d-none");
+      modal.removeAttribute("data-bs-backdrop");
+      modal.removeAttribute("data-bs-keyboard");
+      later.textContent = isPt ? "Mais tarde" : "Later";
+    }
+    primary.textContent = opts.primaryLabel;
+    primary.disabled = false;
+    primary.onclick = opts.onPrimary;
+    later.onclick = function () { hideModal(); };
+
+    var bs = window.bootstrap;
+    if (bs && bs.Modal) {
+      bs.Modal.getOrCreateInstance(modal, { backdrop: opts.forced ? "static" : true, keyboard: !opts.forced }).show();
+    } else {
+      modal.classList.add("show");
+      modal.style.display = "block";
+    }
+    return modal;
+  }
+
+  function hideModal() {
+    var modal = $("ceAppUpdateModal");
+    if (!modal) return;
+    var bs = window.bootstrap;
+    if (bs && bs.Modal) {
+      var inst = bs.Modal.getInstance(modal);
+      if (inst) inst.hide();
+    }
+    modal.classList.remove("show");
+    modal.style.display = "";
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtMB(bytes) {
+    if (!bytes || bytes < 0) return "0 MB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  async function ensureInstallPermission(primaryBtn) {
+    if (!UpdaterPlugin) return true;
+    try {
+      var res = await UpdaterPlugin.canInstallPackages();
+      if (res && res.value) return true;
+      toast(txt("Permissão de instalação necessária. Active-a e volte — a actualização continua.", "Install permission needed. Enable it and come back — the update will continue."), "warning");
+      if (primaryBtn) primaryBtn.disabled = true;
+      await UpdaterPlugin.requestInstallPermission();
+      return false; // user returns from Settings; the update flow restarts on resume/check
+    } catch (e) {
+      console.warn("[CE AppUpdater] canInstallPackages failed", e);
+      return true; // let the installer itself surface any problem
+    }
+  }
+
+  async function downloadAndInstall(manifest, modal) {
+    if (!UpdaterPlugin) {
+      toast(txt("Plugin de actualização indisponível nesta versão.", "Update plugin unavailable in this version."), "danger");
+      return;
+    }
+    var primary = modal.querySelector("[data-role='primary']");
+    var progress = modal.querySelector("[data-role='progress']");
+    var bar = modal.querySelector("[data-role='bar']");
+    var label = modal.querySelector("[data-role='progressLabel']");
+    var error = modal.querySelector("[data-role='error']");
+    var isPt = txt("pt", "en") === "pt";
+    var fileName = "CE-ops-update-" + manifest.versionName + ".apk";
+
+    if (!(await ensureInstallPermission(primary))) return;
+
+    state.downloading = true;
+    primary.disabled = true;
+    primary.textContent = isPt ? "A transferir…" : "Downloading…";
+    progress.classList.remove("d-none");
+    error.classList.add("d-none");
+
+    try {
+      var started = await UpdaterPlugin.startDownload({
+        url: manifest.apkUrl,
+        fileName: fileName,
+        title: isPt ? "Actualização CE Ops Portal " + manifest.versionName : "CE Ops Portal update " + manifest.versionName
+      });
+      state.downloadId = started && started.downloadId;
+    } catch (e) {
+      state.downloading = false;
+      showDownloadError(modal, manifest, e);
+      return;
+    }
+
+    var finish = async function (ok) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+      state.downloading = false;
+      if (!ok) { showDownloadError(modal, manifest, null); return; }
+      label.textContent = isPt ? "A verificar transferência…" : "Verifying download…";
+      try {
+        var verified = await UpdaterPlugin.verifyDownload({ fileName: fileName, sha256: manifest.sha256 || "" });
+        if (verified && verified.ok === false && manifest.sha256) {
+          showDownloadError(modal, manifest, new Error("SHA-256 mismatch"));
+          return;
+        }
+      } catch (e) {
+        console.warn("[CE AppUpdater] verify failed (continuing)", e);
+      }
+      primary.disabled = false;
+      primary.textContent = isPt ? "Instalar agora" : "Install now";
+      label.textContent = isPt
+        ? "Transferência concluída e verificada. Toque em Instalar."
+        : "Download complete and verified. Tap Install.";
+      primary.onclick = async function () {
+        try {
+          await UpdaterPlugin.installDownloaded({ fileName: fileName });
+          hideModal();
+          toast(txt("Instalador aberto. Conclua a instalação para terminar a actualização.", "Installer opened. Finish installing to complete the update."), "success");
+        } catch (e) {
+          showDownloadError(modal, manifest, e);
+        }
+      };
+      primary.click(); // proceed straight to the Android installer (user still confirms there)
+    };
+
+    state.pollTimer = setInterval(async function () {
+      try {
+        var st = await UpdaterPlugin.getDownloadStatus({ downloadId: state.downloadId });
+        var downloaded = st.downloadedBytes || 0;
+        var total = st.totalBytes || 0;
+        if (total > 0) {
+          bar.style.width = Math.min(100, Math.round((downloaded / total) * 100)) + "%";
+          label.textContent = fmtMB(downloaded) + " / " + fmtMB(total);
+        } else {
+          label.textContent = fmtMB(downloaded) + " …";
+        }
+        if (st.status === 8) finish(true);        // STATUS_SUCCESSFUL
+        else if (st.status === 16) finish(false); // STATUS_FAILED
+        else if (st.status === -1) finish(false);
+      } catch (e) {
+        finish(false);
+      }
+    }, DOWNLOAD_POLL_MS);
+  }
+
+  function showDownloadError(modal, manifest, err) {
+    var isPt = txt("pt", "en") === "pt";
+    var error = modal.querySelector("[data-role='error']");
+    var primary = modal.querySelector("[data-role='primary']");
+    error.innerHTML =
+      escapeHtml(isPt ? "A transferência falhou. Verifique a ligação e tente novamente." : "Download failed. Check your connection and try again.") +
+      (err && err.message ? "<div class='mt-1 opacity-75'>" + escapeHtml(err.message) + "</div>" : "") +
+      ' <div class="mt-2"><a href="#" data-role="browserLink" style="color:#fca5a5;text-decoration:underline;">' +
+      escapeHtml(isPt ? "Baixar no navegador" : "Download in browser") + "</a></div>";
+    error.classList.remove("d-none");
+    var link = error.querySelector("[data-role='browserLink']");
+    if (link) link.onclick = function (ev) { ev.preventDefault(); window.open(manifest.apkUrl, "_blank"); };
+    primary.disabled = false;
+    primary.textContent = isPt ? "Tentar novamente" : "Try again";
+    primary.onclick = function () { downloadAndInstall(manifest, modal); };
+  }
+
+  async function checkForUpdates(opts) {
+    opts = opts || {};
+    if (state.checking || state.downloading) return;
+    state.checking = true;
+    try {
+      var installed = await getInstalledVersion();
+      state.installed = installed;
+      var manifest = await fetchManifest();
+      state.manifest = manifest;
+      state.lastCheckAt = Date.now();
+
+      var latestCode = parseInt(String(manifest.versionCode || "0"), 10);
+      var minCode = parseInt(String(manifest.minSupportedVersionCode || "0"), 10);
+      if (!latestCode || latestCode <= installed.versionCode) {
+        if (opts.manual) {
+          toast(txt("A app está actualizada (v" + (installed.versionName || "—") + ").", "You're up to date (v" + (installed.versionName || "—") + ")."), "success");
+        }
+        return;
+      }
+
+      var forced = minCode > 0 && installed.versionCode < minCode;
+      var isPt = txt("pt", "en") === "pt";
+      var notes = Array.isArray(manifest.releaseNotes) ? manifest.releaseNotes : [];
+      var notesHtml =
+        "<div class='fw-bold mb-1'>" + escapeHtml(manifest.versionName || "") +
+        (manifest.versionName ? " · " : "") +
+        escapeHtml(isPt ? "Nova versão disponível" : "New version available") + "</div>" +
+        (notes.length ? "<ul class='mb-0 ps-3'>" + notes.map(function (n) { return "<li>" + escapeHtml(n) + "</li>"; }).join("") + "</ul>" : "") +
+        (manifest.size ? "<div class='mt-2 opacity-75'>" + fmtMB(manifest.size) + "</div>" : "");
+
+      var modal = showModal({
+        forced: forced,
+        title: forced
+          ? (isPt ? "Actualização obrigatória" : "Update required")
+          : (isPt ? "Actualização disponível" : "Update available"),
+        notesHtml: notesHtml,
+        primaryLabel: isPt ? "Actualizar agora" : "Update now",
+        onPrimary: function () {}
+      });
+      modal.querySelector("[data-role='primary']").onclick = function () { downloadAndInstall(manifest, modal); };
+      if (forced) {
+        toast(isPt ? "Esta versão já não é suportada. Actualize para continuar." : "This version is no longer supported. Please update to continue.", "warning");
+      }
+    } catch (e) {
+      console.warn("[CE AppUpdater] check failed", e);
+      if (opts.manual) {
+        toast(txt("Não foi possível verificar actualizações. Verifique a ligação.", "Couldn't check for updates. Check your connection."), "warning");
+      }
+    } finally {
+      state.checking = false;
+    }
+  }
+
+  function injectMenuItem() {
+    // Add "Check for updates" to the user dropdown when it exists.
+    var candidates = document.querySelectorAll("#userDropdownMenu .dropdown-item, .user-menu .dropdown-item, [id*='userMenu'] a, [id*='userMenu'] button");
+    var menu = null;
+    for (var i = 0; i < candidates.length; i++) {
+      menu = candidates[i].closest(".dropdown-menu");
+      if (menu) break;
+    }
+    if (!menu || menu.querySelector("[data-ce-check-updates]")) return;
+    var item = document.createElement("button");
+    item.type = "button";
+    item.className = "dropdown-item";
+    item.setAttribute("data-ce-check-updates", "1");
+    item.innerHTML = '<i class="bi bi-cloud-arrow-down me-2"></i>' + escapeHtml(txt("Verificar actualizações", "Check for updates"));
+    item.onclick = function () { checkForUpdates({ manual: true }); };
+    menu.appendChild(item);
+  }
+
+  async function init() {
+    injectMenuItem();
+    // Native live-update (Capgo) events — informational only.
+    try {
+      var LU = Plugins.CapacitorUpdater;
+      if (LU && typeof LU.addListener === "function") {
+        LU.addListener("updateAvailable", function (e) { console.log("[CE LiveUpdate] bundle available", e); });
+        LU.addListener("downloadComplete", function (e) { console.log("[CE LiveUpdate] bundle downloaded", e); });
+        LU.addListener("downloadFailed", function (e) { console.warn("[CE LiveUpdate] download failed", e); });
+      }
+    } catch (_) {}
+    await checkForUpdates({ manual: false });
+    setInterval(function () { checkForUpdates({ manual: false }); }, CHECK_INTERVAL_MS);
+    // Re-check when returning to the app after >30min away (e.g. back from
+    // the install-permission screen).
+    try {
+      if (AppPlugin && typeof AppPlugin.addListener === "function") {
+        AppPlugin.addListener("appStateChange", function (e) {
+          if (e && e.isActive && Date.now() - state.lastCheckAt > 30 * 60 * 1000) {
+            checkForUpdates({ manual: false });
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  window.CEAppUpdater = {
+    checkNow: function () { return checkForUpdates({ manual: true }); },
+    getState: function () { return state; }
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

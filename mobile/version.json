@@ -1,0 +1,14 @@
+{
+  "versionCode": 201,
+  "versionName": "0.2.1",
+  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-0.2.1.apk",
+  "sha256": "5c75df8c623f1b4d6661c5d4de67aa729e5a3a54165c60c3dfd75a90507ce2be",
+  "size": 11930588,
+  "minSupportedVersionCode": 0,
+  "releaseNotes": [
+    "Self-update system",
+    "Church group cell cascade in attendance",
+    "On-site and Online attendance"
+  ],
+  "publishedAt": "2026-12-12T04:31:12.930Z"
+}

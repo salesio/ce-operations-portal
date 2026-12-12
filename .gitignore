@@ -21,3 +21,6 @@ mobile-web/
 *.keystore
 *.jks
 signing.properties
+mobile/*.apk
+mobile/**/*.zip
+exports/*.apk

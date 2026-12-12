@@ -1,13 +1,14 @@
 {
   "name": "ce-mozambique-dashboard",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "mobile:web": "node scripts/build-mobile-web.mjs",
     "mobile:sync": "node scripts/build-mobile-web.mjs && npx cap sync android",
     "mobile:apk": "node scripts/build-mobile-web.mjs && npx cap sync android && cd android && ./gradlew assembleRelease",
+    "mobile:release": "node scripts/mobile-release.mjs",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "build:supabase": "vite build",
@@ -99,6 +100,8 @@
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capgo/capacitor-updater": "^9.1.1",
     "@supabase/supabase-js": "^2.49.8",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "nodemailer": "^10.3.1",
