@@ -7,7 +7,7 @@
   const adapters = {};
   const ALL_DOMAIN_IDS = [
     "funnel", "foundation", "financeExpenses", "reqInventory", "staff",
-    "cell", "fevo", "venue", "sacraments", "prison", "materials"
+    "cell", "fevo", "venue", "sacraments", "prison", "materials", "aiReports"
   ];
   const ROLE_DOMAIN_WHITELIST = {
     "Super Admin": ALL_DOMAIN_IDS,
@@ -36,11 +36,24 @@
     const roleAllowed = roleAllowsDomain(user, domainId);
     if (roleAllowed === false) return false;
     const adapter = adapters[domainId];
-    if (!adapter) return false;
+    if (!adapter) {
+      // AI Reports lives outside the domain adapters; gate it on the
+      // 'reports' module instead of denying every user.
+      if (domainId === "aiReports") {
+        return Boolean(accessApi()?.resolveModuleAccess?.(user, "reports")?.can_view);
+      }
+      return false;
+    }
     const moduleOk = adapter.canView ? adapter.canView(user) : Boolean(
       accessApi()?.resolveModuleAccess?.(user, adapter.accessModule || "reports")?.can_view
     );
-    if (!moduleOk) return false;
+    if (!moduleOk) {
+      // Oversight roles whitelisted for ALL domains (Main Pastor, National
+      // Admin) may view every report domain with the 'reports' module
+      // alone, without holding the underlying operational modules.
+      if (roleAllowed === true && accessApi()?.resolveModuleAccess?.(user, "reports")?.can_view) return true;
+      return false;
+    }
     if (roleAllowed === true) return true;
     const reportsAccess = accessApi()?.resolveModuleAccess?.(user, "reports");
     return Boolean(reportsAccess?.can_view);
