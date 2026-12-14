@@ -89777,8 +89777,21 @@ function bootDashboardApp() {
   };
   initMobileTouchOptimizer();
 
-  // Register Service Worker for PWA Standalone, Offline & Web Push Notifications
-  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  // Register Service Worker for PWA Standalone, Offline & Web Push Notifications.
+  // Web only: in the Capacitor app Capgo bundles own updates, and a service
+  // worker only serves stale assets across bundle swaps (blank/reload loops).
+  const ceIsNativeApp = typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform();
+  if (ceIsNativeApp) {
+    // One-time cleanup of any SW registered by earlier app builds.
+    try {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister().catch(() => {}))).catch(() => {});
+      }
+      if ("caches" in window) {
+        window.caches.keys().then((keys) => keys.forEach((k) => window.caches.delete(k).catch(() => {}))).catch(() => {});
+      }
+    } catch (_) {}
+  } else if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swReloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {

@@ -9,6 +9,9 @@
 
   const CLIENT_VERSION_KEY = "ce_portal_client_version";
   const POLL_INTERVAL_MS = 5 * 60 * 1000;
+  // In the Capacitor app, Capgo bundles own updates; the web purge/reload
+  // cycle only causes reload flashes there. Stay out of the way natively.
+  const isNativeApp = typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform();
   let isUpdating = false;
   let pendingUpdateVersion = null;
 
@@ -69,6 +72,7 @@
 
   async function forcePurgeAndReload(newVersion) {
     if (isUpdating) return;
+    if (isNativeApp) return;
     if (typeof window !== "undefined" && window.__ceApkUpdateInProgress) return;
     isUpdating = true;
     if (newVersion) setClientVersion(newVersion);
@@ -84,6 +88,7 @@
 
   async function checkForUpdate(options = {}) {
     if (isUpdating) return { updated: false, reason: "already_updating" };
+    if (isNativeApp) return { updated: false, reason: "native_capgo" };
     if (typeof window !== "undefined" && window.__ceApkUpdateInProgress) return { updated: false, reason: "apk_update_in_progress" };
     try {
       const res = await fetch(`./version.json?_t=${Date.now()}`, { cache: "no-store" });

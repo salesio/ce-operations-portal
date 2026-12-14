@@ -346,9 +346,12 @@
       }
       primary.disabled = false;
       primary.textContent = isPt ? "Instalar agora" : "Install now";
-      label.textContent = isPt
+      label.innerHTML = escapeHtml(isPt
         ? "Transferência concluída e verificada. Toque em Instalar."
-        : "Download complete and verified. Tap Install.";
+        : "Download complete and verified. Tap Install.") +
+        "<br>" + escapeHtml(isPt
+          ? "Se o Android verificar a app (Play Protect), é normal — aguarde e toque em Instalar."
+          : "If Android scans the app (Play Protect), that's normal — wait, then tap Install.");
       primary.onclick = async function () {
         try {
           await UpdaterPlugin.installDownloaded({ fileName: fileName });
