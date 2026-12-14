@@ -11367,6 +11367,7 @@ function renderPublicCellReportForm(successRecord = null) {
           <h1>${L("weeklyCellReportPublic")}</h1>
           <p class="text-secondary mb-0">${lang === "pt" ? "Preencha os 3 passos simples abaixo para submeter o relatório semanal da sua célula." : "Complete the 3 simple steps below to submit your cell's weekly report."}</p>
         </div>
+        <button type="button" class="btn-close btn-close-white ms-auto ce-cell-report-close" style="font-size:1.2rem;flex:0 0 auto" aria-label="${lang === "pt" ? "Fechar" : "Close"}" title="${lang === "pt" ? "Fechar e voltar" : "Close and go back"}" onclick="window.ceCloseCellReportForm && window.ceCloseCellReportForm()"></button>
       </div>
       <form id="publicCellReportForm" class="public-report-form" novalidate>
         ${legacyPublic ? `<div class="alert alert-warning py-2 mb-3">${lang === "pt" ? "Modo público legado activo apenas para demonstração. Não utilizar com dados reais." : "Legacy public mode enabled for demo. Do not use real data."}</div>` : ""}
@@ -11848,6 +11849,28 @@ function returnFromCellReportToDashboard() {
   const dashboardRoute = isCellLeaderOrAssistant(activeUser) ? "cellPortal" : "dashboard";
   setRoute(dashboardRoute);
   updateBackToTopVisibility();
+}
+
+if (typeof window !== "undefined") {
+  // Top-right ✕ on the Weekly Cell Report form: close/cancel and return.
+  // Additive only — warns before discarding an in-progress report.
+  window.ceCloseCellReportForm = function () {
+    try {
+      const form = byId("publicCellReportForm");
+      let dirty = false;
+      if (form) {
+        const cellSel = byId("publicCellSelect");
+        const dateEl = form.querySelector('[name="meeting_date"]');
+        dirty = Boolean(
+          (cellSel && cellSel.value) ||
+          (dateEl && dateEl.value) ||
+          form.querySelector("[data-cell-report-member-check]:checked")
+        );
+      }
+      if (dirty && !window.confirm(lang === "pt" ? "Fechar sem submeter? As alterações serão perdidas." : "Close without submitting? Your changes will be lost.")) return;
+    } catch (_) {}
+    returnFromCellReportToDashboard();
+  };
 }
 
 function collectPublicCellReport(form, proofMeta = null) {
@@ -60021,6 +60044,471 @@ function visualizeFevoWeeklyReports() {
 }
 window.visualizeFevoWeeklyReports = visualizeFevoWeeklyReports;
 
+/* ============================================================
+   F.E.V.O CHURCHES REPORT (automatic, per-church weekly sheet)
+   Aggregates FEVO activity reports + church first-timer counts
+   into Kassandra's layout: organised by church, sorted by total
+   first timers, non-submitting churches greyed at the bottom.
+   Display/export only — reads state, never writes.
+   ============================================================ */
+const FEVO_CHURCH_MONTHS_PT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const FEVO_CHURCH_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function fevoChurchWeekBucket(dateValue) {
+  const raw = String(dateValue || "").slice(0, 10);
+  const d = new Date(raw + "T00:00:00");
+  if (!raw || isNaN(d.getTime())) return null;
+  const week = Math.ceil(d.getDate() / 7);
+  const start = new Date(d.getFullYear(), d.getMonth(), (week - 1) * 7 + 1);
+  const monthLastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const end = new Date(d.getFullYear(), d.getMonth(), Math.min(start.getDate() + 6, monthLastDay));
+  return {
+    key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-W${week}`,
+    year: d.getFullYear(),
+    month: d.getMonth(),
+    week,
+    startDate: start,
+    endDate: end
+  };
+}
+
+function fevoChurchReportTitle(bucket, isPt) {
+  if (!bucket) return "F.E.V.O CHURCHES";
+  const month = (isPt ? FEVO_CHURCH_MONTHS_PT : FEVO_CHURCH_MONTHS_EN)[bucket.month] || "";
+  return isPt
+    ? `F.E.V.O IGREJAS — ${month} Semana ${bucket.week} — ${bucket.year}`
+    : `F.E.V.O CHURCHES — ${month} Week ${bucket.week} — ${bucket.year}`;
+}
+
+function fevoChurchShortName(name) {
+  const clean = String(name || "").trim().replace(/^E\.C\.\s*/i, "");
+  if (/maputo central/i.test(clean)) return "Maputo";
+  return clean || String(name || "").trim();
+}
+
+function buildFevoChurchReportData(weekKey) {
+  const isPt = lang === "pt";
+  const num = (v) => Number(v || 0);
+  const reports = (typeof scopedNested === "function" ? scopedNested(state.fevo?.reports || []) : (state.fevo?.reports || []));
+  const churchReports = state.cellLeadership?.churchReports || [];
+  const churches = (state.churches || []).filter((c) => c && (c.id || c.church_name || c.name));
+
+  const bucketOf = (r) => fevoChurchWeekBucket(r?.semana_inicio || r?.week_start_date || r?.report_date || r?.submitted_at || r?.created_at);
+  const targetBucket = fevoChurchWeekOptions().find((b) => b.key === weekKey) || fevoChurchWeekOptions()[0] || null;
+
+  const byChurch = new Map();
+  churches.forEach((church) => {
+    byChurch.set(String(church.id), {
+      id: church.id,
+      name: fevoChurchShortName(church.church_name || church.name || church.id),
+      followupContacted: 0, followupMembers: 0,
+      evangelized: 0, evangelismMembers: 0,
+      visited: 0, visitationMembers: 0,
+      prayerMeetings: 0, prayerMembers: 0,
+      ftWed: 0, ftSun: 0,
+      submitted: false
+    });
+  });
+  const churchByName = new Map(churches.map((c) => [String(c.church_name || c.name || "").trim().toLowerCase(), c]));
+
+  reports.forEach((r) => {
+    const bucket = bucketOf(r);
+    if (!bucket || bucket.key !== weekKey) return;
+    if (/draft|rejected/i.test(String(r.status || ""))) return;
+    const church = (r.church_id && byChurch.get(String(r.church_id))) || (() => {
+      const found = churchByName.get(String(r.church_name || "").trim().toLowerCase());
+      return found ? byChurch.get(String(found.id)) : null;
+    })();
+    if (!church) return;
+    church.submitted = true;
+    const membersPresent = num(r.members_present);
+    const type = String(r.activity_type || "").toLowerCase();
+    let kind = "";
+    if (/visit/i.test(type)) kind = "visitation";
+    else if (/ora|prayer/i.test(type)) kind = "prayer";
+    else if (/evangel/i.test(type)) kind = "evangelism";
+    else if (/follow|acompanh|aconselh|consolid/i.test(type)) kind = "followup";
+    else if (num(r.souls_visited) > 0) kind = "visitation";
+    else if (num(r.souls_evangelized) > 0) kind = "evangelism";
+    else if (num(r.souls_contacted) > 0) kind = "followup";
+    else if (num(r.days_of_prayer) > 0 || num(r.average_members_present) > 0) kind = "prayer";
+
+    if (kind === "followup") {
+      church.followupContacted += num(r.souls_contacted ?? r.total_people_contacted);
+      church.followupMembers += membersPresent;
+    } else if (kind === "evangelism") {
+      church.evangelized += num(r.souls_evangelized ?? r.people_reached);
+      church.evangelismMembers += membersPresent;
+    } else if (kind === "visitation") {
+      church.visited += num(r.souls_visited ?? r.people_visited);
+      church.visitationMembers += membersPresent;
+    } else if (kind === "prayer") {
+      church.prayerMeetings += num(r.days_of_prayer) || 1;
+      church.prayerMembers += num(r.average_members_present) > 0 ? num(r.average_members_present) : membersPresent;
+    }
+  });
+
+  churchReports.forEach((r) => {
+    const bucket = fevoChurchWeekBucket(r?.data_do_culto || r?.meeting_date || r?.data || r?.data_inicio);
+    if (!bucket || bucket.key !== weekKey) return;
+    const church = byChurch.get(String(r.church_id || ""));
+    if (!church) return;
+    const service = String(r.culto || r.meeting_type || r.service_type || "");
+    if (/quarta|wed/i.test(service)) church.ftWed += num(r.ft ?? r.first_timers_count);
+    else if (/domingo|sunday/i.test(service)) church.ftSun += num(r.ft ?? r.first_timers_count);
+  });
+
+  const rows = [...byChurch.values()].map((row) => ({ ...row, ftTotal: row.ftWed + row.ftSun }));
+  const byFt = (a, b) => (b.ftTotal - a.ftTotal) || (b.followupContacted - a.followupContacted) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const submitters = rows.filter((r) => r.submitted).sort(byFt);
+  const nonSubmitters = rows.filter((r) => !r.submitted).sort((a, b) => (b.ftTotal - a.ftTotal) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const ordered = [...submitters, ...nonSubmitters];
+  const totals = ordered.reduce((acc, r) => ({
+    followupContacted: acc.followupContacted + r.followupContacted,
+    followupMembers: acc.followupMembers + r.followupMembers,
+    evangelized: acc.evangelized + r.evangelized,
+    evangelismMembers: acc.evangelismMembers + r.evangelismMembers,
+    visited: acc.visited + r.visited,
+    visitationMembers: acc.visitationMembers + r.visitationMembers,
+    prayerMeetings: acc.prayerMeetings + r.prayerMeetings,
+    prayerMembers: acc.prayerMembers + r.prayerMembers,
+    ftWed: acc.ftWed + r.ftWed,
+    ftSun: acc.ftSun + r.ftSun,
+    ftTotal: acc.ftTotal + r.ftTotal
+  }), { followupContacted: 0, followupMembers: 0, evangelized: 0, evangelismMembers: 0, visited: 0, visitationMembers: 0, prayerMeetings: 0, prayerMembers: 0, ftWed: 0, ftSun: 0, ftTotal: 0 });
+
+  return {
+    weekKey,
+    bucket: targetBucket,
+    title: fevoChurchReportTitle(targetBucket, isPt),
+    rows: ordered,
+    totals,
+    nonSubmitters: nonSubmitters.map((r) => r.name)
+  };
+}
+
+function fevoChurchWeekOptions() {
+  const reports = (typeof scopedNested === "function" ? scopedNested(state.fevo?.reports || []) : (state.fevo?.reports || []));
+  const map = new Map();
+  reports.forEach((r) => {
+    const bucket = fevoChurchWeekBucket(r?.semana_inicio || r?.week_start_date || r?.report_date || r?.submitted_at || r?.created_at);
+    if (bucket) map.set(bucket.key, bucket);
+  });
+  return [...map.values()].sort((a, b) => b.startDate - a.startDate);
+}
+
+const FEVO_CHURCH_GROUPS = [
+  { labelPt: "FOLLOW-UP (Pessoas contactadas)", labelEn: "FOLLOW-UP (People contacted)", span: 2 },
+  { labelPt: "EVANGELIZAÇÃO (Almas evangelizadas)", labelEn: "EVANGELISM (Souls evangelized)", span: 2 },
+  { labelPt: "VISITAÇÃO (Pessoas visitadas)", labelEn: "VISITATION (People visited)", span: 2 },
+  { labelPt: "ORAÇÃO (Membros participando)", labelEn: "PRAYER (Members participating)", span: 2 },
+  { labelPt: "1ST TIMERS NO CULTO", labelEn: "1ST TIMERS IN SERVICE", span: 3, gold: true }
+];
+const FEVO_CHURCH_SUBS_PT = ["Pessoas Contactadas", "Members Participando", "Almas Alcançadas", "Members Participando", "Pessoas Visitadas", "Members Participando", "Encontros realizados", "Members Participando", "Quarta-feira", "Domingo", "TOTAL FT"];
+const FEVO_CHURCH_SUBS_EN = ["People Contacted", "Members Participating", "Souls Reached", "Members Participating", "People Visited", "Members Participating", "Meetings held", "Members Participating", "Wednesday", "Sunday", "TOTAL FT"];
+
+function fevoChurchReportTableHtml(data, isPt) {
+  const subs = isPt ? FEVO_CHURCH_SUBS_PT : FEVO_CHURCH_SUBS_EN;
+  const groupRow = FEVO_CHURCH_GROUPS.map((g) => `<th colspan="${g.span}" style="background:${g.gold ? "#B45309" : "#16324F"};color:#fff;text-align:center;padding:6px 8px;font-size:11px;letter-spacing:.02em;border:1px solid #8fa3b8">${escapeHtml(isPt ? g.labelPt : g.labelEn)}</th>`).join("");
+  const subRow = subs.map((s, i) => `<th style="background:${i >= 8 ? "#F6C65B" : "#33506E"};color:${i >= 8 ? "#1E293B" : "#fff"};text-align:center;padding:5px 6px;font-size:10.5px;border:1px solid #8fa3b8">${escapeHtml(s)}</th>`).join("");
+  const bodyRows = data.rows.map((r, idx) => {
+    const grey = !r.submitted;
+    const cellBg = grey ? "background:#C3CBD4;" : (idx % 2 ? "background:#F1F5F9;" : "background:#FFFFFF;");
+    const metrics = [r.followupContacted, r.followupMembers, r.evangelized, r.evangelismMembers, r.visited, r.visitationMembers, r.prayerMeetings, r.prayerMembers];
+    const obs = grey ? `<span style="font-style:italic;color:#7C2D12;font-weight:600">${isPt ? "Não enviou relatório" : "Did not submit reports"}</span>` : "";
+    return `<tr>
+      <td style="${cellBg}text-align:center;padding:4px 6px;border:1px solid #CBD5E1;font-size:12px">${idx + 1}</td>
+      <td style="${cellBg}padding:4px 8px;border:1px solid #CBD5E1;font-size:12px;font-weight:600;white-space:nowrap">${escapeHtml(r.name)}</td>
+      ${metrics.map((v) => `<td style="${grey ? "background:#C3CBD4;" : cellBg}text-align:center;padding:4px 6px;border:1px solid #CBD5E1;font-size:12px">${v}</td>`).join("")}
+      <td style="${cellBg}text-align:center;padding:4px 6px;border:1px solid #CBD5E1;font-size:12px">${r.ftWed}</td>
+      <td style="${cellBg}text-align:center;padding:4px 6px;border:1px solid #CBD5E1;font-size:12px">${r.ftSun}</td>
+      <td style="${cellBg}text-align:center;padding:4px 6px;border:1px solid #CBD5E1;font-size:12px;font-weight:700">${r.ftTotal}</td>
+      <td style="padding:4px 8px;border:1px solid #CBD5E1;font-size:12px;white-space:nowrap">${obs}</td>
+    </tr>`;
+  }).join("");
+  const t = data.totals;
+  const totalRow = `<tr>
+    <td colspan="2" style="background:#F6C65B;color:#1E293B;font-weight:800;padding:6px 8px;border:1px solid #B45309;text-align:left">${isPt ? "Total" : "Total"}</td>
+    ${[t.followupContacted, t.followupMembers, t.evangelized, t.evangelismMembers, t.visited, t.visitationMembers, t.prayerMeetings, t.prayerMembers, t.ftWed, t.ftSun, t.ftTotal].map((v) => `<td style="background:#F6C65B;color:#1E293B;font-weight:800;text-align:center;padding:6px;border:1px solid #B45309;font-size:12px">${v}</td>`).join("")}
+    <td style="background:#F6C65B;border:1px solid #B45309"></td>
+  </tr>`;
+  const footnote = data.nonSubmitters.length
+    ? `<div style="margin-top:10px;font-size:12px;color:#7C2D12;font-weight:600">*${isPt ? "Igrejas que não enviaram o relatório: " : "Churches that did not submit their report: "}${escapeHtml(data.nonSubmitters.join(", "))}</div>`
+    : "";
+  return `<div style="background:#FFFFFF;padding:14px;border-radius:8px">
+    <div style="background:linear-gradient(90deg,#F6C65B,#E5A83B);color:#1E293B;font-weight:800;font-size:18px;text-align:center;padding:10px 12px;border-radius:6px;letter-spacing:.02em">${escapeHtml(data.title)}</div>
+    <div class="table-responsive mt-2"><table style="width:100%;border-collapse:collapse;min-width:1080px">
+      <thead>
+        <tr><th style="background:#16324F;border:1px solid #8fa3b8" rowspan="2"></th><th style="background:#16324F;color:#fff;text-align:left;padding:6px 8px;font-size:11px;border:1px solid #8fa3b8" rowspan="2">${isPt ? "Igreja" : "Church"}</th>${groupRow}<th style="background:#16324F;color:#fff;text-align:center;padding:6px 8px;font-size:11px;border:1px solid #8fa3b8" rowspan="2">Obs</th></tr>
+        <tr>${subRow}</tr>
+      </thead>
+      <tbody>${bodyRows}${totalRow}</tbody>
+    </table></div>
+    ${footnote}
+  </div>`;
+}
+
+let fevoChurchReportCurrent = null;
+
+function openFevoChurchReport() {
+  const isPt = lang === "pt";
+  const weeks = fevoChurchWeekOptions();
+  if (!weeks.length) {
+    if (typeof showToast === "function") showToast(isPt ? "Não há relatórios F.E.V.O para gerar o relatório por igrejas." : "No F.E.V.O reports to build the churches report from.", "warning");
+    return;
+  }
+  let modalEl = byId("fevoChurchReportModal");
+  if (!modalEl) {
+    modalEl = document.createElement("div");
+    modalEl.id = "fevoChurchReportModal";
+    modalEl.className = "modal fade";
+    modalEl.setAttribute("tabindex", "-1");
+    modalEl.setAttribute("aria-hidden", "true");
+    modalEl.innerHTML = `
+      <div class="modal-dialog modal-fullscreen-lg-down modal-xl modal-dialog-scrollable">
+        <div class="modal-content" style="background:#0B1B33;color:#F1F5F9;border:1px solid rgba(246,198,91,.45);border-radius:14px">
+          <div class="modal-header" style="border-bottom:1px solid rgba(148,163,184,.3)">
+            <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-richtext-fill text-warning me-2"></i>${isPt ? "Relatório F.E.V.O por Igrejas" : "F.E.V.O Churches Report"}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="${isPt ? "Fechar" : "Close"}"></button>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <label class="fw-bold mb-0" for="fevoChurchWeekSelect">${isPt ? "Semana:" : "Week:"}</label>
+              <select id="fevoChurchWeekSelect" class="form-select" style="width:auto;max-width:340px"></select>
+              <span class="text-secondary small" id="fevoChurchWeekHint"></span>
+            </div>
+            <div id="fevoChurchReportPreview" class="table-responsive"></div>
+          </div>
+          <div class="modal-footer" style="border-top:1px solid rgba(148,163,184,.3)">
+            <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">${isPt ? "Fechar" : "Close"}</button>
+            <button type="button" class="btn btn-outline-danger" id="fevoChurchExportPdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+            <button type="button" class="btn btn-outline-cyan" id="fevoChurchExportPptx"><i class="bi bi-file-earmark-ppt me-1"></i>PowerPoint</button>
+            <button type="button" class="btn btn-ce-gold fw-bold" id="fevoChurchExportExcel"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(modalEl);
+    modalEl.querySelector("#fevoChurchExportExcel")?.addEventListener("click", () => { void exportFevoChurchReportExcel(); });
+    modalEl.querySelector("#fevoChurchExportPdf")?.addEventListener("click", () => { void exportFevoChurchReportPdf(); });
+    modalEl.querySelector("#fevoChurchExportPptx")?.addEventListener("click", () => { void exportFevoChurchReportPptx(); });
+    modalEl.querySelector("#fevoChurchWeekSelect")?.addEventListener("change", (e) => renderFevoChurchReportPreview(e.target.value));
+  }
+  const select = modalEl.querySelector("#fevoChurchWeekSelect");
+  select.innerHTML = weeks.map((w) => {
+    const month = (isPt ? FEVO_CHURCH_MONTHS_PT : FEVO_CHURCH_MONTHS_EN)[w.month] || "";
+    const label = `${month} ${w.year} — ${isPt ? "Semana" : "Week"} ${w.week} (${w.startDate.getDate()}–${w.endDate.getDate()})`;
+    return `<option value="${escapeAttr(w.key)}">${escapeHtml(label)}</option>`;
+  }).join("");
+  renderFevoChurchReportPreview(weeks[0].key);
+  const bs = window.bootstrap || (typeof bootstrap !== "undefined" ? bootstrap : null);
+  if (bs?.Modal) bs.Modal.getOrCreateInstance(modalEl).show();
+}
+
+function renderFevoChurchReportPreview(weekKey) {
+  const isPt = lang === "pt";
+  const data = buildFevoChurchReportData(weekKey);
+  fevoChurchReportCurrent = data;
+  const preview = byId("fevoChurchReportPreview");
+  if (preview) preview.innerHTML = fevoChurchReportTableHtml(data, isPt);
+  const hint = byId("fevoChurchWeekHint");
+  if (hint) hint.textContent = `${data.rows.filter((r) => r.submitted).length}/${data.rows.length} ${isPt ? "igrejas com relatório" : "churches submitted"}`;
+}
+
+function fevoChurchReportFilename(ext) {
+  const d = fevoChurchReportCurrent;
+  const slug = String(d?.title || "fevo-churches").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `${slug || "fevo-churches"}.${ext}`;
+}
+
+async function exportFevoChurchReportExcel() {
+  const isPt = lang === "pt";
+  const data = fevoChurchReportCurrent || buildFevoChurchReportData(fevoChurchWeekOptions()[0]?.key);
+  if (!data) return;
+  try {
+    const xlsx = window.XLSXStyled || await window.CELazyVendor?.ensureStyledXlsx?.() || window.XLSX || await window.CELazyVendor?.ensureXlsx?.();
+    if (!xlsx?.utils?.aoa_to_sheet || !xlsx?.writeFile) throw new Error("Excel library unavailable");
+    const rule = { style: "thin", color: { rgb: "CBD5E1" } };
+    const BORDER = { top: rule, bottom: rule, left: rule, right: rule };
+    const titleStyle = { font: { bold: true, sz: 16, color: { rgb: "1E293B" } }, fill: { fgColor: { rgb: "F6C65B" } }, alignment: { horizontal: "center", vertical: "center" }, border: BORDER };
+    const groupStyle = { font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "16324F" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: BORDER };
+    const groupGoldStyle = { ...groupStyle, fill: { fgColor: { rgb: "B45309" } } };
+    const subStyle = { font: { bold: true, sz: 9, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: "33506E" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: BORDER };
+    const subGoldStyle = { ...subStyle, font: { bold: true, sz: 9, color: { rgb: "1E293B" } }, fill: { fgColor: { rgb: "F6C65B" } } };
+    const bodyStyle = { font: { sz: 10, color: { rgb: "1E293B" } }, alignment: { vertical: "center" }, border: BORDER };
+    const centerStyle = { ...bodyStyle, alignment: { horizontal: "center", vertical: "center" } };
+    const greyStyle = { ...bodyStyle, fill: { fgColor: { rgb: "C3CBD4" } } };
+    const greyCenter = { ...centerStyle, fill: { fgColor: { rgb: "C3CBD4" } } };
+    const totalStyle = { font: { bold: true, sz: 10, color: { rgb: "1E293B" } }, fill: { fgColor: { rgb: "F6C65B" } }, alignment: { vertical: "center" }, border: BORDER };
+    const totalCenter = { ...totalStyle, alignment: { horizontal: "center", vertical: "center" } };
+
+    const subs = isPt ? FEVO_CHURCH_SUBS_PT : FEVO_CHURCH_SUBS_EN;
+    const aoa = [];
+    aoa.push([data.title]);
+    aoa.push(["S/n", isPt ? "Igreja" : "Church",
+      FEVO_CHURCH_GROUPS[0] ? (isPt ? FEVO_CHURCH_GROUPS[0].labelPt : FEVO_CHURCH_GROUPS[0].labelEn) : "", "",
+      isPt ? FEVO_CHURCH_GROUPS[1].labelPt : FEVO_CHURCH_GROUPS[1].labelEn, "",
+      isPt ? FEVO_CHURCH_GROUPS[2].labelPt : FEVO_CHURCH_GROUPS[2].labelEn, "",
+      isPt ? FEVO_CHURCH_GROUPS[3].labelPt : FEVO_CHURCH_GROUPS[3].labelEn, "",
+      isPt ? FEVO_CHURCH_GROUPS[4].labelPt : FEVO_CHURCH_GROUPS[4].labelEn, "", "",
+      "Obs"]);
+    // Row 2 spans handled via merges below; values only in first cell of each span.
+    aoa.push(["", "", ...subs, ""]);
+    data.rows.forEach((r, idx) => {
+      aoa.push([idx + 1, r.name, r.followupContacted, r.followupMembers, r.evangelized, r.evangelismMembers, r.visited, r.visitationMembers, r.prayerMeetings, r.prayerMembers, r.ftWed, r.ftSun, r.ftTotal, r.submitted ? "" : (isPt ? "Não enviou relatório" : "Did not submit reports")]);
+    });
+    const t = data.totals;
+    aoa.push([isPt ? "Total" : "Total", "", t.followupContacted, t.followupMembers, t.evangelized, t.evangelismMembers, t.visited, t.visitationMembers, t.prayerMeetings, t.prayerMembers, t.ftWed, t.ftSun, t.ftTotal, ""]);
+    if (data.nonSubmitters.length) {
+      aoa.push([]);
+      aoa.push([`${isPt ? "Igrejas que não enviaram o relatório: " : "Churches that did not submit their report: "}${data.nonSubmitters.join(", ")}`]);
+    }
+
+    const ws = xlsx.utils.aoa_to_sheet(aoa);
+    const lastCol = 13; // N
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: lastCol } },
+      { s: { r: 1, c: 2 }, e: { r: 1, c: 3 } },
+      { s: { r: 1, c: 4 }, e: { r: 1, c: 5 } },
+      { s: { r: 1, c: 6 }, e: { r: 1, c: 7 } },
+      { s: { r: 1, c: 8 }, e: { r: 1, c: 9 } },
+      { s: { r: 1, c: 10 }, e: { r: 1, c: 12 } }
+    ];
+    const totalRowIdx = 3 + data.rows.length;
+    if (data.nonSubmitters.length) {
+      ws["!merges"].push({ s: { r: totalRowIdx + 2, c: 0 }, e: { r: totalRowIdx + 2, c: lastCol } });
+    }
+    ws["!cols"] = [{ wch: 5 }, { wch: 24 }, ...Array(8).fill({ wch: 14 }), { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 30 }];
+    ws["!rows"] = [{ hpt: 30 }, { hpt: 32 }, { hpt: 34 }];
+    ws["!sheetProperties"] = { pageSetUpPr: { fitToPage: true } };
+    ws["!pageSetup"] = { orientation: "landscape", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
+    ws["!printTitleRows"] = "1:3";
+
+    const range = xlsx.utils.decode_range(ws["!ref"] || "A1:A1");
+    for (let R = range.s.r; R <= range.e.r; R++) {
+      for (let C = range.s.c; C <= range.e.c; C++) {
+        const addr = xlsx.utils.encode_cell({ r: R, c: C });
+        if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+        let style = bodyStyle;
+        if (R === 0) style = titleStyle;
+        else if (R === 1) style = C >= 10 && C <= 12 ? groupGoldStyle : groupStyle;
+        else if (R === 2) style = C >= 10 && C <= 12 ? subGoldStyle : subStyle;
+        else if (R === totalRowIdx) style = C === 0 ? totalStyle : totalCenter;
+        else if (R > 3 && R < totalRowIdx) {
+          const rowData = data.rows[R - 3];
+          const isGreyCell = rowData && !rowData.submitted && C >= 2 && C <= 9;
+          style = isGreyCell ? (C === 1 ? greyStyle : greyCenter) : (C === 0 || C >= 2 ? centerStyle : bodyStyle);
+          if (C === 1) style = rowData && !rowData.submitted ? greyStyle : bodyStyle;
+          if (C === 13 && rowData && !rowData.submitted) style = { ...greyStyle, font: { sz: 10, italic: true, bold: true, color: { rgb: "7C2D12" } } };
+        }
+        ws[addr].s = style;
+      }
+    }
+    // Total label spans A:B visually (keep A value, style both)
+    const wb = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(wb, ws, (isPt ? "FEVO Igrejas" : "FEVO Churches").slice(0, 31));
+    xlsx.writeFile(wb, fevoChurchReportFilename("xlsx"));
+    if (typeof showToast === "function") showToast(isPt ? "Excel gerado com sucesso." : "Excel generated successfully.", "success");
+  } catch (error) {
+    console.error("[FEVO Churches] Excel export failed", error);
+    if (typeof showToast === "function") showToast(isPt ? "Falha ao exportar Excel. Tente novamente." : "Excel export failed. Please try again.", "danger");
+  }
+}
+
+async function exportFevoChurchReportPdf() {
+  const isPt = lang === "pt";
+  const data = fevoChurchReportCurrent || buildFevoChurchReportData(fevoChurchWeekOptions()[0]?.key);
+  if (!data) return;
+  try {
+    const html2pdf = window.html2pdf || await window.CELazyVendor?.ensureHtml2Pdf?.();
+    if (typeof html2pdf !== "function") throw new Error("PDF library unavailable");
+    const container = document.createElement("div");
+    container.style.cssText = "position:absolute;left:-9999px;top:0;width:1100px;background:#fff;color:#172033;padding:16px;font:12px Arial,sans-serif";
+    container.innerHTML = fevoChurchReportTableHtml(data, isPt);
+    document.body.appendChild(container);
+    try {
+      await html2pdf().set({ margin: 6, filename: fevoChurchReportFilename("pdf"), image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: "mm", format: "a4", orientation: "landscape" } }).from(container).save();
+    } finally {
+      container.remove();
+    }
+    if (typeof showToast === "function") showToast(isPt ? "PDF gerado com sucesso." : "PDF generated successfully.", "success");
+  } catch (error) {
+    console.error("[FEVO Churches] PDF export failed", error);
+    if (typeof showToast === "function") showToast(isPt ? "Falha ao exportar PDF. Tente novamente." : "PDF export failed. Please try again.", "danger");
+  }
+}
+
+async function exportFevoChurchReportPptx() {
+  const isPt = lang === "pt";
+  const data = fevoChurchReportCurrent || buildFevoChurchReportData(fevoChurchWeekOptions()[0]?.key);
+  if (!data) return;
+  try {
+    const PptxGen = window.PptxGenJS || (await window.CELazyVendor?.ensurePptxGen?.());
+    if (!PptxGen) throw new Error("PowerPoint library unavailable");
+    const pptx = new PptxGen();
+    pptx.layout = "LAYOUT_WIDE";
+    pptx.title = data.title;
+    pptx.author = "Christ Embassy Mozambique Portal";
+    const subs = isPt ? FEVO_CHURCH_SUBS_PT : FEVO_CHURCH_SUBS_EN;
+    const groupCell = (text, gold) => ({ text, options: { fill: { color: gold ? "B45309" : "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle" } });
+    const subCell = (text, gold) => ({ text, options: { fill: { color: gold ? "F6C65B" : "33506E" }, color: gold ? "1E293B" : "FFFFFF", bold: true, fontSize: 9, align: "center", valign: "middle" } });
+    const headerRows = [
+      [{ text: "", options: { fill: { color: "16324F" } } }, { text: isPt ? "Igreja" : "Church", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "left", valign: "middle" } },
+        { text: isPt ? "FOLLOW-UP" : "FOLLOW-UP", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle", colspan: 2 } },
+        { text: isPt ? "EVANGELIZAÇÃO" : "EVANGELISM", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle", colspan: 2 } },
+        { text: isPt ? "VISITAÇÃO" : "VISITATION", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle", colspan: 2 } },
+        { text: isPt ? "ORAÇÃO" : "PRAYER", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle", colspan: 2 } },
+        { text: isPt ? "1ST TIMERS NO CULTO" : "1ST TIMERS IN SERVICE", options: { fill: { color: "B45309" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle", colspan: 3 } },
+        { text: "Obs", options: { fill: { color: "16324F" }, color: "FFFFFF", bold: true, fontSize: 10, align: "center", valign: "middle" } }],
+      [{ text: "S/n", options: { fill: { color: "33506E" }, color: "FFFFFF", bold: true, fontSize: 9, align: "center" } },
+        { text: "", options: { fill: { color: "33506E" } } },
+        ...subs.map((s, i) => subCell(s, i >= 8)),
+        { text: "", options: { fill: { color: "33506E" } } }]
+    ];
+    const colW = [0.45, 1.9, 1.02, 1.02, 1.02, 1.02, 1.02, 1.02, 1.02, 1.02, 0.85, 0.85, 0.9, 1.35];
+    const bodyRow = (r, idx) => {
+      const grey = !r.submitted;
+      const fill = grey ? "C3CBD4" : (idx % 2 ? "F1F5F9" : "FFFFFF");
+      const base = { fontSize: 9.5, color: "1E293B", valign: "middle" };
+      const c = (text, extra = {}) => ({ text: String(text), options: { ...base, fill: { color: fill }, align: "center", ...extra } });
+      return [
+        c(idx + 1),
+        { text: r.name, options: { ...base, fill: { color: fill }, bold: true, align: "left" } },
+        c(r.followupContacted), c(r.followupMembers), c(r.evangelized), c(r.evangelismMembers),
+        c(r.visited), c(r.visitationMembers), c(r.prayerMeetings), c(r.prayerMembers),
+        c(r.ftWed), c(r.ftSun),
+        { text: String(r.ftTotal), options: { ...base, fill: { color: fill }, bold: true, align: "center" } },
+        { text: grey ? (isPt ? "Não enviou relatório" : "Did not submit reports") : "", options: { ...base, fill: { color: "FFFFFF" }, align: "left", italic: grey, bold: grey, color: grey ? "7C2D12" : "1E293B", fontSize: 9 } }
+      ];
+    };
+    const t = data.totals;
+    const totalRow = [
+      { text: isPt ? "Total" : "Total", options: { fill: { color: "F6C65B" }, color: "1E293B", bold: true, fontSize: 10, colspan: 2 } },
+      ...[t.followupContacted, t.followupMembers, t.evangelized, t.evangelismMembers, t.visited, t.visitationMembers, t.prayerMeetings, t.prayerMembers, t.ftWed, t.ftSun, t.ftTotal].map((v) => ({ text: String(v), options: { fill: { color: "F6C65B" }, color: "1E293B", bold: true, fontSize: 10, align: "center" } })),
+      { text: "", options: { fill: { color: "F6C65B" } } }
+    ];
+    const perSlide = 20;
+    for (let start = 0; start < data.rows.length; start += perSlide) {
+      const slide = pptx.addSlide();
+      slide.background = { color: "081121" };
+      slide.addText(data.title, { x: 0.3, y: 0.18, w: 12.7, h: 0.5, fontSize: 20, bold: true, color: "F6C65B", align: "center" });
+      const chunk = data.rows.slice(start, start + perSlide);
+      const isLastChunk = start + perSlide >= data.rows.length;
+      const rows = [...headerRows, ...chunk.map((r, i) => bodyRow(r, start + i))];
+      if (isLastChunk) rows.push(totalRow);
+      slide.addTable(rows, { x: 0.2, y: 0.85, w: 12.93, colW, border: { type: "solid", pt: 0.5, color: "CBD5E1" }, fontFace: "Calibri", autoPage: false });
+      if (isLastChunk && data.nonSubmitters.length) {
+        slide.addText(`*${isPt ? "Igrejas que não enviaram o relatório: " : "Churches that did not submit their report: "}${data.nonSubmitters.join(", ")}`, { x: 0.3, y: 7.0, w: 12.7, h: 0.35, fontSize: 11, bold: true, color: "FCA5A5" });
+      }
+    }
+    await pptx.writeFile({ fileName: fevoChurchReportFilename("pptx") });
+    if (typeof showToast === "function") showToast(isPt ? "PowerPoint gerado com sucesso." : "PowerPoint generated successfully.", "success");
+  } catch (error) {
+    console.error("[FEVO Churches] PowerPoint export failed", error);
+    if (typeof showToast === "function") showToast(isPt ? "Falha ao exportar PowerPoint. Tente novamente." : "PowerPoint export failed. Please try again.", "danger");
+  }
+}
+window.openFevoChurchReport = openFevoChurchReport;
+
 function renderFevo(activeTab = "overview") {
   const isPt = lang === "pt";
   const configs = scopedNested(state.fevo.weeklyConfigurations);
@@ -60188,6 +60676,7 @@ function renderFevoWeeklyReport(report, reports, noReports) {
         <div class="action-cluster">
           <button type="button" class="btn btn-sm btn-outline-warning" data-fevo-visualize><i class="bi bi-file-earmark-richtext me-1"></i>${lang === "pt" ? "Visualizar Relatório" : "Visualize Report"}</button>
           <button type="button" class="btn btn-sm btn-outline-warning" data-fevo-group-comparison="preview"><i class="bi bi-columns-gap me-1"></i>${lang === "pt" ? "Visualizar Comparação" : "Visualize Comparison"}</button>
+          <button type="button" class="btn btn-sm btn-ce-gold" data-fevo-church-report><i class="bi bi-building me-1"></i>${lang === "pt" ? "Relatório por Igrejas" : "Churches Report"}</button>
           <button type="button" class="btn btn-sm btn-ce-gold" data-fevo-report-export="pdf">${L("exportPdf")}</button>
           <button type="button" class="btn btn-sm btn-outline-cyan" data-fevo-report-export="excel">${L("exportExcel")}</button>
         </div>
@@ -78645,6 +79134,11 @@ document.addEventListener("click", async (event) => {
     if (openButton.dataset.fevoGroupName) initialRecord.group_name = openButton.dataset.fevoGroupName;
     if (openButton.dataset.fevoTeam) initialRecord.team = openButton.dataset.fevoTeam;
     return openForm(formType, null, { initialRecord });
+  }
+  const fevoChurchReportButton = event.target.closest("[data-fevo-church-report]");
+  if (fevoChurchReportButton) {
+    openFevoChurchReport();
+    return;
   }
   const fevoVisualizeButton = event.target.closest("[data-fevo-visualize]");
   if (fevoVisualizeButton) {
