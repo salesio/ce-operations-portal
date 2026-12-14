@@ -21699,7 +21699,9 @@ function renderExecutiveAttendanceMainWidgetContent() {
 
 
 function dashboardToday() {
-  return new Date("2026-07-14T12:00:00");
+  // Real today. (Previously frozen at a July 2026 demo date, which anchored
+  // every dashboard period KPI to July while live data is in December.)
+  return new Date();
 }
 
 function dateOnly(value) {
@@ -21873,6 +21875,25 @@ function getDashboardCardsForUser(user = activeUser) {
   const disbursements = dashboardScope(state.financeDisbursements || []);
   const baptisms = dashboardScope(state.sacraments?.baptisms || []);
   const periodFirstTimers = firstTimers.filter((p) => inDashboardRange(p, ["data_do_culto", "created_at"], range));
+  // FT/NC for the dashboard come from Cell Ministry weekly reports +
+  // Church reports (Pastoral Care records are not reliably entered there).
+  // Church-service cell reports are excluded here because their totals
+  // are already consolidated into churchReports — counting both would
+  // double-count.
+  const reportFtNc = (() => {
+    try {
+      if (typeof autoConsolidateAllChurchReports === "function") autoConsolidateAllChurchReports();
+      const leadership = state.cellLeadership || {};
+      const dateFields = ["meeting_date", "data_do_culto", "data_inicio", "created_at"];
+      const weekly = dashboardScope((leadership.cellReports || []).filter((r) => !isChurchServiceAttendanceReport(r) && inDashboardRange(r, dateFields, range)));
+      const churchReps = dashboardScope((leadership.churchReports || []).filter((r) => inDashboardRange(r, dateFields, range)));
+      const sumFt = (arr) => arr.reduce((s, r) => s + Number(r.ft ?? r.first_timers_count ?? 0), 0);
+      const sumNc = (arr) => arr.reduce((s, r) => s + Number(r.nc ?? r.new_converts_count ?? r.new_converts ?? 0), 0);
+      return { ft: sumFt(weekly) + sumFt(churchReps), nc: sumNc(weekly) + sumNc(churchReps) };
+    } catch (_) {
+      return { ft: periodFirstTimers.length, nc: periodFirstTimers.filter((p) => isFirstTimerBornAgain(p)).length };
+    }
+  })();
   const todayIso = dashboardToday().toISOString().slice(0, 10);
   const todayFinance = finance.filter((f) => (f.data || f.created_at || "").slice(0, 10) === todayIso && /Verificado|Verified|Inclu/.test(f.estado || ""));
   const monthFinance = finance.filter((f) => inDashboardRange(f, ["data"], dashboardDateRange("month")) && /Verificado|Verified|Inclu/.test(f.estado || ""));
@@ -21890,8 +21911,8 @@ function getDashboardCardsForUser(user = activeUser) {
   const foundationEnrolmentsValue = students.filter((s) => inDashboardRange(s, ["mes_de_inscricao", "created_at"], currentQuarter)).length
     || foundationInterestFromFirstTimers;
   const cards = [
-    { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor", "Viewer"], module: "firstTimers", icon: "bi-person-heart", title: L("totalFirstTimers"), value: periodFirstTimers.length, subtitle: L("visitorsCaptured"), periodLabel: range.label, filterPayload: { date_range: dashboardPageState.period, churchId: user.can_view_all_churches ? "" : user.church_id } },
-    { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor"], module: "firstTimers", icon: "bi-stars", title: L("newConverts"), value: periodFirstTimers.filter((p) => isFirstTimerBornAgain(p)).length, subtitle: L("bornAgainHint"), periodLabel: range.label, filterPayload: { born_again: true, date_range: dashboardPageState.period } },
+    { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor", "Viewer"], module: "firstTimers", icon: "bi-person-heart", title: L("totalFirstTimers"), value: reportFtNc.ft, subtitle: L("visitorsCaptured"), periodLabel: range.label, filterPayload: { date_range: dashboardPageState.period, churchId: user.can_view_all_churches ? "" : user.church_id } },
+    { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor"], module: "firstTimers", icon: "bi-stars", title: L("newConverts"), value: reportFtNc.nc, subtitle: L("bornAgainHint"), periodLabel: range.label, filterPayload: { born_again: true, date_range: dashboardPageState.period } },
     { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor"], module: "foundation", icon: "bi-mortarboard", title: L("foundationEnrolments"), value: foundationEnrolmentsValue, subtitle: students.length ? L("activeEnrolments") : L("wantFoundation"), periodLabel: dashboardQuarterLabel(), filterPayload: { quarter: "current_quarter", quer_escola_de_fundacao: !students.length } },
     { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor"], module: "foundation", targetTab: "graduations", icon: "bi-award", title: L("graduations"), value: students.filter((s) => s.graduado && inDashboardRange(s, ["updated_at", "created_at"], lastQuarter)).length, subtitle: L("completedGraduations"), periodLabel: lastQuarter.label, filterPayload: { quarter: "last_quarter", graduado: true } },
     { roles: ["Super Admin", "Main Pastor", "National Admin", "Church Pastor", "Department Head"], module: "cellMinistryOverview", icon: "bi-diagram-3", title: L("activeCells"), value: cells.filter((c) => statusKey(c.status || c.estado) === "active" || /Activo|Active/i.test(c.status || c.estado || "")).length || cells.length, subtitle: L("cellGrowth"), periodLabel: L("currentReport"), filterPayload: { status: "Activo" } },
@@ -33485,6 +33506,20 @@ function renderDashboard() {
   const isStudentGraduated = (s) => Boolean(s?.graduado ?? s?.graduated ?? /graduad|completed/i.test(s?.status || s?.estado || ""));
   let totalFt = firstTimers.length;
   let newConverts = firstTimers.filter((p) => isFirstTimerBornAgain(p)).length;
+  try {
+    // FT/NC totals come from Cell Ministry weekly reports + Church reports
+    // (Pastoral Care records are not reliably entered). Church-service
+    // cell reports are excluded here because their totals are already
+    // consolidated into churchReports.
+    if (typeof autoConsolidateAllChurchReports === "function") autoConsolidateAllChurchReports();
+    const leadershipFtNc = state.cellLeadership || {};
+    const weeklyFtNc = dashboardScope((leadershipFtNc.cellReports || []).filter((r) => !isChurchServiceAttendanceReport(r)));
+    const churchFtNc = dashboardScope(leadershipFtNc.churchReports || []);
+    const sumFtR = (arr) => arr.reduce((s, r) => s + Number(r.ft ?? r.first_timers_count ?? 0), 0);
+    const sumNcR = (arr) => arr.reduce((s, r) => s + Number(r.nc ?? r.new_converts_count ?? r.new_converts ?? 0), 0);
+    totalFt = sumFtR(weeklyFtNc) + sumFtR(churchFtNc);
+    newConverts = sumNcR(weeklyFtNc) + sumNcR(churchFtNc);
+  } catch (_) {}
   let fsActive = students.filter((s) => !isStudentGraduated(s)).length;
   let fsGrads = students.filter((s) => isStudentGraduated(s)).length;
   let totalGivingNum = finance.reduce((sum, f) => sum + Number(f.valor ?? f.amount ?? 0), 0);
