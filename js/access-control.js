@@ -1084,7 +1084,20 @@
 
     const rNorm = String(user.role || user.role_name || "").trim().toLowerCase();
     const userEmail = String(user.email || "").trim().toLowerCase();
-    if ((user.department_permissions || []).includes("*") || user.role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin" || rNorm === "main pastor") {
+    if ((user.department_permissions || []).includes("*") || user.role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin") {
+      return { module, ...FULL_ACCESS, can_view_salary: true, can_review: true, can_forward: true, can_register_inventory: true };
+    }
+    if (rNorm === "main pastor" || rNorm === "group pastor") {
+      // Main/Group Pastor: honour the explicit module list set in Users &
+      // Roles (department_permissions). Not listed = hidden. Accounts with
+      // no explicit list (legacy/seed) keep the previous full access.
+      const grants = Array.isArray(user.department_permissions) ? user.department_permissions.filter(Boolean) : [];
+      if (grants.length && !grants.includes("*")) {
+        if (module === "dashboard" || module === "feedback" || module === "notifications" || grants.includes(module)) {
+          return { module, ...FULL_ACCESS, can_view_salary: true, can_review: true, can_forward: true, can_register_inventory: true };
+        }
+        return base;
+      }
       return { module, ...FULL_ACCESS, can_view_salary: true, can_review: true, can_forward: true, can_register_inventory: true };
     }
     const userNameLower = String(user.name || user.full_name || "").trim().toLowerCase();
@@ -1113,7 +1126,10 @@
 
     let access = base;
     if (roleTemplate?.modules?.[module]) {
-      if (!hasStrictExplicitPerms || isGlobalOrPastorRole || isUniversalModule || legacy || explicit) {
+      // Main Pastor template must not override an explicit Users & Roles
+      // module list (department_permissions) — see resolveModuleAccess above.
+      const pastorTemplateBypass = isGlobalOrPastorRole && !(roleKey === "Main Pastor" && hasStrictExplicitPerms);
+      if (!hasStrictExplicitPerms || pastorTemplateBypass || isUniversalModule || legacy || explicit) {
         access = mergeAccess(base, roleTemplate.modules[module]);
       }
     }

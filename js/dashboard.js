@@ -16808,9 +16808,14 @@ function fallbackCanViewModule(user = activeUser, module = "dashboard") {
   const role = user.role || "";
   const rNorm = String(role).trim().toLowerCase();
   const grants = user.department_permissions || [];
-  if (grants.includes("*") || role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin" || role === "Group Pastor" || rNorm === "group pastor") return true;
-  if (module === "dashboard" || module === "feedback") return true;
-  if (role === "Main Pastor") return !["accessControl"].includes(module);
+  if (grants.includes("*") || role === "Super Admin" || rNorm === "super_admin" || rNorm === "super admin") return true;
+  if (module === "dashboard" || module === "feedback" || module === "notifications") return true;
+  if (role === "Main Pastor" || role === "Group Pastor" || rNorm === "main pastor" || rNorm === "group pastor") {
+    // Honour the explicit Users & Roles module list when one is set;
+    // legacy/seed accounts without a list keep full (except Access Control).
+    if (Array.isArray(grants) && grants.length && !grants.includes("*")) return grants.includes(module);
+    return !["accessControl"].includes(module);
+  }
   if (role === "Church Pastor") return !["usersRoles", "accessControl", "auditLogs"].includes(module);
   if (role === "Finance Head" || role === "Finance Officer") return ["finance", "partnership", "reports", "requisitions", "auditLogs"].includes(module);
   if (role === "Partnership Coordinator") return ["partnership", "finance", "reports", "notifications"].includes(module);
