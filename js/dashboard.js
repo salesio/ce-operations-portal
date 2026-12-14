@@ -12260,6 +12260,7 @@ async function submitPublicCellReport(form) {
   // which makes a report appear submitted on this device while remaining invisible
   // to everyone else. Use the Supabase adapter directly, then an awaited upsert fallback.
   let persisted = false;
+  let persistErrorDetail = "";
   const cellSb = window.CESupabase?.cellMinistrySupabaseAdapter || window.cellMinistrySupabaseAdapter;
   const sbClient = window.CESupabase?.getRawClient?.() || window.CESupabase?.getSupabaseFoundationClient?.() || window.CESupabase?.getSupabaseClient?.() || window.supabase;
   if (cellSb?.createCellReport) {
@@ -12277,9 +12278,14 @@ async function submitPublicCellReport(form) {
         persisted = true;
       } else {
         console.warn("[CE CellReport public] Supabase adapter rejected report", result);
+        try {
+          const errObj = result?.error || null;
+          persistErrorDetail = errObj ? String(errObj.message || errObj.code || JSON.stringify(errObj)) : "adapter rejected";
+        } catch (_) { persistErrorDetail = "adapter rejected"; }
       }
     } catch (error) {
       console.warn("[CE CellReport public] Supabase adapter write failed", error);
+      persistErrorDetail = error?.message ? String(error.message) : String(error || "");
     }
   }
   if (!persisted && sbClient?.from) {
@@ -12314,12 +12320,17 @@ async function submitPublicCellReport(form) {
       persisted = true;
     } else {
       console.error("[CE CellReport public] Supabase upsert failed", saveError);
+      if (saveError) {
+        persistErrorDetail = `${saveError.code || ""} ${saveError.message || ""}`.trim() || persistErrorDetail;
+      }
     }
   }
   if (!persisted) {
-    throw new Error(lang === "pt"
+    const detail = String(persistErrorDetail || "").trim().slice(0, 180);
+    const suffix = detail ? ` [${detail}]` : "";
+    throw new Error((lang === "pt"
       ? "O relatório não foi guardado no servidor. Verifique a ligação à internet e tente novamente."
-      : "The report was not saved to the server. Check your internet connection and try again.");
+      : "The report was not saved to the server. Check your internet connection and try again.") + suffix);
   }
 
   const internalReport = cellReportSubmissionToInternalReport(submission);
