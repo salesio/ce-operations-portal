@@ -31600,8 +31600,12 @@ function renderCellLeaderPortal() {
     const tithePercent = allMembers.length ? Math.round((tithers / allMembers.length) * 100) : 0;
 
     const unconfirmedMembersCount = safeMembers.filter((m) => !m.reconciliation_status || m.reconciliation_status === "Pending").length;
-    const isReadOnlyPortal = ["alec_manager", "ALEC Coordinator", "ALEC Manager"].includes(activeUser?.role) ||
-      (!isCellHead && !isCellLeaderOrAssistant(activeUser) && !["Super Admin", "Main Pastor", "National Admin", "Administrator", "Admin", "Cell Ministry Head"].includes(activeUser?.role) && !hasCellPortalPermission("cell_portal.edit"));
+    const leadsContextCell = Boolean(context?.cell_id) && (
+      String(activeUser?.cell_id || "") === String(context.cell_id) ||
+      (Array.isArray(activeUser?.assigned_cells) && activeUser.assigned_cells.map(String).includes(String(context.cell_id)))
+    );
+    const isReadOnlyPortal = !leadsContextCell && (["alec_manager", "ALEC Coordinator", "ALEC Manager"].includes(activeUser?.role) ||
+      (!isCellHead && !isCellLeaderOrAssistant(activeUser) && !["Super Admin", "Main Pastor", "National Admin", "Administrator", "Admin", "Cell Ministry Head"].includes(activeUser?.role) && !hasCellPortalPermission("cell_portal.edit")));
 
     const activeFiltersCount = [
       cellPortalPageState.reconciliationStatus,
