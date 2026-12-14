@@ -5401,11 +5401,11 @@ async function printCellGroupComparisonReport(report) {
         { x: margin + columnWidth + gap, title: report.isPt ? "○  NÃO SUBMETEU" : "○  DID NOT SUBMIT", count: group.missing.length, rows: group.missing.slice(pageIndex * chunkSize, (pageIndex + 1) * chunkSize), bg: "#fff7e8", color: "#8a5b16" }
       ];
       const headers = isAttendance
-        ? (report.isPt ? ["CÉLULA", "DATA", "CULTO", "PRESENÇAS", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "SERVICE", "ATTENDANCE", "ONLINE", "FT", "NC"])
-        : (report.isPt ? ["CÉLULA", "DATA", "PRESENÇAS", "ONLINE", "FT", "NC"] : ["CELL", "DATE", "ATTENDANCE", "ONLINE", "FT", "NC"]);
+        ? (report.isPt ? ["CÉLULA", "LÍDER", "DATA", "CULTO", "PRESENÇAS", "ONLINE", "FT", "NC", "OFERTA"] : ["CELL", "LEADER", "DATE", "SERVICE", "ATTENDANCE", "ONLINE", "FT", "NC", "OFFERING"])
+        : (report.isPt ? ["CÉLULA", "LÍDER", "DATA", "PRESENÇAS", "ONLINE", "FT", "NC", "OFERTA"] : ["CELL", "LEADER", "DATE", "ATTENDANCE", "ONLINE", "FT", "NC", "OFFERING"]);
       const colWidths = isAttendance
-        ? [columnWidth * .34, columnWidth * .13, columnWidth * .14, columnWidth * .11, columnWidth * .10, columnWidth * .09, columnWidth * .09]
-        : [columnWidth * .40, columnWidth * .16, columnWidth * .12, columnWidth * .12, columnWidth * .10, columnWidth * .10];
+        ? [columnWidth * .22, columnWidth * .16, columnWidth * .10, columnWidth * .12, columnWidth * .09, columnWidth * .08, columnWidth * .07, columnWidth * .07, columnWidth * .09]
+        : [columnWidth * .24, columnWidth * .18, columnWidth * .12, columnWidth * .11, columnWidth * .10, columnWidth * .08, columnWidth * .08, columnWidth * .09];
       panels.forEach((panel) => {
         context.fillStyle = "#ffffff"; context.fillRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
         context.strokeStyle = "#d7e0e9"; context.lineWidth = 2; context.strokeRect(panel.x, panelTop, columnWidth, panelBottom - panelTop);
@@ -5422,10 +5422,10 @@ async function printCellGroupComparisonReport(report) {
           if (idx % 2 === 1) { context.fillStyle = "#f8fafc"; context.fillRect(panel.x + 1, y, columnWidth - 2, rowHeight); }
           context.strokeStyle = "#e5ebf0"; context.lineWidth = 1; context.beginPath(); context.moveTo(panel.x + 1, y + rowHeight); context.lineTo(panel.x + columnWidth - 1, y + rowHeight); context.stroke();
           const values = isAttendance
-            ? [row.cellName, row.date, row.service || "—", row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts]
-            : [row.cellName, row.date, row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts];
+            ? [row.cellName, row.leaderName || "—", row.date, row.service || "—", row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0]
+            : [row.cellName, row.leaderName || "—", row.date, row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0];
           x = panel.x + 10; context.font = "17px Arial"; context.fillStyle = "#183b56"; context.textAlign = "left";
-          const centerStart = isAttendance ? 2 : 1;
+          const centerStart = isAttendance ? 3 : 2;
           values.forEach((value, i) => {
             const maxWidth = colWidths[i] - 8;
             const text = fitText(value, maxWidth, i === 0 ? "bold 17px Arial" : "17px Arial");
@@ -54089,8 +54089,10 @@ function churchAttendanceBreakdown(report) {
 }
 
 function churchTotalPresences(report) {
+  // Canonical attendance: On-site + Online. The stored att/physical counts
+  // already include first-timers present, so FT/NC must NOT be added again.
   const { present, online } = churchAttendanceBreakdown(report);
-  return present + online + Number(report?.ft ?? report?.first_timers_count ?? 0) + Number(report?.nc ?? report?.new_converts ?? report?.new_converts_count ?? 0);
+  return present + online;
 }
 
 function computeChurchComplianceData(st = churchReportPageState) {
@@ -56465,8 +56467,8 @@ function renderCellMinistry(activeTab = "alecOverview") {
       const missingPct = totalCellsCount > 0 ? (100 - pct) : 0;
 
       const att = sumNum(curArr, ["att", "attendance", "total_attendance", "presentes"]);
-      const phys = sumNum(curArr, ["physical_count", "physical_attendance", "presencas_fisicas", "fisico"]);
-      const onl = sumNum(curArr, ["online_count", "online_attendance", "participacao_online", "online"]);
+      const phys = sumNum(curArr, ["physical_count", "physical_attendees_count", "physical_attendance", "presencas_fisicas", "fisico"]);
+      const onl = sumNum(curArr, ["online_count", "online_attendees_count", "online_attendance", "participacao_online", "online"]);
       const prevAtt = sumNum(prevArr, ["att", "attendance", "total_attendance", "presentes"]);
       const attDeltaPct = prevAtt > 0 ? Math.round(((att - prevAtt) / prevAtt) * 100) : (att > 0 ? 100 : 0);
 
@@ -56493,8 +56495,8 @@ function renderCellMinistry(activeTab = "alecOverview") {
           missing: gMiss,
           pct: gPct,
           att: sumNum(gReports, ["att", "attendance", "total_attendance", "presentes"]),
-          phys: sumNum(gReports, ["physical_count", "physical_attendance", "presencas_fisicas", "fisico"]),
-          onl: sumNum(gReports, ["online_count", "online_attendance", "participacao_online", "online"]),
+          phys: sumNum(gReports, ["physical_count", "physical_attendees_count", "physical_attendance", "presencas_fisicas", "fisico"]),
+          onl: sumNum(gReports, ["online_count", "online_attendees_count", "online_attendance", "participacao_online", "online"]),
           ft: sumNum(gReports, ["ft", "first_timers", "primeiras_vezes"]),
           nc: sumNum(gReports, ["nc", "new_converts", "novos_convertidos"])
         };
@@ -90310,7 +90312,7 @@ document.addEventListener("click", (event) => {
       const cellsTableHtml = (filteredCells.length || missingCells.length) ? `
         <h3 class="section-heading">${isPtPdf ? "Detalhe por Célula Individual" : "Individual Cell Reports Breakdown"} (${filteredCells.length + missingCells.length})</h3>
         <table>
-          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th class="num">${isPtPdf ? "Presenças" : "Attendance"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th><th>${isPtPdf ? "Célula" : "Cell"}</th><th>${isPtPdf ? "Grupo" : "Group"}</th><th>${isPtPdf ? "Líder" : "Leader"}</th><th>${isPtPdf ? "Estado" : "Status"}</th></tr></thead>
+          <thead><tr><th>${isPtPdf ? "Data" : "Date"}</th><th>${isPtPdf ? "Culto" : "Service"}</th><th class="num">${isPtPdf ? "Presenças" : "Attendance"}</th><th class="num">Online</th><th class="num">FT</th><th class="num">NC</th><th>${isPtPdf ? "Célula" : "Cell"}</th><th>${isPtPdf ? "Grupo" : "Group"}</th><th>${isPtPdf ? "Líder" : "Leader"}</th><th>${isPtPdf ? "Estado" : "Status"}</th><th class="num">${isPtPdf ? "Oferta" : "Offering"}</th></tr></thead>
           <tbody>
             ${filteredCells.map((r) => {
               const dt = String(r.data_do_culto || r.meeting_date || r.data_inicio || r.data || "").slice(0, 10) || "—";
@@ -90321,10 +90323,10 @@ document.addEventListener("click", (event) => {
               const phys = Number(r.physical_attendees_count ?? r.metadata?.physical_count ?? Math.max(0, att - on));
               const ft = Number(r.ft || r.first_timers_count || 0);
               const nc = Number(r.nc || r.new_converts || r.new_converts_count || 0);
-              return `<tr><td>${escapeHtml(dt)}</td><td>${escapeHtml(svc)}</td><td class="num bold">${phys + on + ft + nc}</td><td class="num">${on}</td><td class="num">${ft}</td><td class="num">${nc}</td><td class="bold">${escapeHtml(r.celula || r.cell_name || "—")}</td><td>${escapeHtml(resolveGroupNameForReport(r))}</td><td>${escapeHtml(r.nome_do_lider || r.submetido_por || "—")}</td><td>${escapeHtml(submittedLabel)}</td></tr>`;
+              return `<tr><td>${escapeHtml(dt)}</td><td>${escapeHtml(svc)}</td><td class="num bold">${Number(r.att ?? r.attendance_count ?? (phys + on))}</td><td class="num">${on}</td><td class="num">${ft}</td><td class="num">${nc}</td><td class="bold">${escapeHtml(r.celula || r.cell_name || "—")}</td><td>${escapeHtml(resolveGroupNameForReport(r))}</td><td>${escapeHtml(r.nome_do_lider || r.submetido_por || "—")}</td><td>${escapeHtml(submittedLabel)}</td><td class="num">${Number(r.oferta ?? r.offering_amount ?? 0)}</td></tr>`;
             }).join("")}
-            ${missingCells.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="bold">${escapeHtml(m.celula)}</td><td>${escapeHtml(m.cell_group_name || "—")}</td><td>${escapeHtml(m.nome_do_lider || "—")}</td><td>${escapeHtml(missingLabel)}</td></tr>`).join("")}
-            <tr class="total-row"><td colspan="2">${isPtPdf ? "Total Geral Consolidado" : "Consolidated Total"} (${filteredCells.length} ${isPtPdf ? "submetidos" : "submitted"} · ${missingCells.length} ${isPtPdf ? "não submetidos" : "did not submit"})</td><td class="num">${totalPhysical}</td><td class="num">${totalOnline}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.ft || r.first_timers_count || 0), 0)}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.nc || r.new_converts_count || 0), 0)}</td><td colspan="4"></td></tr>
+            ${missingCells.map((m) => `<tr><td>—</td><td>${escapeHtml(m.culto || "—")}</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="bold">${escapeHtml(m.celula)}</td><td>${escapeHtml(m.cell_group_name || "—")}</td><td>${escapeHtml(m.nome_do_lider || "—")}</td><td>${escapeHtml(missingLabel)}</td><td class="num">0</td></tr>`).join("")}
+            <tr class="total-row"><td colspan="2">${isPtPdf ? "Total Geral Consolidado" : "Consolidated Total"} (${filteredCells.length} ${isPtPdf ? "submetidos" : "submitted"} · ${missingCells.length} ${isPtPdf ? "não submetidos" : "did not submit"})</td><td class="num">${totalPhysical}</td><td class="num">${totalOnline}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.ft || r.first_timers_count || 0), 0)}</td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.nc || r.new_converts_count || 0), 0)}</td><td colspan="4"></td><td class="num">${filteredCells.reduce((s, r) => s + Number(r.oferta ?? r.offering_amount ?? 0), 0)}</td></tr>
           </tbody>
         </table>` : "";
 

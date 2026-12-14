@@ -323,18 +323,18 @@
       : isFevo
         ? (isPt ? ["Grupo", "Semana", "Actividade", "Líd.", "Mem.", "FT", "NC"] : ["Group", "Week", "Activity", "Ldr", "Mem", "FT", "NC"])
         : isAttendance
-          ? (isPt ? ["Célula", "Data", "Culto", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Attendance", "Online", "FT", "NC"])
-          : (isPt ? ["Célula", "Data", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Attendance", "Online", "FT", "NC"]);
+          ? (isPt ? ["Célula", "Líder", "Data", "Culto", "Presenças", "Online", "FT", "NC", "Oferta"] : ["Cell", "Leader", "Date", "Service", "Attendance", "Online", "FT", "NC", "Offering"])
+          : (isPt ? ["Célula", "Líder", "Data", "Presenças", "Online", "FT", "NC", "Oferta"] : ["Cell", "Leader", "Date", "Attendance", "Online", "FT", "NC", "Offering"]);
 
     const renderRow = (row) => {
       const cols = isAlec
         ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
         : hasServiceCol
           ? (isAttendance
-            ? [row.cellName, row.date, row.service || "—", row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts]
+            ? [row.cellName, row.leaderName || "—", row.date, row.service || "—", row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0]
             : [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon])
-          : [row.cellName, row.date, row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts];
-      return `<tr>${cols.map((c, idx) => `<td style="${idx > (hasServiceCol ? 2 : 1) ? "text-align:center;font-weight:600;" : ""}${idx === 0 ? "font-weight:700;" : ""}">${escapeHtml(c)}</td>`).join("")}</tr>`;
+          : [row.cellName, row.leaderName || "—", row.date, row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0];
+      return `<tr>${cols.map((c, idx) => `<td style="${idx > (hasServiceCol ? 3 : 2) ? "text-align:center;font-weight:600;" : ""}${idx === 0 ? "font-weight:700;" : ""}">${escapeHtml(c)}</td>`).join("")}</tr>`;
     };
 
     const reportKicker = isAlec
@@ -722,10 +722,10 @@
         const colW = isAlec
           ? [pW * 0.34, pW * 0.26, pW * 0.08, pW * 0.08, pW * 0.08, pW * 0.08, pW * 0.08]
           : isAttendance
-            ? [pW * 0.34, pW * 0.13, pW * 0.14, pW * 0.11, pW * 0.10, pW * 0.09, pW * 0.09]
+            ? [pW * 0.22, pW * 0.16, pW * 0.10, pW * 0.12, pW * 0.09, pW * 0.08, pW * 0.07, pW * 0.07, pW * 0.09]
             : isFevo
               ? [pW * 0.38, pW * 0.16, pW * 0.18, pW * 0.07, pW * 0.07, pW * 0.07, pW * 0.07]
-              : [pW * 0.40, pW * 0.16, pW * 0.12, pW * 0.12, pW * 0.10, pW * 0.10];
+              : [pW * 0.24, pW * 0.18, pW * 0.12, pW * 0.11, pW * 0.10, pW * 0.08, pW * 0.08, pW * 0.09];
 
         const subPanelHead = isAlec ? (isPt ? "COM ALUNOS ALEC" : "WITH ALEC STUDENTS") : (isPt ? "SUBMETIDO" : "SUBMITTED");
         const missPanelHead = isAlec ? (isPt ? "SEM ALUNOS ALEC" : "NO ALEC STUDENTS") : (isPt ? "NÃO SUBMETEU" : "DID NOT SUBMIT");
@@ -762,7 +762,7 @@
           ctx.fillStyle = "#334155";
           ctx.font = "bold 13px Arial";
           let cx = panel.x + 10;
-          const centerAfter = hasServiceCol ? 2 : 1;
+          const centerAfter = isAttendance ? 3 : (isAlec ? 1 : 2);
           headers.forEach((h, hi) => {
             if (hi > centerAfter) {
               ctx.textAlign = "center";
@@ -795,9 +795,9 @@
                 ? [row.cellName, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon, row.offering ?? 0]
                 : hasServiceCol
                   ? (isAttendance
-            ? [row.cellName, row.date, row.service || "—", row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts]
+            ? [row.cellName, row.leaderName || "—", row.date, row.service || "—", row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0]
                     : [row.cellName, row.date, row.service || "—", row.attendance, row.firstTimers, row.newConverts, row.soulsWon])
-          : [row.cellName, row.date, row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts];
+          : [row.cellName, row.leaderName || "—", row.date, row.attendance ?? row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0];
               cx = panel.x + 10;
               vals.forEach((v, vi) => {
                 const fnt = vi === 0 || vi > centerAfter ? "bold 15px Arial" : "15px Arial";

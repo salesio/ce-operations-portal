@@ -628,7 +628,8 @@
         total: submittedReports.length + unsubmittedReports.length,
         submitted: submittedReports.length,
         pending: unsubmittedReports.length,
-        totalAtt: submittedReports.reduce((s, r) => s + Number(r.att ?? r.attendance_count ?? 0) + cellReportOnlineCount(r) + Number(r.ft ?? r.first_timers_count ?? 0) + Number(r.nc ?? r.new_converts_count ?? 0), 0),
+        totalAtt: submittedReports.reduce((s, r) => s + Number(r.att ?? r.attendance_count ?? 0), 0),
+        totalOffering: submittedReports.reduce((s, r) => s + Number(r.oferta ?? r.offering_amount ?? 0), 0),
         totalFt: submittedReports.reduce((s, r) => s + Number(r.ft || 0), 0),
         totalNc: submittedReports.reduce((s, r) => s + Number(r.nc || 0), 0)
       };
@@ -639,6 +640,7 @@
         { icon: "bi-clipboard-check", label: L("submittedReports") || (isPt ? "Relatórios Submetidos" : "Submitted Reports"), value: stats.submitted, filter: { card_filter: "submitted", status: "Submetido" } },
         { icon: "bi-exclamation-circle", label: isPt ? "Células sem relatório" : "Cells without report", value: stats.pending, filter: { card_filter: "pending", status: "Não Submetido" } },
         { icon: "bi-people", label: L("totalAttendance") || (isPt ? "Total de Presenças" : "Total Attendance"), value: stats.totalAtt, filter: {} },
+        { icon: "bi-cash-coin", label: isPt ? "Oferta Total" : "Total Offering", value: money(stats.totalOffering || 0), filter: {} },
         { icon: "bi-person-heart", label: L("totalFirstTime") || "Primeira Vez Total", value: stats.totalFt, filter: {} },
         { icon: "bi-stars", label: L("totalNewConverts") || "Novos Convertidos", value: stats.totalNc, filter: {} }
       ];
@@ -653,7 +655,7 @@
         const meta = (r?.metadata && typeof r.metadata === "object") ? r.metadata : {};
         return {
           ...r,
-          att: Number(r?.att ?? r?.attendance_count ?? 0) + cellReportOnlineCount(r) + Number(r?.ft ?? r?.first_timers_count ?? 0) + Number(r?.nc ?? r?.new_converts_count ?? 0),
+          att: Number(r?.att ?? r?.attendance_count ?? 0),
           _dateKey: String(r?.meeting_date || r?.data_reuniao || r?.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r?.data_inicio || r?.data_fim || r?.data || r?.date || r?.created_at || "").slice(0, 10) || "—"
         };
       });
@@ -670,6 +672,7 @@
         [L("submittedReports") || (isPt ? "Relatórios Submetidos" : "Submitted Reports"), stats.submitted || 0],
         [isPt ? "Células sem relatório" : "Cells without report", stats.pending || 0],
         [L("totalAttendance") || (isPt ? "Total de Presenças" : "Total Attendance"), stats.totalAtt || 0],
+        [isPt ? "Oferta Total" : "Total Offering", stats.totalOffering || 0],
         [L("totalFirstTime") || (isPt ? "Primeira Vez Total" : "First Timers"), stats.totalFt || 0],
         [L("totalNewConverts") || (isPt ? "Novos Convertidos" : "New Converts"), stats.totalNc || 0]
       ];
@@ -682,31 +685,32 @@
         const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
         return String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
       };
+      const cellLeaderName = (r) => r?.leader_name || r?.nome_do_lider || r?.submetido_por || r?.leader || "—";
       return [{
         title: L("rptCellDetail"),
-        headers: [L("cell"), dateHeader, isPt ? "Presenças" : "Attendance", "Online", "FT", "NC"],
+        headers: [L("cell"), isPt ? "Líder" : "Leader", dateHeader, isPt ? "Presenças" : "Attendance", "Online", "FT", "NC", isPt ? "Oferta (MTn)" : "Offering (MTn)"],
         rows: list.map((r) => {
           const online = cellReportOnlineCount(r);
           const ft = Number(r.ft ?? r.first_timers_count ?? 0);
           const nc = Number(r.nc ?? r.new_converts_count ?? 0);
-          return [r.celula || r.cell_name || "—", evDate(r) || "—", Number(r.att ?? r.attendance_count ?? 0) + online + ft + nc, online, ft, nc];
+          return [r.celula || r.cell_name || "—", cellLeaderName(r), evDate(r) || "—", Number(r.att ?? r.attendance_count ?? 0), online, ft, nc, Number(r.oferta ?? r.offering_amount ?? 0)];
         })
       }];
     },
     exportHeaders(L) {
       const isPt = (typeof lang !== "undefined" ? lang : "pt") === "pt";
-      return [L("cell"), isPt ? "Data da Reunião / Evento" : "Meeting / Event Date", isPt ? "Presenças" : "Attendance", "Online", "FT", "NC"];
+      return [L("cell"), isPt ? "Líder" : "Leader", isPt ? "Data da Reunião / Evento" : "Meeting / Event Date", isPt ? "Presenças" : "Attendance", "Online", "FT", "NC", isPt ? "Oferta (MTn)" : "Offering (MTn)"];
     },
     exportRow(r) {
       if (!r || r.is_unsubmitted_placeholder) {
-        return [r?.celula || r?.cell_name || "", "", 0, 0, 0, 0];
+        return [r?.celula || r?.cell_name || "", r?.nome_do_lider || r?.leader_name || "", "", 0, 0, 0, 0, Number(r?.oferta ?? r?.offering_amount ?? 0)];
       }
       const meta = (r.metadata && typeof r.metadata === "object") ? r.metadata : {};
       const evDate = String(r.meeting_date || r.data_reuniao || r.data_do_culto || meta.meeting_date || meta.data_reuniao || meta.data_do_culto || r.data_inicio || r.data_fim || r.data || r.date || r.created_at || "").slice(0, 10);
       const online = cellReportOnlineCount(r);
       const ft = Number(r.ft ?? r.first_timers_count ?? 0);
       const nc = Number(r.nc ?? r.new_converts_count ?? 0);
-      return [r.celula || r.cell_name || "", evDate || "", Number(r.att ?? r.attendance_count ?? 0) + online + ft + nc, online, ft, nc];
+      return [r.celula || r.cell_name || "", r.leader_name || r.nome_do_lider || r.submetido_por || r.leader || "", evDate || "", Number(r.att ?? r.attendance_count ?? 0), online, ft, nc, Number(r.oferta ?? r.offering_amount ?? 0)];
     }
   });
 

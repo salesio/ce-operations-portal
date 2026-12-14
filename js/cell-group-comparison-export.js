@@ -122,6 +122,7 @@
     const physicalAttendance = Number(report.physical_attendees_count ?? meta.physical_count ?? Math.max(0, rawAttendance - onlineAttendance));
     return {
       cellName: cellNameOf(report),
+      leaderName: clean(report.leader_name || report.nome_do_lider || report.submetido_por || report.leader || ""),
       date: dateOf(report) || "—",
       service: clean(report.culto || report.service_type || report.service || "—") || "—",
       attendance: rawAttendance,
@@ -131,7 +132,8 @@
       soulsWon: Number(report.rs ?? report.souls_won_count ?? 0),
       offering: Number(report.oferta ?? report.offering_amount ?? 0),
       onlineAttendance,
-      totalPresences: physicalAttendance + onlineAttendance + firstTimers + newConverts
+      // Canonical attendance: stored att already totals On-site + Online.
+      totalPresences: rawAttendance
     };
   }
 
@@ -160,19 +162,19 @@
     }
     if (reportType === "attendance") {
       return {
-        headers: isPt ? ["Célula", "Data", "Culto", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Service", "Attendance", "Online", "FT", "NC"],
+        headers: isPt ? ["Célula", "Líder", "Data", "Culto", "Presenças", "Online", "FT", "NC", "Oferta"] : ["Cell", "Leader", "Date", "Service", "Attendance", "Online", "FT", "NC", "Offering"],
         title: isPt ? "Relatórios de Presenças no Culto" : "Church Service Attendance Reports",
         sheetTitle: isPt ? "RELATÓRIOS DE PRESENÇAS NO CULTO" : "CHURCH SERVICE ATTENDANCE REPORTS",
-        toCells: (row) => row ? [row.cellName, row.date, row.service || "—", row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", "", ""],
-        cols: [{ wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 28 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }]
+        toCells: (row) => row ? [row.cellName, row.leaderName || "—", row.date, row.service || "—", row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0] : ["", "", "", "", "", "", "", "", ""],
+        cols: [{ wch: 24 }, { wch: 20 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 3 }, { wch: 24 }, { wch: 20 }, { wch: 13 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 12 }]
       };
     }
     return {
-      headers: isPt ? ["Célula", "Data", "Presenças", "Online", "FT", "NC"] : ["Cell", "Date", "Attendance", "Online", "FT", "NC"],
+      headers: isPt ? ["Célula", "Líder", "Data", "Presenças", "Online", "FT", "NC", "Oferta"] : ["Cell", "Leader", "Date", "Attendance", "Online", "FT", "NC", "Offering"],
       title: isPt ? "Relatórios Semanais de Células" : "Weekly Cell Reports",
       sheetTitle: isPt ? "RELATÓRIOS SEMANAIS DE CÉLULAS" : "WEEKLY CELL REPORTS",
-      toCells: (row) => row ? [row.cellName, row.date, row.totalPresences, row.onlineAttendance, row.firstTimers, row.newConverts] : ["", "", "", "", "", ""],
-      cols: [{ wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 3 }, { wch: 26 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }]
+      toCells: (row) => row ? [row.cellName, row.leaderName || "—", row.date, row.attendance, row.onlineAttendance, row.firstTimers, row.newConverts, row.offering ?? 0] : ["", "", "", "", "", "", "", ""],
+      cols: [{ wch: 26 }, { wch: 22 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 3 }, { wch: 26 }, { wch: 22 }, { wch: 14 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 12 }]
     };
   }
 
