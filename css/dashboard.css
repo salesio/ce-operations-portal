@@ -1112,13 +1112,12 @@ select:disabled option,
   background: rgba(32, 215, 255, 0.12);
 }
 
-/* Sidebar footer: update check pinned as the last sidebar item */
+/* Sidebar footer: update check as the last sidebar item (in-flow at the
+   end of the scroll content so it never overlaps other nav items). */
 .sidebar-foot {
-  position: sticky;
-  bottom: 0;
   margin-top: 1rem;
   padding: 0.85rem 0 0.25rem;
-  background: linear-gradient(180deg, rgba(5, 11, 24, 0), rgba(5, 11, 24, 0.96) 38%);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .ce-app-version-label {
@@ -1487,9 +1486,11 @@ select:disabled option,
 .nav-cell-parent span {
   flex: 1 1 auto;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Wrap long labels instead of truncating them (e.g. "Staff & Human
+     Resources"); the sidebar scrolls, so taller items are fine. */
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
   font-size: inherit;
   line-height: 1.25;
 }
@@ -1599,9 +1600,10 @@ select:disabled option,
 .nav-cell-area-toggle span {
   flex: 1 1 auto;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  line-height: 1.25;
 }
 
 .nav-cell-area-icon {
@@ -1649,9 +1651,10 @@ select:disabled option,
 .nav-cell-item span {
   flex: 1 1 auto;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  line-height: 1.25;
 }
 
 .nav-cell-item:hover,

@@ -1062,7 +1062,7 @@
 
           ${progressBarHtml}
 
-          <div class="small text-secondary mb-3 mt-2 text-truncate" title="${escapeHtml(translateLeaveFreeText(leave.reason))}">
+          <div class="small text-secondary mb-3 mt-2" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="${escapeHtml(translateLeaveFreeText(leave.reason))}">
             <i class="bi bi-chat-left-quote me-1"></i>${escapeHtml(translateLeaveFreeText(leave.reason))}
           </div>
 
@@ -1099,10 +1099,10 @@
 
     const buttons = [];
 
-    // Ver Detalhes
+    // Ver Detalhes (labelled: icon-only rendered as a faint empty box)
     buttons.push(`
       <button type="button" class="btn btn-xs btn-outline-light me-1" data-leave-view-details="${leave.id}" title="${isPt ? "Ver Detalhes" : "View Details"}">
-        <i class="bi bi-eye"></i>
+        <i class="bi bi-eye me-1"></i>${isPt ? "Detalhes" : "Details"}
       </button>
     `);
 
@@ -1122,7 +1122,7 @@
     if (isOwner && isSubmitted && !canDecide) {
       buttons.push(`
         <button type="button" class="btn btn-xs btn-outline-secondary" data-leave-cancel="${leave.id}" title="${isPt ? "Cancelar Pedido" : "Cancel Request"}">
-          <i class="bi bi-trash"></i>
+          <i class="bi bi-trash me-1"></i>${isPt ? "Cancelar" : "Cancel"}
         </button>
       `);
     }
