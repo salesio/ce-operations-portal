@@ -17968,9 +17968,9 @@ function renderCellSidebarNav() {
         <i class="bi bi-chevron-down nav-cell-chevron" aria-hidden="true"></i>
       </button>
       <div class="nav-cell-body"><div class="nav-cell-body-inner">
-        ${renderCellPortalSidebarSubnav()}
-        <button type="button" class="nav-cell-item ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history me-2"></i><span>${L("receivedReports")}</span></button>
         <button type="button" class="nav-cell-item" data-public-cell-report><i class="bi bi-clipboard-plus me-2"></i><span>${L("submitCellReport")}</span></button>
+        <button type="button" class="nav-cell-item ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history me-2"></i><span>${L("receivedReports")}</span></button>
+        ${renderCellPortalSidebarSubnav()}
       </div></div>
     </div>`;
   }
@@ -18014,9 +18014,9 @@ function renderCellSidebarNav() {
       </button>
       <div class="nav-cell-body">
         <div class="nav-cell-body-inner">
-          ${showCellPortal ? renderCellPortalSidebarSubnav() : ""}
-          ${showCellPortal && (!workspaceRoutes || workspaceRoutes.includes("cellReceivedReports")) && window.CEAccessControl?.normalizeRoleKey?.(activeUser?.role || activeUser?.role_name || "") !== "Cell Group Follow-up Director" ? `<button type="button" class="nav-cell-item ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history me-2"></i><span>${L("receivedReports")}</span></button>` : ""}
           ${showCellPortal && window.CEAccessControl?.normalizeRoleKey?.(activeUser?.role || activeUser?.role_name || "") !== "Cell Group Follow-up Director" ? `<button type="button" class="nav-cell-item" data-public-cell-report><i class="bi bi-clipboard-plus me-2"></i><span>${L("submitCellReport")}</span></button>` : ""}
+          ${showCellPortal && (!workspaceRoutes || workspaceRoutes.includes("cellReceivedReports")) && window.CEAccessControl?.normalizeRoleKey?.(activeUser?.role || activeUser?.role_name || "") !== "Cell Group Follow-up Director" ? `<button type="button" class="nav-cell-item ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history me-2"></i><span>${L("receivedReports")}</span></button>` : ""}
+          ${showCellPortal ? renderCellPortalSidebarSubnav() : ""}
           ${areaItems}
         </div>
       </div>
@@ -18933,6 +18933,7 @@ function renderShell() {
       ? true
       : Boolean(sidebarGroupState.angelicaAlecGroup);
     byId("sidebarNav").innerHTML = `
+      ${typeof hasCellReportPermission === "function" && hasCellReportPermission("cell_reports.create_own") ? `<button type="button" class="nav-item-btn" data-public-cell-report><i class="bi bi-clipboard-plus"></i><span>${L("submitCellReport")}</span></button>` : ""}
       ${renderCellPortalSidebarSubnav()}
       <div class="nav-group ${alecExpanded ? "is-expanded" : ""}" data-nav-group="angelicaAlecGroup">
         <button type="button" class="nav-group-toggle" aria-expanded="${alecExpanded}" aria-label="${L("navGroupToggle")}: ALEC">
@@ -18968,9 +18969,9 @@ function renderShell() {
         <i class="bi bi-chevron-down nav-group-chevron" aria-hidden="true"></i>
       </button>
       <div class="nav-group-body"><div class="nav-group-body-inner">
-      ${renderCellPortalSidebarSubnav()}
-      <button type="button" class="nav-item-btn ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history"></i><span>${lang === "pt" ? "Relatórios Submetidos" : "Submitted Reports"}</span></button>
       <button type="button" class="nav-item-btn" data-public-cell-report><i class="bi bi-clipboard-plus"></i><span>${lang === "pt" ? "Submeter Relatório" : "Submit Report"}</span></button>
+      <button type="button" class="nav-item-btn ${activeRoute === "cellReceivedReports" ? "active" : ""}" data-route="cellReceivedReports"><i class="bi bi-clock-history"></i><span>${lang === "pt" ? "Relatórios Submetidos" : "Submitted Reports"}</span></button>
+      ${renderCellPortalSidebarSubnav()}
       ${(((typeof isCellLeaderOrAssistant === "function" && isCellLeaderOrAssistant(activeUser)) || (typeof isCellGroupLeaderUser === "function" && isCellGroupLeaderUser(activeUser))) && (typeof resolveRouteAccess !== "function" || resolveRouteAccess("fevoWeeklyReportsRoute").visible)) ? `<button type="button" class="nav-item-btn ${activeRoute === "fevoWeeklyReportsRoute" || activeRoute === "fevo" || (typeof isFevoRoute === "function" && isFevoRoute(activeRoute)) ? "active" : ""}" data-route="fevoWeeklyReportsRoute"><i class="bi bi-fire text-warning"></i><span>${lang === "pt" ? "Relatório F.E.V.O" : "F.E.V.O Report"}</span></button>` : ""}
       ${hasAttendanceAccess ? `<button type="button" class="nav-item-btn ${activeRoute === "attendance" ? "active" : ""}" data-route="attendance"><i class="bi bi-person-check"></i><span>${lang === "pt" ? "Ponto & Assiduidade" : "Attendance & Time"}</span></button>` : ""}
       ${typeof resolveRouteAccess === "function" && resolveRouteAccess("followUp").visible && !resolveRouteAccess("followUp").locked ? `<button type="button" class="nav-item-btn ${activeRoute === "followUp" ? "active" : ""}" data-route="followUp"><i class="bi bi-person-lines-fill"></i><span>${lang === "pt" ? "Acompanhamento" : "Follow-Up"}</span></button>` : ""}
