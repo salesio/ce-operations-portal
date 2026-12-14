@@ -8499,7 +8499,9 @@ function isMobileOrTabletDevice() {
 if (typeof window !== "undefined") window.isMobileOrTabletDevice = isMobileOrTabletDevice;
 
 function defaultMembersPageSize() {
-  return isMobileOrTabletDevice() ? 10 : 50;
+  // Lightweight by default everywhere (10/page); the page-size selector still
+  // lets users opt into 25/50/100 when they need a denser view.
+  return 10;
 }
 if (typeof window !== "undefined") window.defaultMembersPageSize = defaultMembersPageSize;
 
@@ -35046,6 +35048,15 @@ function renderFirstTimerCard(person) {
   });
 }
 
+if (typeof window !== "undefined") {
+  window.ceFirstTimersLoadMore = function () {
+    firstTimersPageState.visible = (Number(firstTimersPageState.visible) || 10) + 10;
+    const y = window.scrollY || 0;
+    renderFirstTimers();
+    window.scrollTo(0, y);
+  };
+}
+
 function renderFirstTimers() {
   if (!state.firstTimersHydrated && typeof hydrateFirstTimersFromRepository === "function") {
     state.firstTimersHydrated = true;
@@ -35079,7 +35090,19 @@ function renderFirstTimers() {
       ${filterBar({ viewToggle: ViewToggle(view), statusOptions: followupStatuses })}
       ${(() => {
         const filtered = applyFirstTimerCardFilters(list, firstTimersPageState.filter);
-        const fTableRows = filtered.map((p, idx) => {
+        // Display paging: only the first 10 (then +10 per click) are built into
+        // the DOM; filters reset the visible count. Data/exports unaffected.
+        const ftFilterKey = JSON.stringify(firstTimersPageState.filter || {});
+        if (firstTimersPageState._ftFilterKey !== ftFilterKey) {
+          firstTimersPageState._ftFilterKey = ftFilterKey;
+          firstTimersPageState.visible = 10;
+        }
+        const ftLimit = Math.max(10, Number(firstTimersPageState.visible) || 10);
+        const visibleFiltered = filtered.slice(0, ftLimit);
+        const ftMoreBtn = filtered.length > visibleFiltered.length
+          ? `<div class="text-center my-3"><button type="button" class="btn btn-outline-cyan px-4 py-2" onclick="window.ceFirstTimersLoadMore && window.ceFirstTimersLoadMore()"><i class="bi bi-chevron-double-down me-1"></i>${lang === "pt" ? "Mostrar Mais" : "Show More"}<span class="badge bg-secondary ms-2">${visibleFiltered.length} / ${filtered.length}</span></button></div>`
+          : "";
+        const fTableRows = view === "cards" ? [] : visibleFiltered.map((p, idx) => {
           const isReceived = Boolean(p.cell_received || p.workflow_status === "CELL_RECEIVED" || p.estado_do_seguimento === "Received in Cell");
           const hasCell = Boolean(p.cell_id || p.celula || p.cell_name);
           const cellBadge = isReceived
@@ -35107,10 +35130,10 @@ function renderFirstTimers() {
             firstTimerActions(p.id)
           ];
         });
-        const fCardsHtml = filtered.map((p) => renderFirstTimerCard(p)).join("");
+        const fCardsHtml = view === "cards" ? visibleFiltered.map((p) => renderFirstTimerCard(p)).join("") : "";
         return view === "cards"
-          ? (filtered.length ? DataCardsGrid(fCardsHtml) : noResultsHtml())
-          : (filtered.length ? dataTable([lang === "pt" ? "Nº" : "No.", L("name"), L("phone"), L("church"), lang === "pt" ? "Estado Célula" : "Cell Status", L("cell"), lang === "pt" ? "Convidado por" : "Invited by", L("bornAgain"), lang === "pt" ? "ESF" : "FS", "Workflow", L("actions")], fTableRows) : noResultsHtml());
+          ? (filtered.length ? DataCardsGrid(fCardsHtml) + ftMoreBtn : noResultsHtml())
+          : (filtered.length ? dataTable([lang === "pt" ? "Nº" : "No.", L("name"), L("phone"), L("church"), lang === "pt" ? "Estado Célula" : "Cell Status", L("cell"), lang === "pt" ? "Convidado por" : "Invited by", L("bornAgain"), lang === "pt" ? "ESF" : "FS", "Workflow", L("actions")], fTableRows, { allRows: true }) + ftMoreBtn : noResultsHtml());
       })()}
     </article>
     ${moduleSection(L("rptFunnelTitle"), L("rptFunnelHint"), "bi-funnel", "", renderDomainReportsPanel("funnel", { module: "firstTimers", showTitle: false }))}
@@ -48518,7 +48541,7 @@ const cellCellsListPageState = {
     }
   })(),
   page: 1,
-  pageSize: 12
+  pageSize: 6
 };
 
 const cellMembersPageState = {
@@ -48531,7 +48554,7 @@ const cellMembersPageState = {
     }
   })(),
   page: 1,
-  pageSize: 12
+  pageSize: 10
 };
 
 const cellMinistryFilterState = {
@@ -57596,7 +57619,7 @@ function renderCellGroupAccordion(groups, registry, { showMetrics = true, showAc
                 ["updateReport", "cellRegistry", cell.id, L("updateCellReport")],
                 ["delete", "cellRegistry", cell.id, L("delete")]
               ]) : "-"
-            ]))}
+            ]), { pageSize: 6 })}
           </div>
         </details>`;
     }).join("")}
@@ -57929,7 +57952,7 @@ function renderCellCellsList() {
 
   // Pagination calculation
   const totalCount = cells.length;
-  const pageSize = cellCellsListPageState.pageSize || 12;
+  const pageSize = cellCellsListPageState.pageSize || 6;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   if (cellCellsListPageState.page > totalPages) cellCellsListPageState.page = totalPages;
   if (cellCellsListPageState.page < 1) cellCellsListPageState.page = 1;

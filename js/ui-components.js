@@ -181,30 +181,95 @@ function DataCardsGrid(cardsHtml = "", emptyHtml = "") {
   return `<div class="data-cards-grid">${cardsHtml}</div>`;
 }
 
-function DataTable(headers, rows, options = {}) {
-  const tableId = options.id ? ` id="${options.id}"` : "";
-  const variant = options.variant || "light";
-  const rowAttrs = Array.isArray(options.rowAttrs) ? options.rowAttrs : [];
-  const mobileCards = options.mobileCards !== false && rows.length
-    ? `<div class="data-table-mobile">${rows.map((row, rowIndex) => `
-        <article class="data-table-mobile-card ${surfaceClass(variant)}"${rowAttrs[rowIndex] || ""}>
+let ceTableUidCounter = 0;
+window.__ceTableChunks = window.__ceTableChunks || {};
+
+function ceTableDesktopRowsHtml(headers, rowsSlice, rowAttrs, offset) {
+  return rowsSlice.map((row, rowIndex) => `<tr${rowAttrs[offset + rowIndex] || ""}>${row.map((cell, index) => `<td data-label="${headers[index]}">${cell ?? "-"}</td>`).join("")}</tr>`).join("");
+}
+
+function ceTableMobileCardsHtml(headers, rowsSlice, rowAttrs, offset, variant) {
+  return rowsSlice.map((row, rowIndex) => `
+        <article class="data-table-mobile-card ${surfaceClass(variant)}"${rowAttrs[offset + rowIndex] || ""}>
           ${row.map((cell, index) => {
             if (headers[index] === uiT("actions", "Acções") || String(headers[index]).toLowerCase().includes("acç") || String(headers[index]).toLowerCase().includes("action")) {
               return `<div class="data-table-mobile-actions">${cell}</div>`;
             }
             return `<div class="data-table-mobile-row"><span class="chart-label">${headers[index]}</span><div>${cell ?? "-"}</div></div>`;
           }).join("")}
-        </article>`).join("")}</div>`
+        </article>`).join("");
+}
+
+// Append the next chunk of a chunked table (desktop rows + mobile cards).
+// Existing DOM rows are preserved, so selections/edits in them are untouched.
+window.ceDataTableMore = function (uid, btn) {
+  const store = window.__ceTableChunks[uid];
+  if (!store) return;
+  const wrap = document.querySelector(`[data-ce-table-uid="${uid}"]`);
+  if (!wrap) return;
+  const start = store.shown;
+  const end = Math.min(store.rows.length, start + store.pageSize);
+  const slice = store.rows.slice(start, end);
+  const tbody = wrap.querySelector(".ce-table-body");
+  if (tbody) tbody.insertAdjacentHTML("beforeend", ceTableDesktopRowsHtml(store.headers, slice, store.rowAttrs, start));
+  const mobile = wrap.querySelector(".ce-table-mobile");
+  if (mobile && store.mobileCards) {
+    mobile.insertAdjacentHTML("beforeend", ceTableMobileCardsHtml(store.headers, slice, store.rowAttrs, start, store.variant));
+  }
+  store.shown = end;
+  if (end >= store.rows.length) {
+    const foot = wrap.querySelector(".ce-table-more-wrap");
+    if (foot) foot.remove();
+    delete window.__ceTableChunks[uid];
+  } else if (btn) {
+    const badge = btn.querySelector(".badge");
+    if (badge) badge.textContent = `${end} / ${store.rows.length}`;
+  }
+};
+
+function DataTable(headers, rows, options = {}) {
+  const tableId = options.id ? ` id="${options.id}"` : "";
+  const variant = options.variant || "light";
+  const rowAttrs = Array.isArray(options.rowAttrs) ? options.rowAttrs : [];
+  const safeRows = Array.isArray(rows) ? rows : [];
+  // Display chunking: render only the first page of rows (desktop table and
+  // mobile cards alike) and append more on demand. Data itself is unchanged;
+  // exports/prints read full state, never this DOM. Opt out with
+  // options.allRows === true (e.g. callers that paginate themselves).
+  const pageSize = Math.max(5, Number(options.pageSize) || 15);
+  const useChunk = options.allRows !== true && options.chunk !== false && safeRows.length > pageSize;
+  const initialRows = useChunk ? safeRows.slice(0, pageSize) : safeRows;
+  let uid = "";
+  if (useChunk) {
+    uid = "cet" + (++ceTableUidCounter);
+    const keys = Object.keys(window.__ceTableChunks);
+    if (keys.length > 60) keys.slice(0, keys.length - 60).forEach((k) => delete window.__ceTableChunks[k]);
+    window.__ceTableChunks[uid] = {
+      headers,
+      rows: safeRows,
+      rowAttrs,
+      pageSize,
+      shown: initialRows.length,
+      variant,
+      mobileCards: options.mobileCards !== false
+    };
+  }
+  const mobileCards = options.mobileCards !== false && initialRows.length
+    ? `<div class="data-table-mobile ce-table-mobile">${ceTableMobileCardsHtml(headers, initialRows, rowAttrs, 0, variant)}</div>`
+    : "";
+  const loadMoreBtn = useChunk
+    ? `<div class="ce-table-more-wrap text-center my-2"><button type="button" class="btn btn-outline-cyan btn-sm px-4" onclick="window.ceDataTableMore && window.ceDataTableMore('${uid}', this)"><i class="bi bi-chevron-double-down me-1"></i>${uiT("loadMore", "Carregar Mais")} (+${pageSize})<span class="badge bg-secondary ms-2">${initialRows.length} / ${safeRows.length}</span></button></div>`
     : "";
   return `
-    <div class="data-table-wrap glass-panel ${surfaceClass(variant)}"${tableId}>
+    <div class="data-table-wrap glass-panel ${surfaceClass(variant)}"${tableId}${uid ? ` data-ce-table-uid="${uid}"` : ""}>
       <div class="table-responsive data-table">
         <table class="table align-middle data-table-desktop">
           <thead><tr>${headers.map((h) => `<th scope="col" class="chart-label">${h}</th>`).join("")}</tr></thead>
-          <tbody>${rows.length ? rows.map((row, rowIndex) => `<tr${rowAttrs[rowIndex] || ""}>${row.map((cell, index) => `<td data-label="${headers[index]}">${cell ?? "-"}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}" class="data-table-empty">${EmptyState({ icon: "bi-inbox", title: uiT("empty", "Sem registos"), compact: true })}</td></tr>`}</tbody>
+          <tbody class="ce-table-body">${initialRows.length ? ceTableDesktopRowsHtml(headers, initialRows, rowAttrs, 0) : `<tr><td colspan="${headers.length}" class="data-table-empty">${EmptyState({ icon: "bi-inbox", title: uiT("empty", "Sem registos"), compact: true })}</td></tr>`}</tbody>
         </table>
       </div>
       ${mobileCards}
+      ${loadMoreBtn}
     </div>`;
 }
 

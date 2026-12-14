@@ -335,7 +335,7 @@
 
       const bodyHtml = viewMode === "cards"
         ? buildCardsView(t.headers, displayedRows, labelFn)
-        : dataTableFn(t.headers, displayedRows);
+        : dataTableFn(t.headers, displayedRows, { allRows: true });
 
       return `
         <article class="panel glass-panel mb-4">
