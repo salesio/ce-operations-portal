@@ -89673,6 +89673,8 @@ function bootDashboardApp() {
     let swReloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || swReloading) return;
+      // Don't yank the page away while an APK update is downloading.
+      if (typeof window !== "undefined" && window.__ceApkUpdateInProgress) return;
       try {
         if (sessionStorage.getItem("ce_sw_reloaded_v16") === "1") return;
         sessionStorage.setItem("ce_sw_reloaded_v16", "1");

@@ -69,6 +69,7 @@
 
   async function forcePurgeAndReload(newVersion) {
     if (isUpdating) return;
+    if (typeof window !== "undefined" && window.__ceApkUpdateInProgress) return;
     isUpdating = true;
     if (newVersion) setClientVersion(newVersion);
     await purgeAllCachesAndSw();
@@ -83,6 +84,7 @@
 
   async function checkForUpdate(options = {}) {
     if (isUpdating) return { updated: false, reason: "already_updating" };
+    if (typeof window !== "undefined" && window.__ceApkUpdateInProgress) return { updated: false, reason: "apk_update_in_progress" };
     try {
       const res = await fetch(`./version.json?_t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) return { updated: false, reason: "fetch_not_ok" };

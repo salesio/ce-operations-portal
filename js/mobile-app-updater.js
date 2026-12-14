@@ -206,6 +206,21 @@
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   }
 
+  // While an APK update downloads, defer Capgo bundle application (kill
+  // condition) and let other reload paths check __ceApkUpdateInProgress.
+  function setApkUpdateInProgress(on) {
+    try { window.__ceApkUpdateInProgress = Boolean(on); } catch (_) {}
+    var LU = Plugins.CapacitorUpdater;
+    if (!LU) return;
+    try {
+      if (on && typeof LU.setMultiDelay === "function") {
+        LU.setMultiDelay({ delayConditions: [{ kind: "kill" }] }).catch(function () {});
+      } else if (!on && typeof LU.cancelDelay === "function") {
+        LU.cancelDelay().catch(function () {});
+      }
+    } catch (_) {}
+  }
+
   async function ensureInstallPermission(primaryBtn) {
     if (!UpdaterPlugin) return true;
     try {
@@ -236,6 +251,12 @@
     var fileName = "CE-ops-update-" + manifest.versionName + ".apk";
 
     if (!(await ensureInstallPermission(primary))) return;
+
+    // Calm the app while the APK downloads: defer Capgo web-bundle
+    // application until the app is killed (setMultiDelay 'kill') and flag
+    // the SW/auto-update reload guards, so the portal does not reload
+    // mid-download. Cleared on success/final failure (cancelDelay).
+    setApkUpdateInProgress(true);
 
     state.downloading = true;
     primary.disabled = true;
@@ -286,6 +307,7 @@
         setTimeout(function () { downloadAndInstall(manifest, modal, nextAttempt); }, waitMs);
         return;
       }
+      setApkUpdateInProgress(false);
       showDownloadError(modal, manifest, new Error(detail || "download failed"));
     };
 
@@ -307,6 +329,7 @@
 
     var finishSuccess = async function () {
       finished = true;
+      setApkUpdateInProgress(false);
       stopPolling();
       removeResumableHandles();
       state.downloading = false;
