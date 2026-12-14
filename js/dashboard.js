@@ -11826,6 +11826,7 @@ function isPublicCellReportRoute(route = "") {
 }
 
 function showLoginView() {
+  try { document.documentElement.classList.remove("ce-restoring"); } catch (_) {}
   if (window.CEAlecPublicForms?.isPublicAlecRoute?.(location.hash)) {
     window.CEAlecPublicForms.handlePublicAlecHash();
     return;
@@ -81232,6 +81233,7 @@ window.dismissAppInitialSplash = dismissAppInitialSplash;
 function continueEnterDashboard() {
   try {
     if (typeof window !== "undefined") window.__ceAuthRestorePending = false;
+    try { document.documentElement.classList.remove("ce-restoring"); } catch (_) {}
     dismissAppInitialSplash();
     if (!activeUser || !activeUser.id || !activeUser.role) {
       isUserAuthenticated = false;
@@ -89371,6 +89373,8 @@ function clearUnresolvedAuthProfile(sbClient, message) {
   isUserAuthenticated = false;
   isDashboardEntered = false;
   activeUser = null;
+  if (typeof window !== "undefined") window.__ceAuthRestorePending = false;
+  try { document.documentElement.classList.remove("ce-restoring"); } catch (_) {}
   try {
     localStorage.removeItem("ce-auth-user");
     localStorage.removeItem("ce_auth_session_v1");
@@ -89521,6 +89525,7 @@ async function initRealAuthSession() {
             window.isUserAuthenticated = false;
           }
           byId("appView")?.classList.add("d-none");
+          try { document.documentElement.classList.remove("ce-restoring"); } catch (_) {}
           byId("loginView")?.classList.remove("d-none");
           dismissAppInitialSplash();
         } else if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session?.user) {

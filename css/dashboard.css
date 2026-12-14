@@ -845,6 +845,13 @@ table,
   cursor: pointer;
 }
 
+/* While a stored session restores, the login form stays hidden behind
+   the splash from the very first paint (class set by an early inline
+   script in index.html; removed when the login form is shown). */
+html.ce-restoring #loginView {
+  display: none !important;
+}
+
 .login-forgot-btn {
   background: transparent;
   border: none;

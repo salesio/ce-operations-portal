@@ -53,7 +53,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"></noscript>
-  <link rel="preload" as="script" fetchpriority="high" href="js/dashboard.js?v=20261214-login-remember-v1">
+  <link rel="preload" as="script" fetchpriority="high" href="js/dashboard.js?v=20261214-no-login-flash-v1">
   <link rel="preload" as="script" fetchpriority="high" href="js/supabase-bundle.js?v=20261211-followup-reports-v1">
   <link rel="manifest" href="manifest.webmanifest?v=20261019-dark-v4">
   <meta name="theme-color" content="#081121">
@@ -85,7 +85,20 @@
       box-sizing: border-box;
     }
   </style>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261214-login-remember-v1">
+  <script>
+    // Returning session: keep the login form hidden from first paint while
+    // the session restores underneath the splash (no empty-login flash).
+    try {
+      if (!window.__cePasswordRecoveryPending) {
+        var hasStoredSession = false;
+        try {
+          hasStoredSession = Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); }) || !!localStorage.getItem("ce-auth-user");
+        } catch (_) {}
+        if (hasStoredSession) document.documentElement.classList.add("ce-restoring");
+      }
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="css/dashboard.css?v=20261214-no-login-flash-v1">
 </head>
 <body>
   <!-- Full-screen Dark Theme Initial Loader with Pulsating Glowing LoveWorld Logo -->
@@ -105,7 +118,8 @@
       </div>
     </div>
     <script>
-      function dismissSplashFast() {
+      function dismissSplashFast(force) {
+        if (!force && document.documentElement.classList.contains("ce-restoring")) return;
         var s = document.getElementById("appInitialSplash");
         if (s && !s.classList.contains("is-hidden")) {
           s.classList.add("is-hidden");
@@ -119,6 +133,11 @@
         document.addEventListener("DOMContentLoaded", function() { setTimeout(dismissSplashFast, 80); });
       }
       setTimeout(dismissSplashFast, 900);
+      // Failsafe: never trap a returning user behind the splash.
+      setTimeout(function() {
+        document.documentElement.classList.remove("ce-restoring");
+        dismissSplashFast(true);
+      }, 15000);
     </script>
   </div>
 
@@ -497,7 +516,7 @@
   <script defer src="js/email-notification-service.js?v=20261106-role-context-notifications-v1"></script>
   <script defer src="js/auto-update-manager.js?v=20261214-apk-download-calm-v1"></script>
   <script defer src="js/alec-public-forms-module.js?v=20261204-alec-phase1-aula4-key-v1"></script>
-  <script defer src="js/dashboard.js?v=20261214-login-remember-v1"></script>
+  <script defer src="js/dashboard.js?v=20261214-no-login-flash-v1"></script>
   <script defer src="js/mobile-app-updater.js?v=20261214-apk-download-calm-v1"></script>
   <!-- UMD build (classic script) — ESM CDN breaks without type="module" -->
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
