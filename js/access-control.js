@@ -1111,6 +1111,9 @@
     }
 
     if (module === "attendance") {
+      // Explicit module lists win: attendance requires an 'attendance' grant.
+      const attGrants = Array.isArray(user.department_permissions) ? user.department_permissions.filter(Boolean) : [];
+      if (attGrants.length && !attGrants.includes("*") && !attGrants.includes("attendance")) return base;
       return { module, ...FULL_ACCESS, can_view: true, can_create: true, can_edit: true, can_delete: true, can_export: true, scope: "all" };
     }
 
@@ -1120,16 +1123,17 @@
     const explicitDeptPerms = Array.isArray(user.department_permissions) ? user.department_permissions.filter(Boolean) : [];
     const hasStrictExplicitPerms = explicitDeptPerms.length > 0 && !explicitDeptPerms.includes("*");
     const isGlobalOrPastorRole = ["Super Admin", "Main Pastor", "National Admin", "Church Admin", "Church Pastor"].includes(roleKey);
-    const isUniversalModule = ["feedback", "portalPosts", "notifications", "staffLeaves"].includes(module);
+    const isUniversalModule = ["dashboard", "feedback", "portalPosts", "notifications", "staffLeaves"].includes(module);
     const legacy = legacyGrant(user, module);
     const explicit = Array.isArray(user.permissions) ? user.permissions.find((p) => p.module === module) : null;
 
     let access = base;
     if (roleTemplate?.modules?.[module]) {
-      // Main Pastor template must not override an explicit Users & Roles
-      // module list (department_permissions) — see resolveModuleAccess above.
-      const pastorTemplateBypass = isGlobalOrPastorRole && !(roleKey === "Main Pastor" && hasStrictExplicitPerms);
-      if (!hasStrictExplicitPerms || pastorTemplateBypass || isUniversalModule || legacy || explicit) {
+      // Enforce Users & Roles module lists: when a user has an explicit
+      // department_permissions list, the role template must not grant
+      // modules outside it (universal modules and per-user explicit
+      // permission entries excepted). No list = template applies as before.
+      if (!hasStrictExplicitPerms || isUniversalModule || legacy || explicit) {
         access = mergeAccess(base, roleTemplate.modules[module]);
       }
     }

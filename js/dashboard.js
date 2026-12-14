@@ -16816,7 +16816,10 @@ function fallbackCanViewModule(user = activeUser, module = "dashboard") {
     if (Array.isArray(grants) && grants.length && !grants.includes("*")) return grants.includes(module);
     return !["accessControl"].includes(module);
   }
-  if (role === "Church Pastor") return !["usersRoles", "accessControl", "auditLogs"].includes(module);
+  if (role === "Church Pastor") {
+    if (Array.isArray(grants) && grants.length && !grants.includes("*")) return grants.includes(module);
+    return !["usersRoles", "accessControl", "auditLogs"].includes(module);
+  }
   if (role === "Finance Head" || role === "Finance Officer") return ["finance", "partnership", "reports", "requisitions", "auditLogs"].includes(module);
   if (role === "Partnership Coordinator") return ["partnership", "finance", "reports", "notifications"].includes(module);
   if (role === "HR Manager") return ["staffHr", "attendance", "reports"].includes(module);
