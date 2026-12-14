@@ -10110,6 +10110,17 @@ function hasCellReportPermission(permission, user = activeUser) {
       return true;
     }
   }
+  // Assigned cell leaders keep own-report submission even if their module
+  // list was trimmed, provided their role carries the portal submit code
+  // (e.g. ALEC Manager leading a cell). Follow-up directors excluded above.
+  if (
+    (permission === "cell_reports.create_own" || permission === "cell_reports.view_own" || permission === "cell_reports.edit_own_until_validated") &&
+    (Boolean(user.cell_id) || (Array.isArray(user.assigned_cells) && user.assigned_cells.length > 0)) &&
+    typeof hasCellPortalPermission === "function" &&
+    hasCellPortalPermission("cell_portal.submit_report", user)
+  ) {
+    return true;
+  }
   const permissions = new Set([
     ...(user.permissions || []),
     ...(CELL_REPORT_ROLE_PERMISSIONS[role] || []),
