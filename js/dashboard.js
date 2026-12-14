@@ -28585,8 +28585,12 @@ function resolveKeyLeadershipNotificationTargets(context = {}) {
 
   let targets = [];
   if (isChurchAttendance) {
-    // Presenças no Culto: ALEC Head Sister Angélica, Cell Ministry Head Sister Eduarda, Super Admin Salésio (Group Pastor paused)
-    targets = [headOfCellMinistry, alecHead, superAdmin];
+    // Presenças no Culto / Church Reports: ALEC Head Sister Angélica + Super Admin.
+    // Separation (Dec 2026): Sister Eduarda (Head do Ministério de Células) is
+    // intentionally NOT a recipient of church-report notifications — she keeps
+    // cell-report notifications only (see the default branch below).
+    // (Group Pastor paused; involved group/local leaders are added separately.)
+    targets = [alecHead, superAdmin];
   } else if (isFevo) {
     // Relatórios FEVO: FEVO Head Sister Kassandra, Super Admin Salésio (Group Pastor paused)
     targets = [fevoHead, superAdmin];
