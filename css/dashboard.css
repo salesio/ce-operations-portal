@@ -835,6 +835,16 @@ table,
   margin-top: 0.65rem;
 }
 
+.remember-row {
+  margin-top: 0.6rem;
+  font-size: 0.88rem;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.remember-row .form-check-input {
+  cursor: pointer;
+}
+
 .login-forgot-btn {
   background: transparent;
   border: none;

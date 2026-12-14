@@ -53,7 +53,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"></noscript>
-  <link rel="preload" as="script" fetchpriority="high" href="js/dashboard.js?v=20261214-dashboard-hydration-v2">
+  <link rel="preload" as="script" fetchpriority="high" href="js/dashboard.js?v=20261214-login-remember-v1">
   <link rel="preload" as="script" fetchpriority="high" href="js/supabase-bundle.js?v=20261211-followup-reports-v1">
   <link rel="manifest" href="manifest.webmanifest?v=20261019-dark-v4">
   <meta name="theme-color" content="#081121">
@@ -85,7 +85,7 @@
       box-sizing: border-box;
     }
   </style>
-  <link rel="stylesheet" href="css/dashboard.css?v=20261214-styling-sweep-v1">
+  <link rel="stylesheet" href="css/dashboard.css?v=20261214-login-remember-v1">
 </head>
 <body>
   <!-- Full-screen Dark Theme Initial Loader with Pulsating Glowing LoveWorld Logo -->
@@ -160,6 +160,13 @@
                   <i class="bi bi-eye" id="togglePasswordIcon"></i>
                 </button>
               </div>
+            </div>
+
+            <div class="remember-row mb-2">
+              <label class="form-check mb-0" for="ceRememberMe">
+                <input class="form-check-input" type="checkbox" id="ceRememberMe" checked>
+                <span data-i18n="login.rememberMe">Lembrar-me por 30 dias</span>
+              </label>
             </div>
 
             <div class="login-forgot-wrapper mb-4">
@@ -490,7 +497,7 @@
   <script defer src="js/email-notification-service.js?v=20261106-role-context-notifications-v1"></script>
   <script defer src="js/auto-update-manager.js?v=20261214-apk-download-calm-v1"></script>
   <script defer src="js/alec-public-forms-module.js?v=20261204-alec-phase1-aula4-key-v1"></script>
-  <script defer src="js/dashboard.js?v=20261214-dashboard-hydration-v2"></script>
+  <script defer src="js/dashboard.js?v=20261214-login-remember-v1"></script>
   <script defer src="js/mobile-app-updater.js?v=20261214-apk-download-calm-v1"></script>
   <!-- UMD build (classic script) — ESM CDN breaks without type="module" -->
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>

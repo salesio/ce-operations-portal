@@ -200,6 +200,7 @@ const TEXT = {
     loginPassword: "Senha",
     loginSubmit: "Iniciar sessão",
     loginForgot: "Esqueceu a senha?",
+    loginRememberMe: "Lembrar-me por 30 dias",
     loginFooterNote: "Acesso reservado à equipa da Embaixada de Cristo.",
     portalInternal: "PORTAL INTERNO",
     loginNote: "Protótipo frontend-first. Autenticação real e base de dados entram na próxima fase.",
@@ -1022,6 +1023,7 @@ const TEXT = {
     loginPassword: "Password",
     loginSubmit: "Sign In",
     loginForgot: "Forgot password?",
+    loginRememberMe: "Remember me for 30 days",
     loginFooterNote: "Access reserved for Christ Embassy staff.",
     portalInternal: "INTERNAL PORTAL",
     loginNote: "Frontend-first prototype. Real authentication and database come next.",
@@ -19288,6 +19290,7 @@ function applyLanguage(next = lang) {
       key === "login.password" ? L("loginPassword") :
       key === "login.submit" ? L("loginSubmit") :
       key === "login.forgot" ? L("loginForgot") :
+      key === "login.rememberMe" ? L("loginRememberMe") :
       key === "login.footerNote" ? L("loginFooterNote") :
       key === "portal.internal" ? L("portalInternal") :
       key === "login.note" ? L("loginNote") :
@@ -81203,9 +81206,21 @@ document.addEventListener("change", (event) => {
   }
 });
 
-function dismissAppInitialSplash() {
+function dismissAppInitialSplash(force) {
   const splash = byId("appInitialSplash");
   if (splash && !splash.classList.contains("is-hidden")) {
+    // Keep the loading splash up while a stored session is still being
+    // restored, so returning users never see the (empty) login form flash.
+    if (!force && typeof window !== "undefined" && window.__ceAuthRestorePending) {
+      let hasToken = false;
+      try { hasToken = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (_) {}
+      const startedAt = Number(window.__ceAuthRestoreStartedAt || 0);
+      if (hasToken && (!startedAt || Date.now() - startedAt < 15000)) {
+        window.setTimeout(() => dismissAppInitialSplash(force), 400);
+        return;
+      }
+      window.__ceAuthRestorePending = false;
+    }
     splash.classList.add("is-hidden");
     window.setTimeout(() => {
       try { splash.remove(); } catch (_) {}
@@ -81216,6 +81231,7 @@ window.dismissAppInitialSplash = dismissAppInitialSplash;
 
 function continueEnterDashboard() {
   try {
+    if (typeof window !== "undefined") window.__ceAuthRestorePending = false;
     dismissAppInitialSplash();
     if (!activeUser || !activeUser.id || !activeUser.role) {
       isUserAuthenticated = false;
@@ -83817,6 +83833,15 @@ function runOptionalSupabaseLoginSync(email, password) {
 
 byId("loginForm")?.addEventListener("submit", (event) => {
   event.preventDefault();
+  try {
+    const remember = byId("ceRememberMe")?.checked !== false;
+    localStorage.setItem("ce-remember-me", remember ? "1" : "0");
+    if (remember) {
+      localStorage.setItem("ce-remember-until", String(Date.now() + 30 * 24 * 60 * 60 * 1000));
+    } else {
+      localStorage.removeItem("ce-remember-until");
+    }
+  } catch (_) {}
   void enterDashboard();
 });
 
@@ -89398,6 +89423,35 @@ async function initRealAuthSession() {
     try {
       const cached = JSON.parse(localStorage.getItem("ce-auth-user") || "null");
       if (cached?.id && cached?.role && cached?.auth_user_id) cachedAuthCandidate = upgradeUserSessionIfCellMinistryHead(cached);
+    } catch (_) {}
+  }
+
+  if (!recoveryPending && isReal) {
+    // Remember-me window (default 30 days, set at login): an opted-out or
+    // expired remember-me signs the stored session out instead of restoring it.
+    try {
+      const rememberOff = localStorage.getItem("ce-remember-me") === "0";
+      const rememberUntil = Number(localStorage.getItem("ce-remember-until") || 0);
+      if (rememberOff || (rememberUntil && Date.now() > rememberUntil)) {
+        const client0 = window.CESupabase?.getSupabaseFoundationClient?.() || window.CESupabase?.getSupabaseAuthClient?.();
+        try { await client0?.auth?.signOut?.(); } catch (_) {}
+        try {
+          localStorage.removeItem("ce-auth-user");
+          localStorage.removeItem("ce-remember-until");
+        } catch (_) {}
+        cachedAuthCandidate = null;
+      }
+    } catch (_) {}
+    // Returning user with a stored session: keep the splash up until the
+    // restore resolves (see dismissAppInitialSplash gate).
+    try {
+      const hasStoredToken = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+      if (cachedAuthCandidate || hasStoredToken) {
+        if (typeof window !== "undefined") {
+          window.__ceAuthRestorePending = true;
+          window.__ceAuthRestoreStartedAt = Date.now();
+        }
+      }
     } catch (_) {}
   }
 
