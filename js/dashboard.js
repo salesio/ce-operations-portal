@@ -19882,6 +19882,19 @@ function getRouteHydrationPromises(route) {
   }
 
   switch (key) {
+    case "dashboard":
+      // Dashboard KPIs span several datasets; without this the home page
+      // paints from cache only and stays at zero in the app when the
+      // cache is cold (hydration then re-renders via the settle path).
+      promises.push(Promise.resolve(hydrateFirstTimersFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateFollowUpsFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateFoundationSchoolFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateSacramentsFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateFinanceFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateRequisitionsFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateCellMinistryFromRepository()).catch(() => false));
+      promises.push(Promise.resolve(hydrateMembersFromRepository()).catch(() => false));
+      break;
     case "pastorPortal":
       promises.push(Promise.resolve(hydrateChurchesFromRepository()).catch(() => false));
       promises.push(Promise.resolve(hydrateCellMinistryFromRepository()).catch(() => false));
@@ -20287,7 +20300,10 @@ function setRoute(route) {
     } catch (renderError) {
       console.error("[setRoute renderer error]", activeRoute, renderError);
     }
-    if (needsHydration && hydrationPromises.length > 0) {
+    // Even when this route was already marked hydrated (e.g. dashboard on
+    // return visits), refresh once the route's datasets settle so KPIs
+    // never stay stuck at their cold-cache zeros.
+    if (hydrationPromises.length > 0) {
       Promise.allSettled(hydrationPromises).then(() => {
         if (transitionId !== currentRouteTransitionId) return;
         requestRouteSync(activeRoute);
