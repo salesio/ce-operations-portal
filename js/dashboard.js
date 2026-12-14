@@ -18934,6 +18934,8 @@ function renderShell() {
       : Boolean(sidebarGroupState.angelicaAlecGroup);
     byId("sidebarNav").innerHTML = `
       ${typeof hasCellReportPermission === "function" && hasCellReportPermission("cell_reports.create_own") ? `<button type="button" class="nav-item-btn" data-public-cell-report><i class="bi bi-clipboard-plus"></i><span>${L("submitCellReport")}</span></button>` : ""}
+      ${window.CEAccessControl?.canPerformAction?.(activeUser, "churchReports", "create") ? `<button type="button" class="nav-item-btn" data-open-cell-attendance-modal onclick="window.openCellAttendanceModal &amp;&amp; window.openCellAttendanceModal(); return false;"><i class="bi bi-calendar-check"></i><span>${lang === "pt" ? "Relatório do Culto" : "Church Report"}</span></button>` : ""}
+      ${window.CEAccessControl?.canPerformAction?.(activeUser, "fevo", "create") ? `<button type="button" class="nav-item-btn" data-open-form="fevoReport" data-fevo-group-id="${escapeAttr(activeUser?.cell_group_id || "")}" data-fevo-group-name="${escapeAttr(activeUser?.cell_group_name || "")}"><i class="bi bi-fire text-warning"></i><span>${lang === "pt" ? "Submeter Relatório F.E.V.O" : "Submit F.E.V.O Report"}</span></button>` : ""}
       ${renderCellPortalSidebarSubnav()}
       <div class="nav-group ${alecExpanded ? "is-expanded" : ""}" data-nav-group="angelicaAlecGroup">
         <button type="button" class="nav-group-toggle" aria-expanded="${alecExpanded}" aria-label="${L("navGroupToggle")}: ALEC">
