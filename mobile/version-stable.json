@@ -1,15 +1,14 @@
 {
-  "versionCode": 232,
-  "versionName": "0.2.32",
-  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-0.2.32.apk",
-  "sha256": "0a6c9e28888aa5c7f681690a48ebd57aafc26a4f4f5b6748271d343a1d323829",
-  "size": 12805274,
-  "minSupportedVersionCode": 0,
+  "versionCode": 20000,
+  "versionName": "2.0.0",
+  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-2.0.0.apk",
+  "sha256": "a2e99b7be16c52122c8e21ce718063caca1743160b9419ea799ed605963b0fd8",
+  "size": 12808384,
+  "minSupportedVersionCode": 2,
   "releaseNotes": [
-    "Manter sessão 30 dias",
-    "Sem flash de login",
-    "Dashboard FT/NC dos relatórios",
-    "Sem reloads durante download"
+    "CE Portal v2.0",
+    "Novo nome da app",
+    "Teste inicial do proprietário"
   ],
-  "publishedAt": "2026-12-14T16:40:25.118Z"
+  "publishedAt": "2026-12-15T14:07:14.045Z"
 }
