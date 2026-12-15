@@ -27,15 +27,58 @@
   // Owner early-access: the Super Admin's own device (or any device with
   // localStorage ce-early-access=1) receives new APKs before the staged
   // rollout opens to everyone — used to test CE Portal v2.0 first.
+  // Detection is deliberately broad (stored user JSON in either session
+  // key, the live activeUser global) so a manual check never misses it.
   function isEarlyAccessDevice() {
     try {
       if (localStorage.getItem("ce-early-access") === "1") return true;
-      var raw = localStorage.getItem("ce-auth-user");
-      if (!raw) return false;
-      var u = JSON.parse(raw);
-      var role = String(u.role || u.role_name || "").toLowerCase();
-      return role.indexOf("super admin") !== -1 || role.indexOf("super_admin") !== -1 || role === "superadmin";
+      var hasSuperRole = function (role) {
+        var r = String(role || "").toLowerCase();
+        return r.indexOf("super admin") !== -1 || r.indexOf("super_admin") !== -1 || r === "superadmin";
+      };
+      if (typeof window !== "undefined" && window.activeUser && hasSuperRole(window.activeUser.role || window.activeUser.role_name)) return true;
+      var keys = ["ce-auth-user", "ce_auth_session_v1"];
+      for (var i = 0; i < keys.length; i++) {
+        var raw = localStorage.getItem(keys[i]);
+        if (!raw) continue;
+        var low = String(raw).toLowerCase();
+        if (low.indexOf("super admin") !== -1 || low.indexOf("super_admin") !== -1 || low.indexOf("superadmin") !== -1) return true;
+        try {
+          var u = JSON.parse(raw);
+          if (hasSuperRole(u.role || u.role_name)) return true;
+          if (u.user && hasSuperRole(u.user.role || u.user.role_name)) return true;
+        } catch (_) {}
+      }
+      return false;
     } catch (_) {
+      return false;
+    }
+  }
+
+  // Manual "Check for updates" must never depend on the background bundle
+  // having settled: force a Capgo bundle check right now. If a newer web
+  // bundle exists, download it, reload into it, and flag a follow-up APK
+  // check after the reload (see init()). Returns true when a reload was
+  // triggered (caller should stop — the page is going away).
+  async function forceBundleRefresh() {
+    var LU = Plugins.CapacitorUpdater;
+    if (!LU || typeof LU.getLatest !== "function" || typeof LU.download !== "function" || typeof LU.reload !== "function") return false;
+    try {
+      var latest = await LU.getLatest();
+      if (!latest || !latest.url || !latest.version) return false;
+      var curVer = null;
+      try {
+        var cur = await LU.current();
+        curVer = cur && cur.bundle && cur.bundle.version ? String(cur.bundle.version) : null;
+      } catch (_) {}
+      if (curVer && String(latest.version) === curVer) return false;
+      console.log("[CE LiveUpdate] manual check: downloading bundle", latest.version, "(current:", curVer, ")");
+      try { sessionStorage.setItem("ce-after-bundle-check", "1"); } catch (_) {}
+      await LU.download({ url: latest.url, version: String(latest.version), checksum: latest.checksum || undefined });
+      await LU.reload();
+      return true;
+    } catch (e) {
+      console.warn("[CE LiveUpdate] manual bundle refresh failed (continuing to APK check)", e);
       return false;
     }
   }
@@ -530,10 +573,38 @@
     if (state.checking || state.downloading) return;
     state.checking = true;
     try {
+      if (opts.manual) {
+        toast(txt("A verificar actualizações…", "Checking for updates…"), "info");
+        // Never make the user wait for the background bundle to settle:
+        // a manual tap forces the web-bundle check immediately. If a
+        // newer bundle is found we download + reload now, and the
+        // post-reload flag re-runs this manual APK check automatically.
+        if (!opts.skipBundleForce && NATIVE && !window.__ceApkUpdateInProgress) {
+          var reloaded = await forceBundleRefresh();
+          if (reloaded) return; // page is reloading into the new bundle
+        }
+      }
       var installed = await getInstalledVersion();
       state.installed = installed;
       updateVersionLabel(installed);
       var manifest = await fetchManifest();
+      // Manual check on an early-access (owner) device: if the staged
+      // endpoint held this device back but a newer APK is published,
+      // offer it anyway — an explicit tap must always find the latest.
+      if (opts.manual && isEarlyAccessDevice() && manifest) {
+        var stagedCode = parseInt(String(manifest.versionCode || "0"), 10);
+        if (!stagedCode || stagedCode <= installed.versionCode) {
+          try {
+            var staticManifest = await fetchManifestFrom(VERSION_URL);
+            if (staticManifest && parseInt(String(staticManifest.versionCode || "0"), 10) > installed.versionCode) {
+              console.log("[CE AppUpdater] manual early-access check using published manifest", staticManifest.versionName);
+              manifest = staticManifest;
+            }
+          } catch (e) {
+            console.warn("[CE AppUpdater] static manifest fallback failed", e);
+          }
+        }
+      }
       state.manifest = manifest;
       state.lastCheckAt = Date.now();
 
@@ -637,7 +708,14 @@
         }
       }
     } catch (_) {}
-    await checkForUpdates({ manual: false });
+    // After a manual bundle-force reload, immediately re-run the manual
+    // APK check the user asked for (no second tap, no background wait).
+    var afterBundleCheck = false;
+    try {
+      afterBundleCheck = sessionStorage.getItem("ce-after-bundle-check") === "1";
+      if (afterBundleCheck) sessionStorage.removeItem("ce-after-bundle-check");
+    } catch (_) {}
+    await checkForUpdates({ manual: afterBundleCheck, skipBundleForce: afterBundleCheck });
     setInterval(function () { checkForUpdates({ manual: false }); }, CHECK_INTERVAL_MS);
     // Re-check when returning to the app after >30min away (e.g. back from
     // the install-permission screen).
