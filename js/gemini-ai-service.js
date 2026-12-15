@@ -26,7 +26,7 @@
     required: ["title", "period_label", "church_scope", "author_info", "executive_summary", "kpis", "tables", "strategic_observations", "pastoral_recommendations", "whatsapp_summary"]
   };
 
-  const SUPABASE_URL = (window.__CE_ENV__ && window.__CE_ENV__.VITE_SUPABASE_URL) || "https://api.embaixadadecristo.org";
+  const SUPABASE_URL = (window.__CE_ENV__ && window.__CE_ENV__.VITE_SUPABASE_URL) || "https://portal.embaixadadecristo.org/supabase";
   const SUPABASE_ANON_KEY = (window.__CE_ENV__ && window.__CE_ENV__.VITE_SUPABASE_ANON_KEY) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
 
   let lastSyncTime = 0;

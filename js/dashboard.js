@@ -80287,6 +80287,13 @@ function showLoginError(message) {
       ? "Não foi possível iniciar sessão. Verifique o seu e-mail e a sua palavra-passe."
       : "Could not sign in. Please check your credentials.";
   }
+  // Raw DNS/network errors (e.g. Android "Unable to resolve host …") mean
+  // the network dropped mid-sign-in — not wrong credentials. Say so plainly.
+  if (/resolve host|no address associated|failed to fetch|networkerror|network error|load failed|fetch failed|timed out|timeout/i.test(cleanMsg)) {
+    cleanMsg = lang === "pt"
+      ? "Sem ligação ao servidor. Verifique a sua internet e tente novamente — a sua sessão guardada foi mantida."
+      : "Could not reach the server. Check your connection and try again — your saved session was kept.";
+  }
   el.textContent = cleanMsg;
   el.classList.remove("d-none");
 }
@@ -81251,7 +81258,10 @@ function dismissAppInitialSplash(force) {
       let hasToken = false;
       try { hasToken = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (_) {}
       const startedAt = Number(window.__ceAuthRestoreStartedAt || 0);
-      if (hasToken && (!startedAt || Date.now() - startedAt < 15000)) {
+      // Cold-start restore on a slow phone/network (refresh + profile
+      // lookup) can legitimately take tens of seconds; dropping to the
+      // login form at 15s made returning users look logged out.
+      if (hasToken && (!startedAt || Date.now() - startedAt < 60000)) {
         window.setTimeout(() => dismissAppInitialSplash(force), 400);
         return;
       }
@@ -81282,6 +81292,14 @@ function continueEnterDashboard() {
     }
     isUserAuthenticated = true;
     try { localStorage.setItem("ce-auth-user", JSON.stringify(activeUser)); } catch (_) {}
+    // Sliding remember-me window: every successful entry extends the
+    // 30-day window (unless the user opted out at login), so an active
+    // user is never wiped by a stale expiry from an old sign-in.
+    try {
+      if (localStorage.getItem("ce-remember-me") !== "0") {
+        localStorage.setItem("ce-remember-until", String(Date.now() + 30 * 24 * 60 * 60 * 1000));
+      }
+    } catch (_) {}
     if (typeof window !== "undefined") {
       window.activeUser = activeUser;
       window.isUserAuthenticated = true;
@@ -83696,18 +83714,18 @@ async function enterDashboard() {
   if (btnText) btnText.textContent = lang === "en" ? "Signing in..." : "A iniciar sessão...";
 
   try {
-    // Clear any previous user's cached profile / Supabase JWT before signing in as a different user
-    try {
-      localStorage.removeItem("ce-auth-user");
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k);
-      }
-    } catch (_) {}
+    // NOTE: deliberately do NOT clear the previous user's cached profile
+    // or Supabase tokens before attempting sign-in. A failed attempt on a
+    // flaky network (e.g. DNS resolution failure on mobile data) must
+    // never destroy a remembered session the user can fall back to.
+    // signInWithPassword overwrites the same storage key on success, and
+    // the onAuthStateChange account-switch guard discards a prior
+    // profile if a different account signs in.
     const auth = resolveAuthApi();
     const realAuthActive = !!(auth?.isRealAuthEnabled && auth.isRealAuthEnabled());
-    // Do NOT await sbClient.auth.signOut() before login — clearing localStorage tokens above is instant (0ms)
-    // and avoids wasting a 5–15s network roundtrip on slow mobile data before signInWithPassword even starts.
+    // Do NOT await sbClient.auth.signOut() before login either — it would
+    // waste a 5–15s network roundtrip on slow mobile data before
+    // signInWithPassword even starts.
 
     if (auth && typeof auth.login === "function") {
       let result;
@@ -89537,16 +89555,66 @@ async function initRealAuthSession() {
           return;
         }
         if (event === "SIGNED_OUT") {
-          // Guard against spurious SIGNED_OUT from multi-tab refresh-token races or transient network hiccups
-          if (!window.__ceExplicitLogoutInProgress && isUserAuthenticated && activeUser?.id) {
-            await new Promise((r) => setTimeout(r, 350));
+          // Guard against spurious SIGNED_OUT from multi-tab refresh-token
+          // races, cold-start refresh hiccups and transient DNS/network
+          // failures — at boot as well as mid-session. A remembered
+          // session is never destroyed for a transient reason; only an
+          // explicit logout (or an opted-out/expired remember-me) clears
+          // it here. The boot flow below makes the final call at startup.
+          const ceExplicitLogout = !!window.__ceExplicitLogoutInProgress;
+          let ceRememberActive = false;
+          let ceHasStoredToken = false;
+          try {
+            ceHasStoredToken = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+            const rOff = localStorage.getItem("ce-remember-me") === "0";
+            const rUntil = Number(localStorage.getItem("ce-remember-until") || 0);
+            ceRememberActive = !rOff && (!rUntil || Date.now() <= rUntil);
+          } catch (_) {}
+          if (!ceExplicitLogout && ((isUserAuthenticated && activeUser?.id) || ceRememberActive)) {
+            await new Promise((r) => setTimeout(r, 600));
+            let recovered = false;
             try {
               const checkRes = await sbClient?.auth?.getSession?.();
-              if (checkRes?.data?.session?.user) {
-                console.info("[CE Auth] Ignored transient SIGNED_OUT; active session confirmed.");
-                return;
-              }
+              if (checkRes?.data?.session?.user) recovered = true;
             } catch (_) {}
+            if (!recovered && ceHasStoredToken && sbClient?.auth?.refreshSession) {
+              try {
+                const refRes = await sbClient.auth.refreshSession();
+                if (refRes?.data?.session?.user) recovered = true;
+              } catch (_) {}
+            }
+            if (recovered) {
+              console.info("[CE Auth] Ignored transient SIGNED_OUT; session confirmed/recovered.");
+              return;
+            }
+            if (!isUserAuthenticated || !activeUser?.id) {
+              // Boot-time transient: let the boot restore flow below
+              // (getSession + refresh retries) make the final decision.
+              console.info("[CE Auth] Boot-time transient SIGNED_OUT ignored; restore continues.");
+              return;
+            }
+            // Mid-session sign-out that could not be recovered: show the
+            // login form, but keep the stored session when remember-me
+            // is active so the next launch can still restore it.
+            console.warn("[CE Auth] SIGNED_OUT could not be recovered; keeping stored session for next restore attempt.");
+            isUserAuthenticated = false;
+            isDashboardEntered = false;
+            activeUser = null;
+            if (!ceRememberActive) {
+              try {
+                localStorage.removeItem("ce-auth-user");
+                localStorage.removeItem("ce_auth_session_v1");
+              } catch (_) {}
+            }
+            if (typeof window !== "undefined") {
+              window.activeUser = null;
+              window.isUserAuthenticated = false;
+            }
+            byId("appView")?.classList.add("d-none");
+            try { document.documentElement.classList.remove("ce-restoring"); } catch (_) {}
+            byId("loginView")?.classList.remove("d-none");
+            dismissAppInitialSplash();
+            return;
           }
           isUserAuthenticated = false;
           isDashboardEntered = false;
@@ -89636,49 +89704,100 @@ async function initRealAuthSession() {
     if (authUser && activeUser?.id && String(activeUser.auth_user_id || "") !== String(authUser.id)) {
       clearUnresolvedAuthProfile(sbClient);
     }
+    let ceHasStoredRefresh = false;
+    let ceDefinitiveRefreshFailure = false;
     if (!authUser && sbClient?.auth?.refreshSession) {
-      let hasStoredRefresh = false;
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
           if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
             const parsed = JSON.parse(localStorage.getItem(k) || "null");
-            if (parsed?.refresh_token) { hasStoredRefresh = true; break; }
+            if (parsed?.refresh_token) { ceHasStoredRefresh = true; break; }
           }
         }
       } catch (_) {}
-      if (hasStoredRefresh) {
-        try {
-          const refRes = await Promise.race([
-            sbClient.auth.refreshSession(),
-            new Promise((resolve) => setTimeout(() => resolve({ __timedOut: true }), 8000))
-          ]);
-          if (refRes?.__timedOut && activeUser?.id) {
-            dismissAppInitialSplash();
-            return;
+      if (ceHasStoredRefresh) {
+        // Transient failures (slow network, DNS resolution failure on
+        // mobile data, timeouts) are retried with backoff. Only a
+        // definitive rejection by the auth server ends the session —
+        // a timeout at cold start must never log the user out.
+        for (let attempt = 0; attempt < 3 && !authUser; attempt++) {
+          try {
+            const refRes = await Promise.race([
+              sbClient.auth.refreshSession(),
+              new Promise((resolve) => setTimeout(() => resolve({ __timedOut: true }), 8000))
+            ]);
+            if (refRes?.__timedOut) {
+              if (activeUser?.id) {
+                dismissAppInitialSplash();
+                return;
+              }
+              console.warn(`[CE Auth] Session refresh timed out (attempt ${attempt + 1}/3); retrying.`);
+            } else if (refRes?.data?.session?.user) {
+              rawSession = refRes.data.session;
+              authUser = refRes.data.session.user;
+              break;
+            } else if (refRes?.error) {
+              const em = String(refRes.error.message || refRes.error || "");
+              if (/invalid refresh|refresh token.*not found|reuse|invalid_grant|session_not_found|invalid token/i.test(em)) {
+                console.warn("[CE Auth] Refresh token definitively rejected:", em);
+                ceDefinitiveRefreshFailure = true;
+                break;
+              }
+              console.warn(`[CE Auth] Session refresh failed (attempt ${attempt + 1}/3): ${em}; retrying.`);
+            }
+          } catch (refErr) {
+            if (activeUser?.id) {
+              console.warn("[CE Auth] Network error during session refresh; preserving cached session:", refErr);
+              dismissAppInitialSplash();
+              return;
+            }
+            console.warn(`[CE Auth] Session refresh network error (attempt ${attempt + 1}/3); retrying.`, refErr);
           }
-          if (refRes?.data?.session?.user) {
-            rawSession = refRes.data.session;
-            authUser = refRes.data.session.user;
-          }
-        } catch (refErr) {
-          if (activeUser?.id) {
-            console.warn("[CE Auth] Network error during session refresh; preserving cached session:", refErr);
-            dismissAppInitialSplash();
-            return;
+          if (!authUser && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
           }
         }
       }
     }
     if (!authUser) {
-      // Confirmed no valid Supabase Auth session and no recoverable refresh token
+      // No session right now. Wipe the cached profile ONLY on a definitive
+      // refresh rejection or when remember-me is off/expired. On transient
+      // network failures the stored session is kept intact so the next
+      // launch (or the online-retry below) can still restore it.
+      let ceRememberKept = false;
+      try {
+        const rOff = localStorage.getItem("ce-remember-me") === "0";
+        const rUntil = Number(localStorage.getItem("ce-remember-until") || 0);
+        ceRememberKept = !ceDefinitiveRefreshFailure && ceHasStoredRefresh && !rOff && (!rUntil || Date.now() <= rUntil);
+      } catch (_) {}
       isUserAuthenticated = false;
       isDashboardEntered = false;
       activeUser = null;
-      try {
-        localStorage.removeItem("ce-auth-user");
-        localStorage.removeItem("ce_auth_session_v1");
-      } catch (_) {}
+      if (!ceRememberKept) {
+        try {
+          localStorage.removeItem("ce-auth-user");
+          localStorage.removeItem("ce_auth_session_v1");
+        } catch (_) {}
+      } else {
+        console.info("[CE Auth] No session yet (transient network/DNS); keeping stored session for restore retry.");
+        // When connectivity returns, retry the refresh — on success the
+        // TOKEN_REFRESHED/SIGNED_IN handler above enters the dashboard
+        // automatically, no manual login needed.
+        if (typeof window !== "undefined" && !window.__ceAuthOnlineRetryWired) {
+          window.__ceAuthOnlineRetryWired = true;
+          window.addEventListener("online", async () => {
+            try {
+              if (isUserAuthenticated || isDashboardEntered) return;
+              const c = window.CESupabase?.getSupabaseFoundationClient?.() || window.CESupabase?.getSupabaseAuthClient?.();
+              const r = await c?.auth?.refreshSession?.();
+              if (r?.data?.session?.user) {
+                console.info("[CE Auth] Session restored after connectivity returned.");
+              }
+            } catch (_) {}
+          });
+        }
+      }
       if (typeof window !== "undefined") {
         window.activeUser = null;
         window.isUserAuthenticated = false;

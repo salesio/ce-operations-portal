@@ -1257,7 +1257,7 @@
         try {
           const client = getSupabaseClient();
           const anonKey = window.__CE_ENV__?.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
+          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase";
 
           const validMemberData = {
             first_name: firstName,
@@ -1769,7 +1769,7 @@
           const client = getSupabaseClient();
           const memberIdToUpdate = memberObj?.id || leader.memberId;
           const anonKey = window.__CE_ENV__?.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
+          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase";
 
           const validMemberData = {
             first_name: firstName,
@@ -2091,7 +2091,7 @@
         try {
           const client = getSupabaseClient();
           const anonKey = window.__CE_ENV__?.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
+          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase";
 
           if (leader.memberId) {
             if (keepAsMember) {
@@ -2537,7 +2537,7 @@
         try {
           const client = getSupabaseClient();
           const anonKey = window.__CE_ENV__?.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
-          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
+          const baseUrl = window.__CE_ENV__?.VITE_SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase";
 
           // Update member in Supabase
           if (memberRecord && memberRecord.id) {

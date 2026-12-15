@@ -42,7 +42,7 @@
         }
         if (window.supabase && typeof window.supabase.createClient === "function") {
           var env = window.__CE_ENV__ || {};
-          var url = env.VITE_SUPABASE_URL || "https://api.embaixadadecristo.org";
+          var url = env.VITE_SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase";
           var key = env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkxNDU0ODUzLCJleHAiOjIxMDY4MTQ4NTN9.xMLsM1EBKV-hJCWRsYjpXP91ESaq5Msns9FawCVMJh0";
           var cl = window.supabase.createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
           return cl;

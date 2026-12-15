@@ -23,6 +23,10 @@ export function getSupabaseFoundationClient(): SupabaseClient | null {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        // Keep the pre-portal-move storage key (sb-api-auth-token) so
+        // existing remembered sessions survive the URL change to the
+        // portal domain instead of forcing a re-login everywhere.
+        storageKey: "sb-api-auth-token",
       },
     });
   }

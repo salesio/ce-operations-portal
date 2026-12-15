@@ -22,7 +22,7 @@ let schedulerRunning = false;
 
 function readSupabaseConfig() {
   const cfg = {
-    url: process.env.SUPABASE_URL || "https://api.embaixadadecristo.org",
+    url: process.env.SUPABASE_URL || "https://portal.embaixadadecristo.org/supabase",
     serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   };
   try {
