@@ -33,10 +33,15 @@ const bundleOnly = args.includes("--bundle-only");
 const minSupportedArg = args[args.indexOf("--min-supported") + 1];
 const notesArg = args[args.indexOf("--notes") + 1];
 const rolloutArg = args[args.indexOf("--rollout") + 1];
-const rolloutPercent = (() => {
-  const n = parseInt(rolloutArg, 10);
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 100;
-})();
+const bundleRolloutArg = args[args.indexOf("--bundle-rollout") + 1];
+const apkRolloutArg = args[args.indexOf("--apk-rollout") + 1];
+const clampPercent = (v, fallback = 100) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : fallback;
+};
+const rolloutPercent = clampPercent(rolloutArg, 100);
+const bundleRolloutPercent = clampPercent(bundleRolloutArg, rolloutPercent);
+const apkRolloutPercent = clampPercent(apkRolloutArg, rolloutPercent);
 
 if (!version) {
   console.error("Usage: node scripts/mobile-release.mjs <x.y.z> [--bundle-only] [--min-supported <code>] [--notes \"a|b|c\"]");
@@ -180,7 +185,9 @@ writeJsonAtomic(join(mobileDir, "live.json"), {
 // target version; devices outside it keep the stable manifests above.
 // Raise later without a new release: node scripts/mobile-rollout.mjs 50
 writeJsonAtomic(join(mobileDir, "rollout.json"), {
-  percent: rolloutPercent,
+  percent: bundleRolloutPercent,
+  bundlePercent: bundleRolloutPercent,
+  apkPercent: apkRolloutPercent,
   targetVersion: version,
   stableVersion: prevLive?.version || null,
   updatedAt: new Date().toISOString(),
@@ -189,6 +196,6 @@ writeJsonAtomic(join(mobileDir, "rollout.json"), {
 console.log("\nRelease published.");
 console.log("  APK manifest : mobile/version.json");
 console.log("  Live bundle  : mobile/live.json ->", zipName);
-console.log(`  Rollout      : ${rolloutPercent}% of devices (mobile/rollout.json)`);
+console.log(`  Rollout      : bundle ${bundleRolloutPercent}%, APK ${apkRolloutPercent}% (mobile/rollout.json)`);
 if (!bundleOnly) console.log("  Manual step  : older installed builds (pre-updater) must install exports/" + `CE-Ops-Portal-${version}.apk` + " once.");
 console.log("  Note         : /api/mobile/live-update needs the Vite server restarted to pick up config changes.");

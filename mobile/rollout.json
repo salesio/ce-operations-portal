@@ -1,6 +1,8 @@
 {
   "percent": 100,
-  "targetVersion": "0.2.34",
-  "stableVersion": "0.2.33",
-  "updatedAt": "2026-12-15T13:57:20.930Z"
+  "bundlePercent": 100,
+  "apkPercent": 0,
+  "targetVersion": "2.0.0",
+  "stableVersion": "2.0.0",
+  "updatedAt": "2026-12-15T14:07:14.858Z"
 }

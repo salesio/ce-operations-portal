@@ -52,10 +52,11 @@ export function inRollout(bucket, percent) {
  * Pick the bundle manifest for a Capgo device.
  * target/stable: parsed live.json / live-stable.json (either may be null).
  * Returns the manifest object, or null when nothing should be served.
+ * Channel percent: rollout.bundlePercent wins, then legacy rollout.percent.
  */
 export function selectBundleManifest({ target, stable, rollout, deviceId }) {
   if (!target || !target.version || !target.url) return stable || null;
-  const percent = normalizePercent(rollout?.percent, 100);
+  const percent = normalizePercent(rollout?.bundlePercent ?? rollout?.percent, 100);
   // Rollout only gates the version it was written for; anything else is fully out.
   if (rollout?.targetVersion && rollout.targetVersion !== target.version) {
     return stable || target;
@@ -69,10 +70,16 @@ export function selectBundleManifest({ target, stable, rollout, deviceId }) {
  * target/stable: parsed version.json / version-stable.json.
  * The percent gate applies only while the APK is the rollout target;
  * bundle-only releases leave the APK manifest fully served.
+ * Channel percent: rollout.apkPercent wins, then legacy rollout.percent.
+ * `early` (owner early-access devices, see mobile-app-updater.js) always
+ * receives the target — this is how the owner tests a new APK before the
+ * staged rollout opens to anyone else. It is a rollout convenience, not
+ * a security boundary (the APK URL is public anyway).
  */
-export function selectApkManifest({ target, stable, rollout, deviceId }) {
+export function selectApkManifest({ target, stable, rollout, deviceId, early = false }) {
   if (!target || !target.versionName) return stable || null;
-  const percent = normalizePercent(rollout?.percent, 100);
+  if (early) return target;
+  const percent = normalizePercent(rollout?.apkPercent ?? rollout?.percent, 100);
   if (percent >= 100) return target;
   if (rollout?.targetVersion && rollout.targetVersion === target.versionName) {
     if (!deviceId) return stable || target;

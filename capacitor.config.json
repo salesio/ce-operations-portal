@@ -1,6 +1,6 @@
 {
   "appId": "org.embaixadadecristo.portal",
-  "appName": "CE Ops Portal",
+  "appName": "CE Portal",
   "webDir": "mobile-web",
   "backgroundColor": "#081121",
   "android": {
@@ -16,7 +16,7 @@
     },
     "CapacitorUpdater": {
       "appId": "org.embaixadadecristo.portal",
-      "version": "0.2.32",
+      "version": "2.0.0",
       "updateUrl": "https://portal.embaixadadecristo.org/api/mobile/live-update",
       "autoUpdate": "onLaunch",
       "autoSplashscreen": false,

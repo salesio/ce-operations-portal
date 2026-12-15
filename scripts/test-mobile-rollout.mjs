@@ -64,5 +64,12 @@ const apkPicks = devices.slice(0, 400).map((d) => selectApkManifest({ target: ap
 check("apk: percent 10 mixes target+stable", apkPicks.some((p) => p === apkTarget) && apkPicks.some((p) => p === apkStable));
 check("apk: missing target falls back to stable", selectApkManifest({ target: null, stable: apkStable, rollout: { percent: 100 }, deviceId: "dev-9" }) === apkStable);
 
+// Channel-split percents + early access (CE Portal v2.0 owner-first flow)
+check("bundle: bundlePercent 0 overrides legacy percent 100", selectBundleManifest({ target, stable, rollout: { percent: 100, bundlePercent: 0, targetVersion: "0.2.34" }, deviceId: "dev-9" }) === stable);
+check("bundle: bundlePercent 100 overrides legacy percent 0", selectBundleManifest({ target, stable, rollout: { percent: 0, bundlePercent: 100, targetVersion: "0.2.34" }, deviceId: "dev-9" }) === target);
+check("apk: apkPercent 0 overrides legacy percent 100", selectApkManifest({ target: apkTarget, stable: apkStable, rollout: { percent: 100, apkPercent: 0, targetVersion: "0.2.34" }, deviceId: "dev-9" }) === apkStable);
+check("apk: early access receives target even at apkPercent 0", selectApkManifest({ target: apkTarget, stable: apkStable, rollout: { apkPercent: 0, targetVersion: "0.2.34" }, deviceId: "dev-9", early: true }) === apkTarget);
+check("apk: early access receives target with no rollout file", selectApkManifest({ target: apkTarget, stable: apkStable, rollout: null, deviceId: "", early: true }) === apkTarget);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

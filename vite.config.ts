@@ -151,6 +151,7 @@ export default defineConfig(({ mode, command }) => {
                         stable: readJson("version-stable.json"),
                         rollout: rolloutCfg,
                         deviceId,
+                        early: params.get("early") === "1" || body?.early === true || body?.early === "1",
                       });
                       if (payload) sendJson(payload);
                       else sendJson({ message: "No version available" });

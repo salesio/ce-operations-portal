@@ -24,6 +24,22 @@
   var CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
   var DOWNLOAD_POLL_MS = 700;
 
+  // Owner early-access: the Super Admin's own device (or any device with
+  // localStorage ce-early-access=1) receives new APKs before the staged
+  // rollout opens to everyone — used to test CE Portal v2.0 first.
+  function isEarlyAccessDevice() {
+    try {
+      if (localStorage.getItem("ce-early-access") === "1") return true;
+      var raw = localStorage.getItem("ce-auth-user");
+      if (!raw) return false;
+      var u = JSON.parse(raw);
+      var role = String(u.role || u.role_name || "").toLowerCase();
+      return role.indexOf("super admin") !== -1 || role.indexOf("super_admin") !== -1 || role === "superadmin";
+    } catch (_) {
+      return false;
+    }
+  }
+
   // Stable per-install id for staged rollout bucketing (server/rollout.mjs).
   // The server buckets deviceId+version deterministically, so this device
   // stays in its rollout stage across checks and app restarts.
@@ -121,7 +137,7 @@
     // Staged rollout first: the API endpoint picks target-vs-stable for this
     // device (see server/rollout.mjs). Any failure falls back to the static
     // manifest, which is exactly the pre-rollout behaviour.
-    var stagedUrl = VERSION_API_URL + "?d=" + encodeURIComponent(getDeviceId());
+    var stagedUrl = VERSION_API_URL + "?d=" + encodeURIComponent(getDeviceId()) + (isEarlyAccessDevice() ? "&early=1" : "");
     try {
       var staged = await fetchManifestFrom(stagedUrl);
       if (staged && staged.versionName && staged.apkUrl) return staged;
@@ -640,7 +656,8 @@
     var el = document.getElementById("ceAppVersionLabel");
     if (!el) return;
     if (NATIVE && installed && installed.versionName) {
-      el.textContent = "CE Ops Portal v" + installed.versionName;
+      // "2.0.0" displays as v2.0; "0.2.34" stays as-is.
+      el.textContent = "CE Portal v" + String(installed.versionName).replace(/\.0$/, "");
       el.classList.remove("d-none");
     }
   }
@@ -679,7 +696,8 @@
   window.CEAppUpdater = {
     checkNow: function () { return NATIVE ? checkForUpdates({ manual: true }) : webCheck(); },
     getState: function () { return state; },
-    getDeviceId: getDeviceId
+    getDeviceId: getDeviceId,
+    isEarlyAccessDevice: isEarlyAccessDevice
   };
 
   function boot() {
