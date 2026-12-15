@@ -83,7 +83,10 @@ function readJsonSafe(file) {
 const prevLive = readJsonSafe(join(mobileDir, "live.json"));
 const prevVersion = readJsonSafe(join(mobileDir, "version.json"));
 if (prevLive) writeJsonAtomic(join(mobileDir, "live-stable.json"), prevLive);
-if (prevVersion) writeJsonAtomic(join(mobileDir, "version-stable.json"), prevVersion);
+// The APK stable snapshot must rotate only on full releases — a
+// bundle-only publish leaves version.json untouched, and snapshotting
+// it here would silently turn "stable APK" into the current target.
+if (prevVersion && !bundleOnly) writeJsonAtomic(join(mobileDir, "version-stable.json"), prevVersion);
 
 // 1) Version bumps
 if (!bundleOnly) {
