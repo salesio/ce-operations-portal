@@ -65,6 +65,8 @@ export default defineConfig(({ mode, command }) => {
         port: 5173,
         strictPort: true,
         hmr: false,
+        // Caddy proxies /api/* with the public Host header.
+        allowedHosts: ["portal.embaixadadecristo.org"],
       },
       preview: {
         host: "0.0.0.0",
@@ -103,23 +105,70 @@ export default defineConfig(({ mode, command }) => {
             server.middlewares.use((req, res, next) => {
               const url = req.url || "";
               // Android live web-bundle updates (Capgo protocol, self-hosted):
-              // POST from @capgo/capacitor-updater -> JSON from mobile/live.json
-              if (url.split("?", 1)[0] === "/api/mobile/live-update") {
+              // POST from @capgo/capacitor-updater -> JSON from mobile/live.json,
+              // gated by staged rollout (mobile/rollout.json + server/rollout.mjs):
+              // devices outside the percent keep the stable bundle.
+              // GET /api/mobile/version?d=<deviceId> serves the APK manifest
+              // (mobile/version.json vs version-stable.json) with the same gate.
+              if (
+                url.split("?", 1)[0] === "/api/mobile/live-update" ||
+                url.split("?", 1)[0] === "/api/mobile/version"
+              ) {
+                const isVersionRoute = url.split("?", 1)[0] === "/api/mobile/version";
                 const sendJson = (obj: any) => {
                   res.statusCode = 200;
                   res.setHeader("Content-Type", "application/json; charset=utf-8");
                   res.setHeader("Cache-Control", "no-store");
+                  res.setHeader("Access-Control-Allow-Origin", "*");
                   res.end(JSON.stringify(obj));
                 };
-                try {
-                  const payload = JSON.parse(
-                    readFileSync(resolve(process.cwd(), "mobile/live.json"), "utf8")
-                  );
-                  if (payload && payload.version && payload.url) sendJson(payload);
-                  else sendJson({ message: "No new version available" });
-                } catch {
-                  sendJson({ message: "No new version available" });
-                }
+                const readJson = (name: string) => {
+                  try {
+                    return JSON.parse(readFileSync(resolve(process.cwd(), "mobile", name), "utf8"));
+                  } catch {
+                    return null;
+                  }
+                };
+                const chunks: Buffer[] = [];
+                req.on("data", (chunk: any) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))));
+                req.on("end", async () => {
+                  try {
+                    const rollout = await import("./server/rollout.mjs");
+                    const [rawPath, rawQuery = ""] = url.split("?");
+                    const params = new URLSearchParams(rawQuery);
+                    let body: any = {};
+                    try {
+                      const text = Buffer.concat(chunks).toString("utf8");
+                      body = text ? JSON.parse(text) : {};
+                    } catch {
+                      body = {};
+                    }
+                    const rolloutCfg = readJson("rollout.json");
+                    if (isVersionRoute) {
+                      const deviceId = params.get("d") || body?.device_id || body?.deviceId || "";
+                      const payload = rollout.selectApkManifest({
+                        target: readJson("version.json"),
+                        stable: readJson("version-stable.json"),
+                        rollout: rolloutCfg,
+                        deviceId,
+                      });
+                      if (payload) sendJson(payload);
+                      else sendJson({ message: "No version available" });
+                      return;
+                    }
+                    const deviceId = body?.device_id || body?.deviceId || params.get("d") || "";
+                    const payload = rollout.selectBundleManifest({
+                      target: readJson("live.json"),
+                      stable: readJson("live-stable.json"),
+                      rollout: rolloutCfg,
+                      deviceId,
+                    });
+                    if (payload && payload.version && payload.url) sendJson(payload);
+                    else sendJson({ message: "No new version available" });
+                  } catch {
+                    sendJson({ message: "No new version available" });
+                  }
+                });
                 return;
               }
               if (url.split("?", 1)[0] === "/@ce-runtime-env.js") {

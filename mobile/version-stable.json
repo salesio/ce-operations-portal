@@ -1,0 +1,15 @@
+{
+  "versionCode": 232,
+  "versionName": "0.2.32",
+  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-0.2.32.apk",
+  "sha256": "0a6c9e28888aa5c7f681690a48ebd57aafc26a4f4f5b6748271d343a1d323829",
+  "size": 12805274,
+  "minSupportedVersionCode": 0,
+  "releaseNotes": [
+    "Manter sessão 30 dias",
+    "Sem flash de login",
+    "Dashboard FT/NC dos relatórios",
+    "Sem reloads durante download"
+  ],
+  "publishedAt": "2026-12-14T16:40:25.118Z"
+}

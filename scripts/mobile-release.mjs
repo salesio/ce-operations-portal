@@ -7,6 +7,12 @@
  * Web-bundle-only release (no new APK needed; existing apps live-update):
  *   node scripts/mobile-release.mjs 0.2.2 --bundle-only --notes "..."
  *
+ * Staged rollout: add --rollout <percent> (default 100) to hold the new
+ * version back to that % of devices; advance later with
+ *   node scripts/mobile-rollout.mjs 50   (then 100)
+ * Previous manifests are kept as mobile/*-stable.json for the held-back
+ * devices and for instant bundle rollback. See RELEASE_PROCESS.md.
+ *
  * Steps (full): bump package.json + android version, stage mobile-web,
  * cap sync, gradle assembleRelease, copy APK to mobile/, sha256, zip the web
  * bundle, atomically write mobile/version.json + mobile/live.json.
@@ -26,6 +32,11 @@ const version = args.find((a) => /^\d+\.\d+\.\d+$/.test(a));
 const bundleOnly = args.includes("--bundle-only");
 const minSupportedArg = args[args.indexOf("--min-supported") + 1];
 const notesArg = args[args.indexOf("--notes") + 1];
+const rolloutArg = args[args.indexOf("--rollout") + 1];
+const rolloutPercent = (() => {
+  const n = parseInt(rolloutArg, 10);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 100;
+})();
 
 if (!version) {
   console.error("Usage: node scripts/mobile-release.mjs <x.y.z> [--bundle-only] [--min-supported <code>] [--notes \"a|b|c\"]");
@@ -59,6 +70,15 @@ function writeJsonAtomic(file, obj) {
   renameSync(tmp, file);
   console.log(`  wrote ${file.replace(root + "/", "")}`);
 }
+function readJsonSafe(file) {
+  try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
+}
+// Snapshot the currently-served manifests as the stable fallback used by
+// staged rollout (server/rollout.mjs). Done before anything is overwritten.
+const prevLive = readJsonSafe(join(mobileDir, "live.json"));
+const prevVersion = readJsonSafe(join(mobileDir, "version.json"));
+if (prevLive) writeJsonAtomic(join(mobileDir, "live-stable.json"), prevLive);
+if (prevVersion) writeJsonAtomic(join(mobileDir, "version-stable.json"), prevVersion);
 
 // 1) Version bumps
 if (!bundleOnly) {
@@ -156,8 +176,19 @@ writeJsonAtomic(join(mobileDir, "live.json"), {
   checksum: zipSha,
 });
 
+// Staged rollout config (see RELEASE_PROCESS.md). Percent gates the new
+// target version; devices outside it keep the stable manifests above.
+// Raise later without a new release: node scripts/mobile-rollout.mjs 50
+writeJsonAtomic(join(mobileDir, "rollout.json"), {
+  percent: rolloutPercent,
+  targetVersion: version,
+  stableVersion: prevLive?.version || null,
+  updatedAt: new Date().toISOString(),
+});
+
 console.log("\nRelease published.");
 console.log("  APK manifest : mobile/version.json");
 console.log("  Live bundle  : mobile/live.json ->", zipName);
+console.log(`  Rollout      : ${rolloutPercent}% of devices (mobile/rollout.json)`);
 if (!bundleOnly) console.log("  Manual step  : older installed builds (pre-updater) must install exports/" + `CE-Ops-Portal-${version}.apk` + " once.");
 console.log("  Note         : /api/mobile/live-update needs the Vite server restarted to pick up config changes.");

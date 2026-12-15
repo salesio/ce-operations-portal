@@ -20,8 +20,26 @@
   "use strict";
 
   var VERSION_URL = "https://portal.embaixadadecristo.org/mobile/version.json";
+  var VERSION_API_URL = "https://portal.embaixadadecristo.org/api/mobile/version";
   var CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
   var DOWNLOAD_POLL_MS = 700;
+
+  // Stable per-install id for staged rollout bucketing (server/rollout.mjs).
+  // The server buckets deviceId+version deterministically, so this device
+  // stays in its rollout stage across checks and app restarts.
+  function getDeviceId() {
+    try {
+      var existing = localStorage.getItem("ce-device-id");
+      if (existing) return existing;
+      var fresh = (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : "ce-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem("ce-device-id", fresh);
+      return fresh;
+    } catch (_) {
+      return "unknown-device";
+    }
+  }
 
   function isNative() {
     try {
@@ -75,35 +93,45 @@
     return { versionName: "", versionCode: 0 };
   }
 
-  async function fetchManifest() {
-    // Native: CapacitorHttp runs outside the WebView, so the https://localhost
-    // page origin doesn't hit CORS. Fall back to fetch (web / older builds;
-    // the server also sends Access-Control-Allow-Origin for /mobile/*).
+  async function fetchManifestFrom(url) {
     if (NATIVE && Plugins.CapacitorHttp && typeof Plugins.CapacitorHttp.get === "function") {
-      try {
-        var nativeRes = await Plugins.CapacitorHttp.get({
-          url: VERSION_URL,
-          responseType: "json",
-          connectTimeout: 10000,
-          readTimeout: 15000
-        });
-        if (nativeRes && nativeRes.status >= 200 && nativeRes.status < 300) {
-          return typeof nativeRes.data === "string" ? JSON.parse(nativeRes.data) : nativeRes.data;
-        }
-        throw new Error("HTTP " + (nativeRes && nativeRes.status));
-      } catch (e) {
-        console.warn("[CE AppUpdater] native manifest fetch failed, falling back to fetch", e);
+      var nativeRes = await Plugins.CapacitorHttp.get({
+        url: url,
+        responseType: "json",
+        connectTimeout: 10000,
+        readTimeout: 15000
+      });
+      if (nativeRes && nativeRes.status >= 200 && nativeRes.status < 300) {
+        return typeof nativeRes.data === "string" ? JSON.parse(nativeRes.data) : nativeRes.data;
       }
+      throw new Error("HTTP " + (nativeRes && nativeRes.status));
     }
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 10000);
     try {
-      var res = await fetch(VERSION_URL, { cache: "no-store", signal: ctrl.signal });
+      var res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
       if (!res.ok) throw new Error("HTTP " + res.status);
       return await res.json();
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  async function fetchManifest() {
+    // Staged rollout first: the API endpoint picks target-vs-stable for this
+    // device (see server/rollout.mjs). Any failure falls back to the static
+    // manifest, which is exactly the pre-rollout behaviour.
+    var stagedUrl = VERSION_API_URL + "?d=" + encodeURIComponent(getDeviceId());
+    try {
+      var staged = await fetchManifestFrom(stagedUrl);
+      if (staged && staged.versionName && staged.apkUrl) return staged;
+    } catch (e) {
+      console.warn("[CE AppUpdater] staged manifest fetch failed, falling back to static", e);
+    }
+    // Native: CapacitorHttp runs outside the WebView, so the https://localhost
+    // page origin doesn't hit CORS. Fall back to fetch (web / older builds;
+    // the server also sends Access-Control-Allow-Origin for /mobile/*).
+    return fetchManifestFrom(VERSION_URL);
   }
 
   function $(id) { return document.getElementById(id); }
@@ -650,7 +678,8 @@
 
   window.CEAppUpdater = {
     checkNow: function () { return NATIVE ? checkForUpdates({ manual: true }) : webCheck(); },
-    getState: function () { return state; }
+    getState: function () { return state; },
+    getDeviceId: getDeviceId
   };
 
   function boot() {

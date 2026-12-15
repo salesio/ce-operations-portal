@@ -22756,6 +22756,294 @@ body.theme-light .ops-sidebar .pastoral-hq-sidebar-group > .nav-group-toggle .na
   }
 }
 
+/* ============================================================================
+   MOBILE / TABLET OFF-SCREEN HARDENING (full-portal audit, 2026-12-15)
+   Audit at 360px / 768px across every module found: grid tracks sized by
+   min-content (Settings SMTP card at 914px inside a 297px panel), flex
+   rows whose text blocks refuse to shrink (module heroes, DOP, FEVO,
+   Attendance), very long nowrap badges, nowrap KPI values / task titles,
+   and a sticky module-nav bleed wider than the content padding.
+   Rules below are layout-only and scoped to <=991.98px; desktop unchanged.
+   ============================================================================ */
+
+/* --- Grid/flex blowout guard: items may shrink below their min-content --- */
+@media (max-width: 991.98px) {
+  #content .d-grid > *,
+  #content .row > *,
+  #content [class*="col-"],
+  .modal .d-grid > *,
+  .modal .row > * {
+    min-width: 0;
+  }
+  /* Bootstrap .d-grid single-column stacks must not size to widest child */
+  #content .d-grid,
+  .modal .d-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Flex children shrink instead of pushing neighbours off-screen */
+  #content .d-flex > *,
+  .ops-topbar .d-flex > * {
+    min-width: 0;
+  }
+  /* Long unbroken tokens (e-mails, URLs, references) wrap in place */
+  #content {
+    overflow-wrap: break-word;
+  }
+  #content code,
+  #content .font-monospace {
+    overflow-wrap: anywhere;
+  }
+  /* Media never exceeds its container */
+  #content img,
+  #content canvas,
+  #content video,
+  #content svg {
+    max-width: 100%;
+  }
+  #content canvas {
+    height: auto !important;
+  }
+  /* Form controls respect the column (beats inline min-widths like 220px) */
+  #content .form-control,
+  #content .form-select,
+  #content textarea,
+  #content input,
+  .modal .form-control,
+  .modal .form-select,
+  .modal textarea,
+  .modal input,
+  .church-drawer .form-control,
+  .church-drawer .form-select,
+  .church-drawer input {
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+  /* A4 preview sheet pans horizontally on phones instead of clipping */
+  .a4-viewport {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Sticky module nav: bleed exactly matches the mobile content padding
+     (.ops-content uses a literal 0.75rem at <=991px, not --page-pad) */
+  .module-nav-sticky {
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    box-sizing: border-box;
+  }
+  /* Tab strips scroll inside their own row instead of stretching the page */
+  .module-tabs,
+  .tab-strip,
+  .module-tab-strip {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* --- Hero / header rows: wrap and shrink text blocks --- */
+@media (max-width: 991.98px) {
+  .module-hero-card {
+    flex-wrap: wrap;
+  }
+  .module-hero-card-body,
+  .module-hero-card-copy {
+    min-width: 0;
+    flex: 1 1 220px;
+    overflow-wrap: break-word;
+  }
+  .module-hero-card-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  /* Generic module headers built as flex rows with title + badges */
+  #content .panel-head,
+  #content .glass-panel-head,
+  #content .module-section-head,
+  #content .dashboard-section-head {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+  #content .panel-head > *,
+  #content .glass-panel-head > *,
+  #content .module-section-head > *,
+  #content .dashboard-section-head > * {
+    min-width: 0;
+  }
+  .panel-title,
+  .module-section-title,
+  .dashboard-section-title,
+  .module-hero-card-title {
+    overflow-wrap: break-word;
+  }
+}
+
+/* --- Long badges wrap instead of running off the edge --- */
+@media (max-width: 767.98px) {
+  #content .badge,
+  .modal .badge {
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    text-align: left;
+  }
+  #content .badge.text-nowrap {
+    white-space: normal !important;
+  }
+}
+@media (max-width: 575.98px) {
+  #content .badge,
+  .modal .badge {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* --- KPI / summary values may wrap on small screens --- */
+@media (max-width: 767.98px) {
+  .metric-card .metric-value,
+  .summary-card-value,
+  #content .summary-card-value {
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: clamp(1.15rem, 5.5vw, 1.6rem);
+  }
+  /* Beats the older nowrap !important on summary-card values */
+  #content .summary-cards-row .summary-card-value,
+  #content .summary-cards-row .metric-card .metric-value,
+  #content .summary-card-value,
+  #content .metric-value {
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    font-size: clamp(1.05rem, 5vw, 1.35rem) !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .summary-card,
+  .metric-card {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+}
+
+/* --- Dashboard task/event rows: let the pill button stay on screen --- */
+@media (max-width: 767.98px) {
+  .dash-task-item,
+  .dash-event-item {
+    flex-wrap: wrap;
+  }
+  .dash-task-title,
+  .dash-event-title,
+  .dash-task-sub,
+  .dash-event-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .dash-task-pill-btn,
+  .dash-event-badge {
+    flex-shrink: 0;
+  }
+}
+
+/* --- Button groups and action rows wrap on phones --- */
+@media (max-width: 575.98px) {
+  #content .btn-group {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
+  #content .btn-group > .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+  .modal-footer > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* --- Tables: scrollers always bounded by their container --- */
+@media (max-width: 991.98px) {
+  #content .table-responsive,
+  .modal .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #content .data-table-wrap {
+    max-width: 100%;
+    min-width: 0;
+  }
+  #content table {
+    max-width: 100%;
+  }
+}
+
+/* --- Filter toolbars: fields shrink, actions wrap below --- */
+@media (max-width: 767.98px) {
+  .filter-toolbar,
+  .filter-bar {
+    flex-wrap: wrap;
+  }
+  .filter-toolbar-field,
+  .filter-toolbar select,
+  .filter-toolbar input {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+  .filter-toolbar-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
+
+/* --- Topbar: title truncates, controls never push off-screen --- */
+@media (max-width: 767.98px) {
+  .topbar-title-wrap {
+    min-width: 0;
+  }
+  .topbar-title-wrap h1,
+  #pageTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .ops-topbar .topbar-row {
+    max-width: 100%;
+  }
+}
+
+/* --- Modals & drawers on small phones --- */
+@media (max-width: 575.98px) {
+  .modal-dialog {
+    margin-inline: 0.5rem;
+    max-width: calc(100vw - 1rem);
+  }
+  .modal-body .row > [class*="col-"] {
+    min-width: 0;
+  }
+  .church-drawer,
+  .finance-drawer,
+  .requisition-drawer,
+  .cell-supervision-drawer,
+  .ops-drawer {
+    width: min(100vw, 560px);
+    max-width: 100vw;
+  }
+  .notification-panel {
+    max-width: calc(100vw - 1rem);
+  }
+  /* KPI labels wrap to two lines instead of truncating on phones */
+  .dash-kpi-label {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+    line-height: 1.25;
+  }
+}
+
 
 
 
