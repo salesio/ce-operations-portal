@@ -747,6 +747,9 @@
 
   function routeToModule(route) {
     if (!route) return "dashboard";
+    // Pastor Valdemiro's national workspaces (dual-role separation).
+    if (route === "nationalFoundation") return "foundation";
+    if (route === "nationalPastoralCare") return "firstTimers";
     if (ROUTE_MODULE_MAP[route]) return ROUTE_MODULE_MAP[route];
     if (CELL_ROUTE_MODULES[route]) return CELL_ROUTE_MODULES[route];
     if (FEVO_ROUTE_MODULES[route]) return FEVO_ROUTE_MODULES[route];
@@ -765,6 +768,10 @@
     if (route.startsWith("reports")) return "reports";
     if (route.startsWith("partnership")) return "partnership";
     if (route.startsWith("pastorAgenda")) return "pastorAgenda";
+    // Pastor Valdemiro's national workspaces (dual-role separation):
+    // Foundation School is a department module; Pastoral Care entrance
+    // is gated by the firstTimers pastoral-care funnel module.
+    if (route === "nationalFoundation" || route === "nationalPastoralCare") return route === "nationalFoundation" ? "foundation" : "firstTimers";
     return route;
   }
 
@@ -983,6 +990,11 @@
 
   function normalizeRoleKey(role) {
     const r = String(role || "").toLowerCase().trim();
+    // Dual-role long titles ("Pastor da Igreja Local & Reitor Nacional…",
+    // "Local Church Pastor & National Rector…") must stay Church Pastor —
+    // matching on "reitor" here would demote the account out of the
+    // pastor shell (see Valdemiro dual-role handling in dashboard.js).
+    if (r.includes("church pastor") || r.includes("pastor da igreja")) return "Church Pastor";
     if (r === "global_auditor" || r === "global auditor" || r === "auditor" || r === "auditor geral" || r === "auditor_geral" || r === "viewer" || r === "visualizador" || r === "observador") {
       return "Global Auditor";
     }
@@ -1330,7 +1342,15 @@
     const isCellMinistryHead = normalizedRole === "Cell Ministry Head" || isEduarda || (user.department_permissions || []).includes("cellMinistryHead");
     const isFevoHead = normalizedRole === "F.E.V.O Coordinator" || userEmail === "fevo@embaixadadecristo.org" || user.id === "2679bb79-f73b-4bbc-99e2-5f0e88942846";
     const isNationalAlecHead = (normalizedRole === "alec_manager" || userEmail === "alec@embaixadadecristo.org" || user.id === "bd91b99f-362f-4eb1-8e5c-c4b125065c8b") && (user.can_view_all_churches === true || user.scope === "all" || userEmail === "alec@embaixadadecristo.org");
+    // Pastor Valdemiro Machava: national Foundation School Director + Head
+    // of Pastoral Care, but his local-church work (members, cells,
+    // finance, church profile) stays scoped to E.C. Maxaquene. The
+    // national modules are unscoped here only — everything else falls
+    // through to his church scope below.
+    const isValdemiroNational = (userEmail === "p.care@embaixadadecristo.org" || userEmail === "valdemiro.machava@embaixadadecristo.org" || userEmail === "pastoralcare@embaixadadecristo.org" || user.id === "38ee3dab-c172-4d78-97a9-aa76c554ce63" || user.dual_role === true) &&
+      ["pastoralCare", "firstTimers", "followUp", "foundation", "sacraments", "counseling", "reports"].includes(module);
 
+    if (isValdemiroNational) return true;
     if (["all", "national"].includes(scope) || user.can_view_all_churches || isNationalAlecHead || user.role === "Super Admin" || (user.department_permissions || []).includes("*") || (isCellMinistryHead && user.can_view_all_churches !== false && user.scope !== "church" && ["cell", "cellMinistry", "cellReports", "cellGroups", "cellCellsList", "reports", "members"].includes(module)) || (isFevoHead && user.can_view_all_churches !== false && user.scope !== "church" && ["fevo", "reports"].includes(module))) return true;
 
     if (module === "foundation") {

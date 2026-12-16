@@ -4246,7 +4246,7 @@ const seedData = {
   users: [
     { id: "9691d45a-e613-4fa3-8cb5-43955f39aa66", auth_user_id: "ecdf978c-24b2-4e62-baaf-63d534b3c5b9", name: "Salésio Machava", full_name: "Salésio Machava", email: "salesiomachava@gmail.com", aliases: ["salesiomachava@gmail.com", "salesio"], phone: "+258845942760", whatsapp: "+258845942760", role: "Super Admin", role_name: "Super Admin", church_id: "a1111111-1111-4111-8111-111111111101", department_permissions: ["*"], can_view_all_churches: true, status: "Active" },
     { id: "pastor-kene-ume-main-001", auth_user_id: "pastor-kene-ume-main-001", name: "Pastor Kene Ume", full_name: "Pastor Kene Ume", title: "Pastor", tratamento: "Pastor", email: "pastor.kene@embaixadadecristo.org", aliases: ["pastor.kene@embaixadadecristo.org", "pastorkene@embaixadadecristo.org", "kene@embaixadadecristo.org", "kene.ume@embaixadadecristo.org", "pr@embaixadadecristo.org", "pastorkene", "kene", "keneume"], phone: "+258862270000", whatsapp: "+258862270000", role: "Main Pastor", role_name: "Pastor do Grupo & Sede", ecclesiastical_tier: "Group Pastor", church_id: "a1111111-1111-4111-8111-111111111101", church_name: "E.C. Maputo Central - Sede", department_permissions: ["*"], permissions: ["*"], can_view_all_churches: true, status: "Active" },
-    { id: "38ee3dab-c172-4d78-97a9-aa76c554ce63", auth_user_id: "ac47e5fa-f9f5-4d58-ab91-eebcb01f1b01", name: "Pastor Valdemiro Machava", full_name: "Pastor Valdemiro Machava", title: "Pastor", tratamento: "Pastor", email: "p.care@embaixadadecristo.org", aliases: ["p.care@embaixadadecristo.org", "valdemiro.machava@embaixadadecristo.org", "valdemiro", "pastorvaldemiro", "pastoralcare@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local (Church Pastor)", church_id: "a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394", church_name: "E.C. Maxaquene", is_pastor: true, is_church_pastor: true, is_local_church_head: true, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "sacraments", "counseling", "finance", "reports", "pastoralCare"], department_church_scopes: { firstTimers: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"], followUp: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"], foundation: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"], sacraments: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"], counseling: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"], pastoralCare: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"] }, can_view_all_churches: false, status: "Active" },
+    { id: "38ee3dab-c172-4d78-97a9-aa76c554ce63", auth_user_id: "ac47e5fa-f9f5-4d58-ab91-eebcb01f1b01", name: "Pastor Valdemiro Machava", full_name: "Pastor Valdemiro Machava", title: "Pastor", tratamento: "Pastor", email: "p.care@embaixadadecristo.org", aliases: ["p.care@embaixadadecristo.org", "valdemiro.machava@embaixadadecristo.org", "valdemiro", "pastorvaldemiro", "pastoralcare@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local & Reitor Nacional (Fundação e Cuidados Pastorais)", church_id: "a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394", church_name: "E.C. Maxaquene", is_pastor: true, is_church_pastor: true, is_local_church_head: true, dual_role: true, dual_role_display_name: "Pastor Valdemiro Machava", national_duties: { foundation: true, pastoralCare: true }, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "finance", "reports", "pastoralCare"], department_church_scopes: {}, can_view_all_churches: false, status: "Active" },
     { id: "pastora-reina-ume-choupal-001", auth_user_id: "pastora-reina-ume-choupal-001", name: "Pastora Reina Ume", full_name: "Pastora Reina Ume", title: "Pastora", tratamento: "Pastora", email: "reina.ume@embaixadadecristo.org", aliases: ["reina.ume@embaixadadecristo.org", "pastora.reina@embaixadadecristo.org", "reina", "pastorareina"], role: "Church Pastor", role_name: "Pastor da Igreja Local (Church Pastor)", church_id: "a1111111-1111-4111-8111-111111111106", church_name: "E.C. Choupal", is_pastor: true, is_church_pastor: true, is_local_church_head: true, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "finance", "reports"], can_view_all_churches: false, status: "Active" },
     { id: "pastora-clarissa-matola-001", auth_user_id: "pastora-clarissa-matola-001", name: "Pastora Clarissa Maungo", full_name: "Pastora Clarissa Maungo", title: "Pastora", tratamento: "Pastora", email: "clarissa@embaixadadecristo.org", aliases: ["requisitions@embaixadadecristo.org", "clarissa@embaixadadecristo.org", "pastora.clarissa@embaixadadecristo.org", "clarissa", "pastoraclarissa", "requisicoes@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local (Church Pastor)", church_id: "25933efb-20a3-43a4-a610-410360a1df94", church_name: "E.C. Matola 700", is_pastor: true, is_church_pastor: true, is_local_church_head: true, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "requisitions", "venueInventory", "venue", "finance", "reports"], permissions: [{ module: "requisitions", can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: true, can_verify: true, can_release_resources: true, can_export: true, can_review: true, can_forward: true, scope: "department_church" }, { module: "venueInventory", can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: true, can_export: true, scope: "department_church" }], department_church_scopes: { requisitions: ["a1111111-1111-4111-8111-111111111101", "church-hq", "25933efb-20a3-43a4-a610-410360a1df94"], venueInventory: ["a1111111-1111-4111-8111-111111111101", "church-hq"] }, can_view_all_churches: false, status: "Active" },
     { id: "janet-marquele-dop-001", auth_user_id: "janet-marquele-dop-001", name: "Sister Janet Marquel", full_name: "Sister Janet Marquel", fullName: "Sister Janet Marquel", title: "Sister", email: "d.o.p@embaixadadecristo.org", aliases: ["d.o.p@embaixadadecristo.org", "dop@embaixadadecristo.org", "janet.marquele@ce-mozambique.org", "janet.marquele@embaixadadecristo.org", "janet.marquel@embaixadadecristo.org", "janet", "operations@embaixadadecristo.org"], role: "D.O.P. Director", role_name: "Diretora de Operações e Programas (D.O.P.)", church_id: "a1111111-1111-4111-8111-111111111101", church_name: "E.C. Maputo Central - Sede", department_id: "dept-programs", department_name: "Programas", assigned_department: "D.O.P.", department_permissions: ["programs", "dop", "dopSchedules", "dopAnnouncements", "dopEvents", "prisonMinistry", "ministryMaterials"], can_view_all_churches: false, status: "Active" },
@@ -16680,6 +16680,8 @@ function badgeClass(status) {
 const FALLBACK_SENSITIVE_MODULES = new Set(["finance", "staffHr", "requisitions", "accessControl", "usersRoles", "auditLogs"]);
 const FALLBACK_ROUTE_MODULES = {
   dashboard: "dashboard",
+  nationalFoundation: "foundation",
+  nationalPastoralCare: "firstTimers",
   pastorPortal: "churches",
   cellPortal: "dashboard",
   churches: "churches",
@@ -16908,6 +16910,12 @@ function isPastoralCareRector(user = activeUser) {
 
 function isCellLeaderOrAssistant(user = activeUser) {
   if (!user) return false;
+  // Dual-role local pastors with national duties (e.g. Pastor Valdemiro:
+  // "Local Church Pastor & National Rector…") must never be classified as
+  // cell leaders via role-name substring matching — they land on the
+  // Pastor Portal like Pastora Clarrissa's dual-role shell.
+  if (typeof isValdemiroDualRoleUser === "function" && isValdemiroDualRoleUser(user)) return false;
+  if (typeof isPastoraClarissaDualRoleUser === "function" && isPastoraClarissaDualRoleUser(user)) return false;
   const role = String(user?.role || user?.role_name || "").toLowerCase().trim();
   const normRole = (window.CEAccessControl?.normalizeRoleKey?.(user?.role || user?.role_name || "") || "").trim();
   const isEduarda = user?.email === "eduardapaula.jm@gmail.com" || String(user?.name || "").includes("Eduarda Paula") || user?.id === "1002af2a-86d0-4654-9aae-351a2dd546e7";
@@ -17333,6 +17341,19 @@ function roleWorkspaceRoutes(user = activeUser) {
         "venueInventorySpaces",
         "venueInventoryChecklist",
         "venueInventoryReports"
+      );
+    }
+    if (typeof isValdemiroDualRoleUser === "function" && isValdemiroDualRoleUser(user)) {
+      // National duties workspace (Foundation School + Pastoral Care
+      // across all churches) on top of the local-church pastor routes.
+      routes.push(
+        "nationalPastoralCare",
+        "nationalFoundation",
+        ...Array.from(FOUNDATION_TAB_ROUTES),
+        "sacramentsBaptismsRoute",
+        "sacramentsMarriagesRoute",
+        "sacramentsBabyDedicationsRoute",
+        "sacramentsBabiesRoute"
       );
     }
   } else if (isPastorUser(user) || role === "church pastor" || role.includes("church pastor") || grants.includes("pastorPortal") || grants.includes("churches")) {
@@ -18833,6 +18854,161 @@ function renderUserGreetingPill(user = activeUser) {
 window.renderUserGreetingPill = renderUserGreetingPill;
 
 const PASTORA_CLARISSA_CHURCH_ID = "25933efb-20a3-43a4-a610-410360a1df94"; // E.C. Matola 700
+const PASTOR_VALDEMIRO_CHURCH_ID = "a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"; // E.C. Maxaquene
+
+function isValdemiroDualRoleUser(user = activeUser) {
+  if (!user) return false;
+  const email = String(user.email || "").toLowerCase().trim();
+  const name = String(user.name || user.full_name || "").toLowerCase().trim();
+  const id = String(user.id || "").toLowerCase().trim();
+  return Boolean(
+    email === "p.care@embaixadadecristo.org" ||
+    email === "valdemiro.machava@embaixadadecristo.org" ||
+    email === "pastoralcare@embaixadadecristo.org" ||
+    id === "38ee3dab-c172-4d78-97a9-aa76c554ce63" ||
+    user.dual_role === true ||
+    name.includes("valdemiro")
+  );
+}
+
+const VALDEMIRO_NATIONAL_MODULES = ["pastoralCare", "firstTimers", "followUp", "foundation", "sacraments", "counseling", "reports"];
+
+function ensureValdemiroChurchScope(user = activeUser) {
+  if (!isValdemiroDualRoleUser(user)) return;
+  // Local hat stays pinned to E.C. Maxaquene …
+  user.church_id = PASTOR_VALDEMIRO_CHURCH_ID;
+  user.churchId = PASTOR_VALDEMIRO_CHURCH_ID;
+  user.church_name = "E.C. Maxaquene";
+  if (!Array.isArray(user.department_permissions)) user.department_permissions = [];
+  ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "pastoralCare", "finance", "reports"].forEach((p) => {
+    if (!user.department_permissions.includes(p)) user.department_permissions.push(p);
+  });
+  // … while his national duties (Foundation School Director + Head of
+  // Pastoral Care) are explicitly unscoped in department_church_scopes:
+  // an empty list means "all churches" for those modules only — never
+  // for his local-church work (members/cells/finance/church profile).
+  const allChurchIds = (typeof state !== "undefined" && Array.isArray(state.churches))
+    ? state.churches.map((c) => String(c.id || c.church_id || "")).filter(Boolean)
+    : [];
+  user.department_church_scopes = {
+    ...(user.department_church_scopes || {})
+  };
+  VALDEMIRO_NATIONAL_MODULES.forEach((m) => {
+    user.department_church_scopes[m] = allChurchIds.length ? [...allChurchIds] : [];
+  });
+}
+
+function renderValdemiroNationalChrome(opts = {}) {
+  const isPt = lang === "pt";
+  const title = opts.title || "";
+  const subtitle = opts.subtitle || "";
+  const icon = opts.icon || "bi-mortarboard-fill";
+  try {
+    const ptEl = byId("pageTitle");
+    if (ptEl && title) ptEl.textContent = title;
+    const slEl = byId("sectionLabel");
+    if (slEl) slEl.textContent = isPt ? "NACIONAL" : "NATIONAL";
+  } catch (_) {}
+  return `
+    ${sectionHeader(title, subtitle, null, icon)}
+    <div class="row g-3 mb-3">
+      <div class="col-12">
+        <div class="panel glass-panel p-3 border-info border-opacity-50" style="border-left: 4px solid #0ea5e9;">
+          <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+            <div>
+              <span class="badge bg-info-subtle text-info border border-info-subtle mb-1"><i class="bi bi-mortarboard-fill me-1"></i>${isPt ? "RESPONSABILIDADES NACIONAIS" : "NATIONAL RESPONSIBILITIES"}</span>
+              <h4 class="fs-5 mb-1">${isPt ? "Todas as Igrejas do Grupo" : "All Group Churches"}</h4>
+              <p class="text-secondary small mb-0">${isPt ? "Direcção Nacional — Escola de Fundação & Cuidados Pastorais. O seu âmbito local (E.C. Maxaquene) continua separado no Portal Pastoral." : "National Direction — Foundation School & Pastoral Care. Your local scope (E.C. Maxaquene) stays separate in the Pastor Portal."}</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-route="pastorPortal"><i class="bi bi-house-heart-fill me-1"></i>${isPt ? "Portal — E.C. Maxaquene" : "Portal — E.C. Maxaquene"}</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderValdemiroNationalFoundation() {
+  const user = activeUser || {};
+  if (!isValdemiroDualRoleUser(user)) return renderAccessDenied();
+  if (typeof ensureValdemiroChurchScope === "function") ensureValdemiroChurchScope(user);
+  const isPt = lang === "pt";
+  ensureFoundationData();
+  const wasRoute = activeRoute;
+  let foundationActivePanelHtml = "";
+  try {
+    activeRoute = "foundation";
+    renderFoundation();
+    const panel = byId("foundation-active-panel");
+    foundationActivePanelHtml = panel ? panel.innerHTML : "";
+  } finally {
+    activeRoute = wasRoute;
+  }
+  // renderFoundation() paints from whatever snapshot exists at call time;
+  // its async repaint only fires for the local foundation route. On the
+  // national route, build the panel synchronously with the CURRENT list
+  // and repaint once hydration settles (see below).
+  const paintNationalFoundation = () => {
+    if (typeof ensureFoundationData === "function") ensureFoundationData();
+    const pending = typeof foundationPending === "function" ? foundationPending() : [];
+    const students = typeof foundationStudentsForGroup === "function" ? foundationStudentsForGroup() : [];
+    const html = typeof renderFoundationActiveTab === "function" ? renderFoundationActiveTab(students, pending) : "";
+    const panel = byId("foundation-active-panel");
+    if (panel && html) panel.innerHTML = html;
+    try {
+      const ptEl = byId("pageTitle");
+      if (ptEl) ptEl.textContent = isPt ? "Escola de Fundação — Nacional" : "Foundation School — National";
+      const slEl = byId("sectionLabel");
+      if (slEl) slEl.textContent = isPt ? "NACIONAL" : "NATIONAL";
+    } catch (_) {}
+    return students.length;
+  };
+  paintNationalFoundation();
+  // renderFoundation() paints from the snapshot it finds and repaints
+  // asynchronously only when the local foundation route is active —
+  // on the national route that repaint never fires, leaving stale
+  // zero cards after hydration. Repaint once data has settled and
+  // the painted totals match the loaded list.
+  const repaintNationalFoundation = () => {
+    if (activeRoute !== "nationalFoundation" || !byId("content")) return;
+    paintNationalFoundation();
+  };
+  Promise.resolve(hydrateFoundationSchoolFromRepository()).then(() => {
+    repaintNationalFoundation();
+    setTimeout(repaintNationalFoundation, 1200);
+  }).catch(() => {});
+  const content = byId("content");
+  if (content) {
+    const chrome = renderValdemiroNationalChrome({
+      title: isPt ? "Escola de Fundação — Nacional" : "Foundation School — National",
+      subtitle: isPt ? "Visão nacional de todas as igrejas (Director Nacional)." : "National view across all churches (National Director).",
+      icon: "bi-mortarboard-fill"
+    });
+    content.insertAdjacentHTML("afterbegin", chrome);
+  }
+}
+
+function renderValdemiroNationalPastoralCare() {
+  const user = activeUser || {};
+  if (!isValdemiroDualRoleUser(user)) return renderAccessDenied();
+  if (typeof ensureValdemiroChurchScope === "function") ensureValdemiroChurchScope(user);
+  const isPt = lang === "pt";
+  const wasRoute = activeRoute;
+  try {
+    activeRoute = "firstTimers";
+    renderFirstTimers();
+  } finally {
+    activeRoute = wasRoute;
+  }
+  const content = byId("content");
+  if (content) {
+    const chrome = renderValdemiroNationalChrome({
+      title: isPt ? "Cuidados Pastorais — Nacional" : "Pastoral Care — National",
+      subtitle: isPt ? "Primeiras visitas e acompanhamento em todas as igrejas (Chefe Nacional)." : "First timers and follow-up across all churches (National Head).",
+      icon: "bi-heart-pulse-fill"
+    });
+    content.insertAdjacentHTML("afterbegin", chrome);
+  }
+}
 
 function isPastoraClarissaDualRoleUser(user = activeUser) {
   if (!user) return false;
@@ -18999,8 +19175,11 @@ function renderShell() {
   if (isLocalPastorUser(activeUser)) {
     const isPt = lang === "pt";
     const isClarissaDual = isPastoraClarissaDualRoleUser(activeUser);
+    const isValdemiroDual = typeof isValdemiroDualRoleUser === "function" && isValdemiroDualRoleUser(activeUser);
     if (isClarissaDual) ensurePastoraClarissaChurchScope(activeUser);
+    if (isValdemiroDual && typeof ensureValdemiroChurchScope === "function") ensureValdemiroChurchScope(activeUser);
     const hqDutiesExpanded = isSidebarGroupExpanded("pastoralHqDutiesGroup") !== false;
+    const pastoralCareExpanded = isSidebarGroupExpanded("pastoralCareGroup") !== false;
     const cellMinistryExpanded = isSidebarGroupExpanded("pastoralCellMinistryGroup");
     const alecExpanded = isSidebarGroupExpanded("pastoralAlecGroup");
     const ministryExpanded = isSidebarGroupExpanded("pastoralMinistryGroup");
@@ -19033,8 +19212,42 @@ function renderShell() {
     byId("sidebarNav").innerHTML = `
       ${hqDutiesSidebarHtml}
       <button type="button" class="nav-item-btn nav-item-btn--standalone mb-2 ${activeRoute === "pastorPortal" ? "active" : ""}" data-route="pastorPortal" title="${isPt ? "Portal Pastoral" : "Pastors Portal"}">
-        <i class="bi bi-speedometer2"></i><span>${isClarissaDual ? (isPt ? "Portal — E.C. Matola 700" : "Portal — E.C. Matola 700") : (isPt ? "Portal Pastoral" : "Pastors Portal")}</span>
+        <i class="bi bi-speedometer2"></i><span>${isClarissaDual ? (isPt ? "Portal — E.C. Matola 700" : "Portal — E.C. Matola 700") : isValdemiroDual ? (isPt ? "Portal Pastoral — E.C. Maxaquene" : "Pastor Portal — E.C. Maxaquene") : (isPt ? "Portal Pastoral" : "Pastors Portal")}</span>
       </button>
+
+      <div class="nav-group ${pastoralCareExpanded ? "is-expanded" : ""}" data-nav-group="pastoralCareGroup">
+        <button type="button" class="nav-group-toggle" aria-expanded="${pastoralCareExpanded}" aria-label="${L("navGroupToggle")}: ${isPt ? "Cuidados Pastorais" : "Pastoral Care"}">
+          <span><i class="bi bi-heart-pulse-fill me-1"></i>${isPt ? "CUIDADOS PASTORAIS" : "PASTORAL CARE"}</span>
+          <i class="bi bi-chevron-down nav-group-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="nav-group-body">
+          <div class="nav-group-body-inner">
+            ${isValdemiroDual ? `
+            <div class="pastoral-sidebar-divider pastoral-sidebar-divider--hq">
+              <span><i class="bi bi-globe2 me-1"></i>${isPt ? "NACIONAL — TODAS AS IGREJAS" : "NATIONAL — ALL CHURCHES"}</span>
+            </div>
+            <button type="button" class="nav-item-btn ${activeRoute === "nationalPastoralCare" ? "active" : ""}" data-route="nationalPastoralCare" title="${isPt ? "Primeira Vez & Acompanhamento — Nacional" : "First Timers & Follow-up — National"}">
+              <i class="bi bi-heart-pulse"></i><span>${isPt ? "Cuidados Pastorais (Nacional)" : "Pastoral Care (National)"}</span>
+            </button>
+            <button type="button" class="nav-item-btn ${activeRoute === "nationalFoundation" ? "active" : ""}" data-route="nationalFoundation" title="${isPt ? "Escola de Fundação — Nacional" : "Foundation School — National"}">
+              <i class="bi bi-mortarboard"></i><span>${isPt ? "Escola de Fundação (Nacional)" : "Foundation School (National)"}</span>
+            </button>
+            <div class="pastoral-sidebar-divider pastoral-sidebar-divider--local">
+              <span><i class="bi bi-house-heart-fill me-1"></i>${isPt ? "E.C. MAXAQUENE" : "E.C. MAXAQUENE"}</span>
+            </div>
+            ` : ""}
+            <button type="button" class="nav-item-btn ${activeRoute === "firstTimers" ? "active" : ""}" data-route="firstTimers" title="${isPt ? "Primeira Vez" : "First Timers"}">
+              <i class="bi bi-person-heart"></i><span>${isPt ? "PRIMEIRA VEZ" : "FIRST TIMERS"}</span>
+            </button>
+            <button type="button" class="nav-item-btn ${activeRoute === "followUp" ? "active" : ""}" data-route="followUp" title="${isPt ? "Acompanhamento" : "Follow-up"}">
+              <i class="bi bi-telephone-outbound"></i><span>${isPt ? "ACOMPANHAMENTO" : "FOLLOW-UP"}</span>
+            </button>
+            ${renderFoundationSidebarNav()}
+            ${renderSacramentsSidebarNav()}
+            ${renderCounselingSidebarNav()}
+          </div>
+        </div>
+      </div>
 
       <div class="nav-group ${cellMinistryExpanded ? "is-expanded" : ""}" data-nav-group="pastoralCellMinistryGroup">
         <button type="button" class="nav-group-toggle" aria-expanded="${cellMinistryExpanded}" aria-label="${L("navGroupToggle")}: ${isPt ? "Ministério de Células" : "Cell Ministry"}">
@@ -19083,9 +19296,6 @@ function renderShell() {
             <button type="button" class="nav-item-btn ${activeRoute === "members" ? "active" : ""}" data-route="members" title="${isPt ? "Membros & Visitantes" : "Members & First Timers"}">
               <i class="bi bi-people"></i><span>${isPt ? "Membros" : "Members"}</span>
             </button>
-            <button type="button" class="nav-item-btn ${activeRoute === "foundation" ? "active" : ""}" data-route="foundation" title="${isPt ? "Escola de Fundação" : "Foundation School"}">
-              <i class="bi bi-mortarboard"></i><span>${isPt ? "Escola de Fundação" : "Foundation School"}</span>
-            </button>
             <button type="button" class="nav-item-btn ${activeRoute === "fevo" || activeRoute.startsWith("fevo") ? "active" : ""}" data-route="fevo" title="${isPt ? "F.E.V.O — Evangelismo & Visitação" : "F.E.V.O Teams"}">
               <i class="bi bi-fire"></i><span>F.E.V.O</span>
             </button>
@@ -19129,7 +19339,7 @@ function renderShell() {
               <i class="bi bi-fingerprint"></i><span>${isPt ? "Ponto & Assiduidade" : "Attendance & Time"}</span>
             </button>
             <button type="button" class="nav-item-btn ${activeRoute === "counseling" ? "active" : ""}" data-route="counseling" title="${isPt ? "Cuidado Pastoral & Aconselhamento" : "Pastoral Care"}">
-              <i class="bi bi-heart-pulse"></i><span>${isPt ? "Cuidado Pastoral" : "Pastoral Care"}</span>
+              <i class="bi bi-heart-pulse"></i><span>${isValdemiroDual ? (isPt ? "Aconselhamento — E.C. Maxaquene" : "Counseling — E.C. Maxaquene") : (isPt ? "Cuidado Pastoral" : "Pastoral Care")}</span>
             </button>
           </div>
         </div>
@@ -19654,6 +19864,8 @@ function getRouteRenderers() {
     },
     firstTimers: renderFirstTimers,
     followUp: renderFollowUp,
+    nationalFoundation: () => renderValdemiroNationalFoundation(),
+    nationalPastoralCare: () => renderValdemiroNationalPastoralCare(),
     reports: renderReports,
     reportsOverviewRoute: () => { reportsPageState.domain = ""; renderReports(); },
     reportsAiRoute: () => { reportsPageState.domain = "aiReports"; renderReports(); },
@@ -19915,10 +20127,15 @@ function getRouteHydrationPromises(route) {
       break;
     case "firstTimers":
     case "followUp":
+    case "nationalPastoralCare":
       promises.push(Promise.resolve(hydrateFirstTimersFromRepository()).catch(() => false));
       promises.push(Promise.resolve(hydrateFollowUpsFromRepository()).catch(() => false));
+      // Pre-hydrate foundation too: the national pages render from a
+      // snapshot, so stale/empty cards otherwise flash on first entry.
+      promises.push(Promise.resolve(hydrateFoundationSchoolFromRepository()).catch(() => false));
       break;
     case "foundation":
+    case "nationalFoundation":
       promises.push(Promise.resolve(hydrateFoundationSchoolFromRepository()).catch(() => false));
       break;
     case "sacraments":
@@ -41143,6 +41360,11 @@ function foundationCanManage(area = "overview") {
 function foundationScopedClassGroups() {
   const userChurch = activeUser?.church_id || activeUser?.churchId;
   const canonChurch = CANONICAL_CHURCH_MAP[userChurch] || userChurch;
+  // Pastor Valdemiro's national Foundation view is broad ONLY on the
+  // National page; everywhere else his local Maxaquene scope holds.
+  if (typeof activeRoute !== "undefined" && activeRoute === "nationalFoundation") {
+    return state.foundationClassGroups || [];
+  }
   if (foundationCanViewAllClasses() || activeUser?.can_view_all_churches || (activeUser?.department_permissions || []).includes("*")) {
     if (activeUser?.can_view_all_churches || (activeUser?.department_permissions || []).includes("*") || String(activeUser?.role || "").toLowerCase().includes("admin") || String(activeUser?.role || "").toLowerCase().includes("rector") || String(activeUser?.role || "").toLowerCase().includes("reitor")) {
       return state.foundationClassGroups || [];
@@ -41171,10 +41393,27 @@ function foundationScopedClassGroups() {
 function foundationStudentsForGroup(groupId = "") {
   const scopedGroups = foundationScopedClassGroups();
   const allowedGroups = new Set(scopedGroups.map((group) => group.id));
-  return scoped(state.foundationStudents || [], "foundation").map((student, index) => foundationNormalizeStudent(student, index)).filter((student) => {
-    if (groupId && student.class_group_id !== groupId) return false;
-    return !student.class_group_id || allowedGroups.has(student.class_group_id) || allowedGroups.size === 0;
-  });
+  const isNationalFoundationView = typeof activeRoute !== "undefined" && activeRoute === "nationalFoundation";
+  if (isNationalFoundationView) {
+    return (state.foundationStudents || [])
+      .map((student, index) => foundationNormalizeStudent(student, index))
+      .filter((student) => !groupId || student.class_group_id === groupId);
+  }
+  // Local view: strictly the user's church (rector/pastor "view all
+  // classes" shortcuts must not leak other churches' students here —
+  // Pastor Valdemiro's local view is E.C. Maxaquene only).
+  const userChurch = activeUser?.church_id || activeUser?.churchId || "";
+  const canonUserChurch = CANONICAL_CHURCH_MAP[userChurch] || userChurch;
+  return scoped(state.foundationStudents || [], "foundation")
+    .map((student, index) => foundationNormalizeStudent(student, index))
+    .filter((student) => {
+      if (groupId && student.class_group_id !== groupId) return false;
+      const recChurch = student.church_id || student.churchId || "";
+      const canonRec = CANONICAL_CHURCH_MAP[recChurch] || recChurch;
+      if (recChurch && canonUserChurch && canonRec !== canonUserChurch) return false;
+      if (student.class_group_id) return allowedGroups.has(student.class_group_id);
+      return true;
+    });
 }
 
 function foundationReadyForExamStudents() {
@@ -44278,8 +44517,12 @@ function renderPastorPortal() {
   const isPt = lang === "pt";
   const user = activeUser || {};
   const isClarissaDual = typeof isPastoraClarissaDualRoleUser === "function" && isPastoraClarissaDualRoleUser(user);
+  const isValdemiroDual = typeof isValdemiroDualRoleUser === "function" && isValdemiroDualRoleUser(user);
   if (isClarissaDual && typeof ensurePastoraClarissaChurchScope === "function") {
     ensurePastoraClarissaChurchScope(user);
+  }
+  if (isValdemiroDual && typeof ensureValdemiroChurchScope === "function") {
+    ensureValdemiroChurchScope(user);
   }
   const isGroupOversight = Boolean(
     ["Super Admin", "Main Pastor", "Group Pastor"].includes(user.role || user.role_name) ||
@@ -44843,6 +45086,55 @@ function renderPastorPortal() {
         </button>
       </div>
     </div>
+
+    <!-- Dual-Role Context Banner for Pastor Valdemiro (National Foundation & Pastoral Care vs. E.C. Maxaquene) -->
+    ${isValdemiroDual ? (() => {
+      const allFs = Array.isArray(state.foundationStudents) ? state.foundationStudents : [];
+      const allFt = Array.isArray(state.firstTimers) ? state.firstTimers : [];
+      const pendingFt = allFt.filter((p) => /pendente|pending/i.test(String(p.estado_do_seguimento || p.status || ""))).length;
+      const churchCount = (Array.isArray(state.churches) ? state.churches.length : 0) || "—";
+      return `
+        <section class="row g-3 mb-4" id="pastorValdemiroDualRoleHub">
+          <div class="col-12 col-lg-6">
+            <div class="panel glass-panel h-100 p-3 border-info border-opacity-50" style="border-left: 4px solid #0ea5e9;">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge bg-info-subtle text-info border border-info-subtle mb-1"><i class="bi bi-mortarboard-fill me-1"></i>${isPt ? "RESPONSABILIDADES NACIONAIS" : "NATIONAL RESPONSIBILITIES"}</span>
+                  <h4 class="fs-5 mb-0">${isPt ? "Fundação & Cuidados Pastorais" : "Foundation & Pastoral Care"}</h4>
+                </div>
+                <span class="badge bg-dark-subtle text-info">${isPt ? "Todas as Igrejas" : "All Churches"} (${churchCount})</span>
+              </div>
+              <p class="text-secondary small mb-3">${isPt ? "Direcção nacional da Escola de Fundação e dos Cuidados Pastorais em todas as igrejas do grupo." : "National direction of the Foundation School and Pastoral Care across all group churches."}</p>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-ce-gold" data-route="nationalFoundation">
+                  <i class="bi bi-mortarboard me-1"></i>${isPt ? "Escola de Fundação" : "Foundation School"} <span class="badge bg-dark ms-1">${allFs.length}</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-info" data-route="nationalPastoralCare">
+                  <i class="bi bi-heart-pulse me-1"></i>${isPt ? "Cuidados Pastorais" : "Pastoral Care"} ${pendingFt ? `<span class="badge bg-info text-dark ms-1">${pendingFt}</span>` : ""}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-6">
+            <div class="panel glass-panel h-100 p-3 border-warning border-opacity-50" style="border-left: 4px solid #f59e0b;">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge bg-warning-subtle text-warning border border-warning-subtle mb-1"><i class="bi bi-house-heart-fill me-1"></i>${isPt ? "PASTOR DA IGREJA LOCAL" : "LOCAL CHURCH PASTOR"}</span>
+                  <h4 class="fs-5 mb-0">E.C. Maxaquene</h4>
+                </div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">${isPt ? "Âmbito Activo Abaixo" : "Active Scope Below"}</span>
+              </div>
+              <p class="text-secondary small mb-3">${isPt ? "Todos os gráficos, células, membros, ofertas e relatórios exibidos abaixo referem-se exclusivamente à E.C. Maxaquene. As suas responsabilidades nacionais vivem acima." : "All charts, cells, members, offerings, and reports below are scoped exclusively to E.C. Maxaquene. Your national duties live above."}</p>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-warning" data-route="cellGroups"><i class="bi bi-collection me-1"></i>${isPt ? "Grupos" : "Groups"} (${scopedGroups.length})</button>
+                <button type="button" class="btn btn-sm btn-outline-success" data-route="cellCellsList"><i class="bi bi-diagram-3 me-1"></i>${isPt ? "Células" : "Cells"} (${scopedCells.length})</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-route="members"><i class="bi bi-people me-1"></i>${isPt ? "Membros" : "Members"} (${scopedMembers.length})</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    })() : ""}
 
     <!-- Dual-Role Context Banner for Pastora Clarissa (HQ Sede Duties vs. E.C. Matola 700) -->
     ${isClarissaDual ? (() => {
@@ -80464,6 +80756,25 @@ function mapAccountToDashboardUser(account) {
   }
 
   const isSuperAdmin = role === "Super Admin" || role === "Main Pastor" || role === "Group Pastor";
+  // Pastor Valdemiro Machava wears two hats: Director of Foundation School
+  // & Head of Pastoral Care (national) AND Pastor of E.C. Maxaquene (local).
+  // His DB role is pastoral_care_rector, which maps above to a non-pastor
+  // role — keep the portal role Church Pastor (so the local-church pastor
+  // shell renders, like Pastora Clarrissa's dual-role shell) and carry the
+  // national rector hat in role_name + dual_role flags instead.
+  const isValdemiroDual = Boolean(
+    (email === "p.care@embaixadadecristo.org" ||
+      email === "valdemiro.machava@embaixadadecristo.org" ||
+      email === "pastoralcare@embaixadadecristo.org" ||
+      String(account.id || fromState?.id || "") === "38ee3dab-c172-4d78-97a9-aa76c554ce63" ||
+      String(account.name || account.full_name || fromState?.name || "").toLowerCase().includes("valdemiro") ||
+      String(account.dual_role ?? fromState?.dual_role ?? "") === "true" ||
+      String(account.metadata?.dual_role ?? fromState?.metadata?.dual_role ?? "") === "true") &&
+    (role === "pastoral_care_rector" || rLow.includes("reitor") || rLow.includes("rector") || rLow.includes("pastoral care") || rLow.includes("cuidados pastorais") || account.dual_role === true || fromState?.dual_role === true)
+  );
+  if (isValdemiroDual) {
+    role = "Church Pastor";
+  }
   const isAngelicaAlec = isAngelicaAlecAccount({ ...fromState, ...account });
   const isChurchScopedAngelica = isAngelicaAlec && role !== "Super Admin" && role !== "Main Pastor";
   if (isAngelicaAlec && role !== "Super Admin" && role !== "Main Pastor") {
@@ -80491,7 +80802,15 @@ function mapAccountToDashboardUser(account) {
     email: account.email || fromState?.email,
     name: account.name || account.full_name || account.fullName || fromState?.name,
     role: role,
-    role_name: isChurchScopedCellHead ? (fromState?.role_name || account.role_name || formatUserRole(role)) : (account.role_name || fromState?.role_name || formatUserRole(role)),
+    role_name: isValdemiroDual
+      ? (lang === "pt" ? "Pastor da Igreja Local & Reitor Nacional (Fundação e Cuidados Pastorais)" : "Local Church Pastor & National Rector (Foundation & Pastoral Care)")
+      : (isChurchScopedCellHead ? (fromState?.role_name || account.role_name || formatUserRole(role)) : (account.role_name || fromState?.role_name || formatUserRole(role))),
+    // Re-assert after the ...account spread above: the account object
+    // carries the DB role (pastoral_care_rector / "Reitor…"), which must
+    // not clobber the mapped portal role for the dual-role accounts.
+    ...(isValdemiroDual ? { role: "Church Pastor" } : {}),
+    dual_role: isValdemiroDual ? true : (account.dual_role ?? fromState?.dual_role),
+    dual_role_display_name: isValdemiroDual ? "Pastor Valdemiro Machava" : (account.dual_role_display_name || fromState?.dual_role_display_name),
     role_id: account.role_id || fromState?.role_id,
     church_id: account.church_id || account.churchId || fromState?.church_id || fromState?.churchId,
     churchId: account.churchId || account.church_id || fromState?.churchId || fromState?.church_id,
