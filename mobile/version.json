@@ -1,15 +1,15 @@
 {
-  "versionCode": 20002,
-  "versionName": "2.0.2",
-  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-2.0.2.apk",
-  "sha256": "ad5a61ea3f58714d308a0924f19f15d1bf8c06d7b68e06b769dec42925f6b95c",
-  "size": 12811561,
+  "versionCode": 20008,
+  "versionName": "2.0.8",
+  "apkUrl": "https://portal.embaixadadecristo.org/mobile/CE-Ops-Portal-2.0.8.apk",
+  "sha256": "b16465f8596e709edbf02d016c399b66abaae61a3a0164192cd777663d031c07",
+  "size": 12816961,
   "minSupportedVersionCode": 2,
   "releaseNotes": [
-    "CE Portal v2.0.2",
+    "CE Portal v2.0.8",
     "Manter sessão 30 dias",
-    "Sem perder sessão em falhas de rede",
-    "Backend via domínio do portal"
+    "Valdemiro: Cuidados Pastorais + Requisições",
+    "Números ajustados no telemóvel"
   ],
-  "publishedAt": "2026-12-15T14:32:53.247Z"
+  "publishedAt": "2026-12-17T07:59:34.260Z"
 }
