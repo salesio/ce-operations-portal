@@ -57,6 +57,37 @@
     return PASTORAL_DECISION_ROLES.has(user?.role || "");
   }
 
+  // HQ Requisitions Director (Pastora Clarrissa): triages submissions and
+  // forwards them to the Group Pastor (Pr. Kene) for final approval —
+  // she reads/acts across churches, but final approval stays pastoral.
+  function isRequisitionsDirector(user) {
+    if (!user) return false;
+    const email = String(user.email || "").toLowerCase().trim();
+    const name = String(user.name || user.full_name || "").toLowerCase().trim();
+    if (
+      email === "requisitions@embaixadadecristo.org" ||
+      email === "requisicoes@embaixadadecristo.org" ||
+      email === "clarissa@embaixadadecristo.org" ||
+      email === "pastora.clarissa@embaixadadecristo.org" ||
+      name.includes("clarissa") || name.includes("clarrissa")
+    ) return true;
+    const access = resolveAccess(user);
+    return Boolean(access.can_forward || access.can_review) && (user.role === "Requisitions Director" || user.role === "Requisition Officer");
+  }
+
+  function isMainPastorOrSuper(user) {
+    if (!user) return false;
+    const role = String(user.role || user.role_name || "").toLowerCase().trim();
+    return ["super admin", "super_admin", "main pastor", "main_pastor", "group pastor", "group_pastor"].includes(role) ||
+      Boolean((user.department_permissions || []).includes("*"));
+  }
+
+  function isLocalChurchPastor(user) {
+    if (!user) return false;
+    const role = String(user.role || user.role_name || "").toLowerCase().trim();
+    return role === "church pastor" || role === "church_pastor" || role.includes("church pastor") || role.includes("pastor da igreja");
+  }
+
   function scopeFilter(list, user, access) {
     if (!Array.isArray(list)) return [];
     const scope = access.scope || "own";
@@ -151,10 +182,30 @@
           STATUSES.RETURNED_FOR_CORRECTION
         ].includes(record.status);
       case "review":
-        return (access.can_review || role === "Requisition Officer" || access.can_edit)
+        // Triage/review is HQ (Director/Officer) work — a local submitter
+        // with can_edit must NOT be able to review his own submission.
+        return (access.can_review || role === "Requisition Officer" || isRequisitionsDirector(user))
           && [STATUSES.SUBMITTED, STATUSES.RETURNED_FOR_CORRECTION].includes(record.status);
       case "forwardPastor":
         return (access.can_forward || role === "Requisition Officer") && record.status === STATUSES.UNDER_REVIEW;
+      case "forwardToMainPastor":
+      case "forwardToLocalPastor": {
+        // Director routing: Submetido → Em Revisão → Enviado ao Pastor
+        // Principal (Kene). Local-pastor forward returns it to the
+        // submitter's church pastor for correction/confirmation.
+        if (!isRequisitionsDirector(user)) return false;
+        if (action === "forwardToMainPastor") {
+          return [STATUSES.SUBMITTED, STATUSES.UNDER_REVIEW, STATUSES.RETURNED_FOR_CORRECTION].includes(record.status);
+        }
+        return [STATUSES.SUBMITTED, STATUSES.UNDER_REVIEW].includes(record.status);
+      }
+      case "escalateToMainPastor": {
+        // Local church pastor (submitter's pastor, e.g. Valdemiro/
+        // Maxaquene) sends his church's requisitions to HQ for the
+        // Director to triage and the Group Pastor to decide.
+        if (!isLocalChurchPastor(user) || isRequisitionsDirector(user)) return false;
+        return [STATUSES.SUBMITTED, STATUSES.UNDER_REVIEW, STATUSES.RETURNED_FOR_CORRECTION].includes(record.status);
+      }
       case "approve":
         return canPastoralDecide(user) && record.status === STATUSES.SENT_TO_PASTOR;
       case "reject":
@@ -187,6 +238,9 @@
     if (canAct(user, "submit", record)) actions.push("submit");
     if (canAct(user, "review", record)) actions.push("review");
     if (canAct(user, "forwardPastor", record)) actions.push("forwardPastor");
+    if (canAct(user, "forwardToMainPastor", record)) actions.push("forwardToMainPastor");
+    if (canAct(user, "forwardToLocalPastor", record)) actions.push("forwardToLocalPastor");
+    if (canAct(user, "escalateToMainPastor", record)) actions.push("escalateToMainPastor");
     if (canAct(user, "approve", record)) actions.push("approve");
     if (canAct(user, "reject", record)) actions.push("reject");
     if (canAct(user, "returnForCorrection", record)) actions.push("returnForCorrection");
@@ -228,6 +282,23 @@
         appendAuditLog(record, { action: "reviewed", by: user.name, by_user_id: user.id, at: now, notes: record.review_notes });
         break;
       case "forwardPastor":
+      case "forwardToMainPastor":
+        record.status = STATUSES.SENT_TO_PASTOR;
+        record.sent_to_main_pastor_at = now;
+        record.sent_to_main_pastor_by = user.name;
+        record.review_notes = payload.review_notes || record.review_notes || "";
+        appendAuditLog(record, { action: "sentToPastor", by: user.name, by_user_id: user.id, at: now, notes: record.review_notes });
+        break;
+      case "forwardToLocalPastor":
+        record.status = STATUSES.UNDER_REVIEW;
+        record.reviewed_by = user.name;
+        record.reviewed_at = now;
+        record.sent_to_local_pastor_by = user.name;
+        record.sent_to_local_pastor_at = now;
+        record.review_notes = payload.review_notes || record.review_notes || "";
+        appendAuditLog(record, { action: "sentToLocalPastor", by: user.name, by_user_id: user.id, at: now, notes: record.review_notes });
+        break;
+      case "escalateToMainPastor":
         record.status = STATUSES.SENT_TO_PASTOR;
         record.sent_to_main_pastor_at = now;
         record.sent_to_main_pastor_by = user.name;
@@ -426,6 +497,9 @@
     filterByTab,
     computeStats,
     canPastoralDecide,
+    isRequisitionsDirector,
+    isMainPastorOrSuper,
+    isLocalChurchPastor,
     canAct,
     availableActions,
     tableActions,

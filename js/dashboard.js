@@ -4246,7 +4246,7 @@ const seedData = {
   users: [
     { id: "9691d45a-e613-4fa3-8cb5-43955f39aa66", auth_user_id: "ecdf978c-24b2-4e62-baaf-63d534b3c5b9", name: "Salésio Machava", full_name: "Salésio Machava", email: "salesiomachava@gmail.com", aliases: ["salesiomachava@gmail.com", "salesio"], phone: "+258845942760", whatsapp: "+258845942760", role: "Super Admin", role_name: "Super Admin", church_id: "a1111111-1111-4111-8111-111111111101", department_permissions: ["*"], can_view_all_churches: true, status: "Active" },
     { id: "pastor-kene-ume-main-001", auth_user_id: "pastor-kene-ume-main-001", name: "Pastor Kene Ume", full_name: "Pastor Kene Ume", title: "Pastor", tratamento: "Pastor", email: "pastor.kene@embaixadadecristo.org", aliases: ["pastor.kene@embaixadadecristo.org", "pastorkene@embaixadadecristo.org", "kene@embaixadadecristo.org", "kene.ume@embaixadadecristo.org", "pr@embaixadadecristo.org", "pastorkene", "kene", "keneume"], phone: "+258862270000", whatsapp: "+258862270000", role: "Main Pastor", role_name: "Pastor do Grupo & Sede", ecclesiastical_tier: "Group Pastor", church_id: "a1111111-1111-4111-8111-111111111101", church_name: "E.C. Maputo Central - Sede", department_permissions: ["*"], permissions: ["*"], can_view_all_churches: true, status: "Active" },
-    { id: "38ee3dab-c172-4d78-97a9-aa76c554ce63", auth_user_id: "ac47e5fa-f9f5-4d58-ab91-eebcb01f1b01", name: "Pastor Valdemiro Machava", full_name: "Pastor Valdemiro Machava", title: "Pastor", tratamento: "Pastor", email: "p.care@embaixadadecristo.org", aliases: ["p.care@embaixadadecristo.org", "valdemiro.machava@embaixadadecristo.org", "valdemiro", "pastorvaldemiro", "pastoralcare@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local & Reitor Nacional (Fundação e Cuidados Pastorais)", church_id: "a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394", church_name: "E.C. Maxaquene", is_pastor: true, is_church_pastor: true, is_local_church_head: true, dual_role: true, dual_role_display_name: "Pastor Valdemiro Machava", national_duties: { foundation: true, pastoralCare: true }, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "finance", "reports", "pastoralCare", "churchReports", "fevo", "partnership", "attendance", "churches", "pastorAgenda"], department_church_scopes: {}, can_view_all_churches: false, status: "Active" },
+    { id: "38ee3dab-c172-4d78-97a9-aa76c554ce63", auth_user_id: "ac47e5fa-f9f5-4d58-ab91-eebcb01f1b01", name: "Pastor Valdemiro Machava", full_name: "Pastor Valdemiro Machava", title: "Pastor", tratamento: "Pastor", email: "p.care@embaixadadecristo.org", aliases: ["p.care@embaixadadecristo.org", "valdemiro.machava@embaixadadecristo.org", "valdemiro", "pastorvaldemiro", "pastoralcare@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local & Reitor Nacional (Fundação e Cuidados Pastorais)", church_id: "a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394", church_name: "E.C. Maxaquene", is_pastor: true, is_church_pastor: true, is_local_church_head: true, dual_role: true, dual_role_display_name: "Pastor Valdemiro Machava", national_duties: { foundation: true, pastoralCare: true }, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "finance", "reports", "pastoralCare", "churchReports", "fevo", "partnership", "attendance", "churches", "pastorAgenda", "requisitions"], department_church_scopes: { requisitions: ["a4b58c3d-5f45-4dfd-9fc3-eef0b28f4394"] }, can_view_all_churches: false, status: "Active" },
     { id: "pastora-reina-ume-choupal-001", auth_user_id: "pastora-reina-ume-choupal-001", name: "Pastora Reina Ume", full_name: "Pastora Reina Ume", title: "Pastora", tratamento: "Pastora", email: "reina.ume@embaixadadecristo.org", aliases: ["reina.ume@embaixadadecristo.org", "pastora.reina@embaixadadecristo.org", "reina", "pastorareina"], role: "Church Pastor", role_name: "Pastor da Igreja Local (Church Pastor)", church_id: "a1111111-1111-4111-8111-111111111106", church_name: "E.C. Choupal", is_pastor: true, is_church_pastor: true, is_local_church_head: true, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "finance", "reports"], can_view_all_churches: false, status: "Active" },
     { id: "pastora-clarissa-matola-001", auth_user_id: "pastora-clarissa-matola-001", name: "Pastora Clarissa Maungo", full_name: "Pastora Clarissa Maungo", title: "Pastora", tratamento: "Pastora", email: "clarissa@embaixadadecristo.org", aliases: ["requisitions@embaixadadecristo.org", "clarissa@embaixadadecristo.org", "pastora.clarissa@embaixadadecristo.org", "clarissa", "pastoraclarissa", "requisicoes@embaixadadecristo.org"], role: "Church Pastor", role_name: "Pastor da Igreja Local (Church Pastor)", church_id: "25933efb-20a3-43a4-a610-410360a1df94", church_name: "E.C. Matola 700", is_pastor: true, is_church_pastor: true, is_local_church_head: true, department_permissions: ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "requisitions", "venueInventory", "venue", "finance", "reports"], permissions: [{ module: "requisitions", can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: true, can_verify: true, can_release_resources: true, can_export: true, can_review: true, can_forward: true, scope: "department_church" }, { module: "venueInventory", can_view: true, can_create: true, can_edit: true, can_delete: false, can_approve: true, can_export: true, scope: "department_church" }], department_church_scopes: { requisitions: ["a1111111-1111-4111-8111-111111111101", "church-hq", "25933efb-20a3-43a4-a610-410360a1df94"], venueInventory: ["a1111111-1111-4111-8111-111111111101", "church-hq"] }, can_view_all_churches: false, status: "Active" },
     { id: "janet-marquele-dop-001", auth_user_id: "janet-marquele-dop-001", name: "Sister Janet Marquel", full_name: "Sister Janet Marquel", fullName: "Sister Janet Marquel", title: "Sister", email: "d.o.p@embaixadadecristo.org", aliases: ["d.o.p@embaixadadecristo.org", "dop@embaixadadecristo.org", "janet.marquele@ce-mozambique.org", "janet.marquele@embaixadadecristo.org", "janet.marquel@embaixadadecristo.org", "janet", "operations@embaixadadecristo.org"], role: "D.O.P. Director", role_name: "Diretora de Operações e Programas (D.O.P.)", church_id: "a1111111-1111-4111-8111-111111111101", church_name: "E.C. Maputo Central - Sede", department_id: "dept-programs", department_name: "Programas", assigned_department: "D.O.P.", department_permissions: ["programs", "dop", "dopSchedules", "dopAnnouncements", "dopEvents", "prisonMinistry", "ministryMaterials"], can_view_all_churches: false, status: "Active" },
@@ -17338,12 +17338,7 @@ function roleWorkspaceRoutes(user = activeUser) {
       "attendance",
       "counseling"
     );
-    // Requisitions are an HQ duty (Pastora Clarrissa), not a local-church
-    // pastor workspace item — keep them out for Valdemiro (his sidebar
-    // button is hidden too, so nothing dead-ends).
-    if (!(typeof isValdemiroDualRoleUser === "function" && isValdemiroDualRoleUser(user))) {
-      routes.push("requisitions", ...Array.from(REQUISITIONS_TAB_ROUTES));
-    }
+    routes.push("requisitions", ...Array.from(REQUISITIONS_TAB_ROUTES));
     if (typeof isPastoraClarissaDualRoleUser === "function" && isPastoraClarissaDualRoleUser(user)) {
       routes.push(
         "venueInventory",
@@ -18896,9 +18891,35 @@ function ensureValdemiroChurchScope(user = activeUser) {
   user.churchId = PASTOR_VALDEMIRO_CHURCH_ID;
   user.church_name = "E.C. Maxaquene";
   if (!Array.isArray(user.department_permissions)) user.department_permissions = [];
-  ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "pastoralCare", "finance", "reports", "churchReports", "fevo", "partnership", "attendance", "churches", "pastorAgenda"].forEach((p) => {
+  ["pastorPortal", "members", "cell", "cellReports", "cellMinistry", "firstTimers", "followUp", "foundation", "foundation_teacher", "sacraments", "counseling", "pastoralCare", "finance", "reports", "churchReports", "fevo", "partnership", "attendance", "churches", "pastorAgenda", "requisitions"].forEach((p) => {
     if (!user.department_permissions.includes(p)) user.department_permissions.push(p);
   });
+  // Requisitions as a LOCAL submitter only: create/view/edit his own
+  // Maxaquene requisitions; NO approve/verify/release/forward powers
+  // (those stay with the HQ Director, Pastora Clarrissa, and final
+  // approval with the Group Pastor). Scoped to his church only.
+  user.department_church_scopes = {
+    ...(user.department_church_scopes || {}),
+    requisitions: [PASTOR_VALDEMIRO_CHURCH_ID]
+  };
+  if (!Array.isArray(user.permissions)) user.permissions = [];
+  const valdReqPerm = {
+    module: "requisitions",
+    can_view: true,
+    can_create: true,
+    can_edit: true,
+    can_delete: false,
+    can_approve: false,
+    can_verify: false,
+    can_release_resources: false,
+    can_export: false,
+    can_review: false,
+    can_forward: false,
+    scope: "church"
+  };
+  const valdReqIdx = user.permissions.findIndex((p) => p && typeof p === "object" && p.module === "requisitions");
+  if (valdReqIdx >= 0) user.permissions[valdReqIdx] = { ...user.permissions[valdReqIdx], ...valdReqPerm };
+  else user.permissions.push(valdReqPerm);
   // … while his national duties (Foundation School Director + Head of
   // Pastoral Care) are explicitly unscoped in department_church_scopes:
   // an empty list means "all churches" for those modules only — never
@@ -19217,7 +19238,7 @@ function renderShell() {
         </button>
         <div class="nav-group-body">
           <div class="nav-group-body-inner">
-            ${(!isClarissaDual && !isValdemiroDual) ? `
+            ${!isClarissaDual ? `
             <button type="button" class="nav-item-btn ${activeRoute === "requisitions" || REQUISITIONS_TAB_ROUTES.has(activeRoute) ? "active" : ""}" data-route="requisitions" title="${isPt ? "Requisições & Aprovações" : "Requisitions & Approvals"}">
               <i class="bi bi-clipboard2-check"></i><span>${isPt ? "Requisições" : "Requisitions"}</span>
             </button>
